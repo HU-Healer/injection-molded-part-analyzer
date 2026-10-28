@@ -19,6 +19,7 @@ from OCP.Quantity import Quantity_Color
 
 from ima.domain.models import Project, Body
 from ima.cad.topology import BodyGeometry, explore, faces, bounds, area, volume
+from ima.domain.units import length_mm, LENGTH_FACTORS
 
 
 class ImportFailure(ValueError):
@@ -63,9 +64,9 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
         raise ImportFailure("无法解析 STEP：请检查文件格式、完整性或重新从 CAD 导出")
     lengths, angles, solids = (TColStd_SequenceOfAsciiString() for _ in range(3))
     reader.Reader().FileUnits(lengths, angles, solids)
-    units = [lengths.Value(i).ToCString() for i in range(1, lengths.Length() + 1)]
-    if not units and not unit_override:
-        raise UnknownUnits("源 STEP 没有可识别长度单位，请确认单位后重试")
+    units = [lengths.Value(i).ToCString().strip() for i in range(1, lengths.Length() + 1)]
+    if not units or any(not unit or unit.lower() not in LENGTH_FACTORS for unit in units):
+        raise UnknownUnits("源 STEP 缺少或包含不支持的长度单位。首版拒绝推断；请在 CAD 中明确单位并重新导出。人工覆盖仅支持已有明确源单位的修正。")
     # OCCT reads each representation's source unit and normalizes to millimetres.
     reader.Reader().SetSystemLengthUnit(1.0)
     doc = TDocStd_Document(TCollection_ExtendedString("BinXCAF"))
@@ -76,6 +77,13 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
     roots = TDF_LabelSequence()
     shape_tool.GetFreeShapes(roots)
     project = Project(source_name=path.name, source_path=str(path.resolve()), source_sha256=digest, source_units=units or [f"人工指定：{unit_override}"], unit_override=unit_override)
+    unit_scale = 1.0
+    if unit_override:
+        if len(units) > 1:
+            raise ImportFailure("混合源单位 STEP 不允许全局单位覆盖，请从 CAD 重新导出明确单位")
+        original_factor = length_mm(1, units[0]) if units else 1.0
+        unit_scale = length_mm(1, unit_override) / original_factor
+        project.diagnostics.append(f"人工单位修正：{units or ['未声明']} → {unit_override}；对归一化几何实际缩放 ×{unit_scale:g}")
     geometries = {}
 
     def visit(label, parent_location, instance_path, names):
@@ -111,6 +119,12 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
                 rgb = [color.Red(), color.Green(), color.Blue()]
                 break
         for index, (part, kind) in enumerate(parts, 1):
+            if abs(unit_scale - 1.0) > 1e-12:
+                from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+                from OCP.gp import gp_Trsf, gp_Pnt
+                scaling = gp_Trsf()
+                scaling.SetScale(gp_Pnt(0, 0, 0), unit_scale)
+                part = BRepBuilderAPI_Transform(part, scaling, True).Shape()
             body_id = "/".join(path_parts) + f"/{kind}:{index}"
             part_faces = faces(part)
             valid = BRepCheck_Analyzer(part).IsValid()

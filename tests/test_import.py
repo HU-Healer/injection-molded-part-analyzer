@@ -68,3 +68,24 @@ def test_inch_export_normalizes_to_mm(tmp_path):
         assert doc.project.bodies[0].dimensions == pytest.approx([20, 10, 2], abs=1e-5)
     finally:
         Interface_Static.SetCVal_s("write.step.unit", "MM")
+
+
+def test_explicit_source_unit_override_rescales_geometry(tmp_path):
+    from ima.cad.step_reader import read_step
+    path = write_step(plate(), tmp_path / "mislabeled.step")
+    doc = read_step(path, unit_override="inch")
+    assert doc.project.bodies[0].dimensions == pytest.approx([508, 254, 50.8], abs=1e-5)
+    assert any("人工单位修正" in d for d in doc.project.diagnostics)
+
+
+@pytest.mark.parametrize("override", [None, "inch"])
+def test_missing_length_unit_is_rejected_even_with_angles_present(tmp_path, override):
+    import re
+    from ima.cad.step_reader import read_step, ImportFailure
+    path = write_step(plate(), tmp_path / "unitless.step")
+    content = path.read_text()
+    length_label = re.search(r"#(\d+)\s*=\s*\(\s*LENGTH_UNIT", content).group(1)
+    content = re.sub(r"GLOBAL_UNIT_ASSIGNED_CONTEXT\(\(([^)]*)\)\)", lambda match: "GLOBAL_UNIT_ASSIGNED_CONTEXT((" + ",".join(v for v in match.group(1).split(",") if v.strip() != "#" + length_label) + "))", content)
+    path.write_text(content)
+    with pytest.raises(ImportFailure, match="单位"):
+        read_step(path, unit_override=override)
