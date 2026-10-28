@@ -30,3 +30,27 @@ def write_step(shape, path):
     assert writer.Transfer(shape, STEPControl_AsIs) == IFSelect_RetDone
     assert writer.Write(str(path)) == IFSelect_RetDone
     return path
+
+
+def write_assembly(path):
+    from OCP.TDocStd import TDocStd_Document
+    from OCP.TCollection import TCollection_ExtendedString
+    from OCP.TDataStd import TDataStd_Name
+    from OCP.XCAFDoc import XCAFDoc_DocumentTool
+    from OCP.STEPCAFControl import STEPCAFControl_Writer
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.gp import gp_Trsf, gp_Vec
+    doc = TDocStd_Document(TCollection_ExtendedString("BinXCAF"))
+    tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
+    root = tool.NewShape()
+    part = tool.AddShape(plate(), False)
+    TDataStd_Name.Set_s(part, TCollection_ExtendedString("plate"))
+    for z in (0, 10):
+        transform = gp_Trsf()
+        transform.SetTranslation(gp_Vec(0, 0, z))
+        tool.AddComponent(root, part, TopLoc_Location(transform))
+    tool.UpdateAssemblies()
+    writer = STEPCAFControl_Writer()
+    writer.Transfer(doc, STEPControl_AsIs)
+    assert writer.Write(str(path)) == IFSelect_RetDone
+    return path

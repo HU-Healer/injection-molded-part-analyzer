@@ -28,3 +28,43 @@ def test_corrupt_and_empty_input_are_readable_errors(tmp_path):
     path.write_text("not STEP")
     with pytest.raises(ImportFailure):
         read_step(path)
+
+
+def test_assembly_instances_have_separate_identity_and_world_locations(tmp_path):
+    from ima.cad.step_reader import read_step
+    from tests.cad_fixtures import write_assembly
+    doc = read_step(write_assembly(tmp_path / "assembly.step"))
+    a, b = doc.project.bodies
+    assert a.id != b.id
+    assert a.definition_id == b.definition_id
+    assert sorted([a.bbox[2], b.bbox[2]]) == pytest.approx([0, 10])
+    a.settings.load["magnitude"] = 4
+    assert b.settings.load == {}
+
+
+def test_open_surface_is_not_solid_and_not_included(tmp_path):
+    from ima.cad.step_reader import read_step
+    from ima.cad.topology import faces
+    doc = read_step(write_step(faces(plate())[0], tmp_path / "surface.step"))
+    assert len(doc.project.bodies) == 1
+    assert doc.project.bodies[0].kind == "surface"
+    assert doc.project.bodies[0].volume_mm3 is None
+    assert not doc.project.bodies[0].included
+
+
+def test_inch_export_normalizes_to_mm(tmp_path):
+    from ima.cad.step_reader import read_step
+    from OCP.Interface import Interface_Static
+    from OCP.STEPControl import STEPControl_Writer
+    STEPControl_Writer()  # Initialize STEP parameter registry.
+    Interface_Static.SetCVal_s("write.step.unit", "INCH")
+    try:
+        # In this pinned binding the writer labels numerical geometry as INCH;
+        # provide actual inch coordinates to make the independent known fixture.
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+        inch_shape = BRepPrimAPI_MakeBox(20 / 25.4, 10 / 25.4, 2 / 25.4).Shape()
+        doc = read_step(write_step(inch_shape, tmp_path / "inch.step"))
+        assert "inch" in [unit.lower() for unit in doc.project.source_units]
+        assert doc.project.bodies[0].dimensions == pytest.approx([20, 10, 2], abs=1e-5)
+    finally:
+        Interface_Static.SetCVal_s("write.step.unit", "MM")
