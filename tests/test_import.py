@@ -85,7 +85,13 @@ def test_missing_length_unit_is_rejected_even_with_angles_present(tmp_path, over
     path = write_step(plate(), tmp_path / "unitless.step")
     content = path.read_text()
     length_label = re.search(r"#(\d+)\s*=\s*\(\s*LENGTH_UNIT", content).group(1)
-    content = re.sub(r"GLOBAL_UNIT_ASSIGNED_CONTEXT\(\(([^)]*)\)\)", lambda match: "GLOBAL_UNIT_ASSIGNED_CONTEXT((" + ",".join(v for v in match.group(1).split(",") if v.strip() != "#" + length_label) + "))", content)
+    context_pattern = r"GLOBAL_UNIT_ASSIGNED_CONTEXT\s*\(\s*\(([^)]*)\)\)"
+    context = re.search(context_pattern, content)
+    assert context is not None
+    assert "#" + length_label in context.group(1)
+    content, count = re.subn(context_pattern, lambda match: "GLOBAL_UNIT_ASSIGNED_CONTEXT((" + ",".join(v for v in match.group(1).split(",") if v.strip() != "#" + length_label) + "))", content)
+    assert count >= 1
+    assert "#" + length_label not in re.search(context_pattern, content).group(1)
     path.write_text(content)
     with pytest.raises(ImportFailure, match="单位"):
         read_step(path, unit_override=override)
