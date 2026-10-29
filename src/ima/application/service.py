@@ -53,6 +53,7 @@ class ApplicationService:
                     body.features = recognize(body, geometry)
                 if body.settings.nominal_thickness_mm is None:
                     body.settings.nominal_thickness_mm = body.thickness.get("nominal_mm")
+                    body.settings.nominal_confirmed = False
                 body.findings = evaluate(body)
                 if body.thickness.get("status") == "sampled":
                     t = body.thickness

@@ -53,6 +53,17 @@ def write_archive(path, manifest, source=b"geometry", extra_entries=()):
     return path
 
 
+@pytest.mark.parametrize("direction", [None, "bad", [0, 1]])
+def test_malformed_load_direction_is_rejected_on_restore(saved_project, tmp_path, direction):
+    from pathlib import Path
+    from ima.storage.project import load_project
+    data = saved_project.to_dict()
+    data["bodies"][0]["settings"]["load"]["direction"] = direction
+    archive = write_archive(tmp_path / "bad-direction.ima-project", data, Path(saved_project.source_path).read_bytes())
+    with pytest.raises(ValueError, match="方向|direction"):
+        load_project(archive, tmp_path / "cache")
+
+
 def test_round_trip_embeds_original_and_keeps_all_per_instance_data(saved_project, tmp_path):
     from ima.storage.project import load_project, save_project
     before = saved_project.to_dict()

@@ -161,7 +161,7 @@ class CadViewport(QWidget):
             return
         magnitude = math.hypot(*direction)
         face_ids = load.get("face_ids", [])
-        if not magnitude or not face_ids:
+        if not magnitude or not math.isfinite(magnitude) or not face_ids:
             return
         geometry = self.document.geometries[body.id]
         positions = [center(geometry.face(i)).Coord() for i in face_ids]

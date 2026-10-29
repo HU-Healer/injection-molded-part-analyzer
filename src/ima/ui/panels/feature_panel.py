@@ -1,9 +1,9 @@
-import json
 from copy import deepcopy
-from PySide6.QtWidgets import QListWidget, QCheckBox, QPlainTextEdit
+from PySide6.QtWidgets import QListWidget, QCheckBox
 from PySide6.QtCore import Signal
 from ima.domain.models import Feature
 from ima.ui.widgets import Panel, KIND, STATUS, number, set_text, select_combo
+from ima.ui.panels.feature_dimensions import DimensionEditor
 
 
 class FeaturePanel(Panel):
@@ -22,10 +22,9 @@ class FeaturePanel(Panel):
         self.outer.addWidget(self.list)
         self.kind = self.combo("特征类型", [(v, k) for k, v in KIND.items() if k in {"boss", "rib", "snap"}])
         self.state = self.combo("确认状态", [("待人工确认", "candidate"), ("人工确认", "confirmed"), ("排除误识别", "rejected")])
-        self.dimensions = QPlainTextEdit()
-        self.dimensions.setMinimumHeight(120)
-        self.dimensions.setPlaceholderText('尺寸 JSON，例如 {"thickness_mm": 1.2, "height_mm": 5}')
+        self.dimensions = DimensionEditor()
         self.outer.addWidget(self.dimensions)
+        self.kind.currentIndexChanged.connect(self._retype)
         self.evidence = self.note("自动输出仅为几何候选；未检出不表示确认不存在。选面补充需要人工尺寸与功能判断。")
         self.button("保存选中特征修正（保留原始值）", self.apply_feature)
         self.button("从模型选面补充特征", lambda: self.request_faces.emit("feature"))
@@ -56,15 +55,23 @@ class FeaturePanel(Panel):
         if not self.body or index < 0 or index >= len(self.body.features):
             return
         feature = self.body.features[index]
+        self.kind.blockSignals(True)
         select_combo(self.kind, feature.kind)
+        self.kind.blockSignals(False)
         select_combo(self.state, feature.state)
-        self.dimensions.setPlainText(json.dumps(feature.dimensions, ensure_ascii=False, indent=2, allow_nan=False))
+        self.dimensions.set_values(feature.kind, feature.dimensions)
         self.evidence.setText(feature.evidence)
         self.feature_selected.emit(feature)
+
+    def _retype(self):
+        values = self.body.features[self.list.currentRow()].dimensions if self.body and 0 <= self.list.currentRow() < len(self.body.features) else {}
+        self.dimensions.set_values(self.kind.currentData(), values)
 
     def apply_nominal(self):
         if self.body:
             value = number(self.nominal.text(), "名义壁厚")
+            if value is None and self.nominal_confirmed.isChecked():
+                raise ValueError("名义壁厚为空，不能标记为已确认；请先检查并输入测量候选")
             if value is not None and value <= 0:
                 raise ValueError("名义壁厚必须为正数")
             self.body.settings.nominal_thickness_mm = value
@@ -75,10 +82,7 @@ class FeaturePanel(Panel):
     def apply_feature(self):
         index = self.list.currentRow()
         if self.body and 0 <= index < len(self.body.features):
-            values = json.loads(self.dimensions.toPlainText())
-            if not isinstance(values, dict):
-                raise ValueError("尺寸必须是 JSON 对象")
-            json.dumps(values, allow_nan=False)
+            values = self.dimensions.read_values()
             feature = self.body.features[index]
             if not feature.original_dimensions:
                 feature.original_dimensions = deepcopy(feature.dimensions)
@@ -97,6 +101,7 @@ class FeaturePanel(Panel):
         feature = Feature(id=f"{self.body.id}/manual:{index}", body_id=self.body.id, kind=self.kind.currentData(), face_ids=list(face_ids), origin="manual", evidence="人工选面补充；尺寸尚需输入并确认", state="candidate")
         self.body.features.append(feature)
         self.changed.emit()
+        self.select_feature(feature.id)
 
     def delete_manual(self):
         index = self.list.currentRow()

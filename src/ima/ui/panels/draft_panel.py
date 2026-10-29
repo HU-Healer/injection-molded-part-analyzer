@@ -45,7 +45,9 @@ class DraftPanel(Panel):
         if len(parts) != 3:
             raise ValueError("方向需输入三个逗号分隔的数")
         values = [number(v, "方向", False) for v in parts]
-        magnitude = math.sqrt(sum(v * v for v in values))
+        magnitude = math.hypot(*values)
+        if not math.isfinite(magnitude):
+            raise ValueError("方向数量级过大，请按同比例缩小后输入")
         if magnitude == 0:
             raise ValueError("方向不能为零向量")
         return [v / magnitude for v in values]

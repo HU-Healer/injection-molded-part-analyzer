@@ -56,3 +56,15 @@ def test_restored_geometry_measurements_come_from_verified_step(tmp_path):
     saved = save_project(doc.project, tmp_path / "edited-metadata.ima-project")
     restored = service.open_project(saved, tmp_path / "cache")
     assert restored.project.bodies[0].dimensions == [20, 10, 2]
+
+
+def test_autofilled_nominal_proposal_never_inherits_old_confirmation(tmp_path):
+    from ima.application.service import ApplicationService
+    service = ApplicationService()
+    doc = service.import_step(write_step(plate(), tmp_path / "nominal.step"))
+    body = doc.project.bodies[0]
+    body.settings.nominal_thickness_mm = None
+    body.settings.nominal_confirmed = True
+    result = service.analyze(doc, [body.id])
+    assert result.project.bodies[0].settings.nominal_thickness_mm == 2
+    assert not result.project.bodies[0].settings.nominal_confirmed

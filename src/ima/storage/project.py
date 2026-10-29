@@ -159,6 +159,13 @@ def _validate_manifest(data) -> None:
         for name in ("material", "conditions", "load", "support", "calculation"):
             if not isinstance(settings.get(name, {}), dict):
                 _invalid(f"{name}必须是对象")
+        load = settings.get("load", {})
+        if "direction" in load:
+            direction = _sequence(load["direction"], "载荷方向 direction")
+            if len(direction) != 3:
+                _invalid("载荷方向 direction 须含三个分量")
+            for component in direction:
+                _number(component, "载荷方向 direction")
         for name in ("nominal_confirmed", "draft_confirmed"):
             if name in settings:
                 _boolean(settings[name], name)

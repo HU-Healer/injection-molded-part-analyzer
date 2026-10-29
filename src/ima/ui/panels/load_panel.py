@@ -66,9 +66,11 @@ class LoadPanel(Panel):
         calculation.update(template=self.template.currentData(), geometry_confirmed=self.confirmed.isChecked())
         if calculation["small_deflection_limit_ratio"] is None:
             calculation.pop("small_deflection_limit_ratio")
+        load = {"body_id": self.body.id, "face_ids": load_ids, "kind": self.load_kind.currentData(), "magnitude": number(self.magnitude.text(), "载荷数值"), "direction": direction, "distribution": self.distribution.currentData()}
+        support = {"body_id": self.body.id, "face_ids": support_ids, "kind": "fixed"}
         self.body.settings.calculation = calculation
-        self.body.settings.load = {"body_id": self.body.id, "face_ids": load_ids, "kind": self.load_kind.currentData(), "magnitude": number(self.magnitude.text(), "载荷数值"), "direction": direction, "distribution": self.distribution.currentData()}
-        self.body.settings.support = {"body_id": self.body.id, "face_ids": support_ids, "kind": "fixed"}
+        self.body.settings.load = load
+        self.body.settings.support = support
         self.changed.emit()
 
     def picked(self, mode, face_ids):

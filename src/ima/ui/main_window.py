@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
         self.runner.failed.connect(self.show_error)
         self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
         self.runner.busy_changed.connect(self._busy)
-        self.runner.cancelled.connect(lambda: self.statusBar().showMessage("任务已取消，保留上次完整结果"))
+        self.runner.cancelled.connect(self._task_cancelled)
         self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版")
         self.resize(1480, 940)
         self.setMinimumSize(1120, 740)
@@ -446,6 +446,10 @@ class MainWindow(QMainWindow):
         self.cancel_button.setVisible(busy)
         if not busy:
             self._update_analyze_label()
+
+    def _task_cancelled(self):
+        self.pending_action = self.pending_path = None
+        self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置")
 
     def show_error(self, text):
         self.pending_action = self.pending_path = None
