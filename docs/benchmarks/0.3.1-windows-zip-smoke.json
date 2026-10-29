@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "version": "0.3.1",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "import_timings_s": {
+    "properties_s": 0.013734599997405894,
+    "fingerprints_s": 0.004587600007653236,
+    "enumeration_s": 0.0009952999971574172,
+    "source_read_s": 0.0011515999940456823,
+    "read_file_s": 0.005911300002480857,
+    "transfer_s": 0.013095400005113333,
+    "reader_total_s": 0.03830549999838695,
+    "mesh_s": 0.00853979997918941,
+    "draft_candidates_s": 0.011245899993809871,
+    "triangles": 1706,
+    "cache_write_s": 0.019716800001333468,
+    "cache_read_s": 0.010032299993326887,
+    "max_body_cache_read_s": 0.0018417999963276088,
+    "display_s": 0.0012845000164816156,
+    "selection_s": 0.0003659000067273155,
+    "max_display_call_s": 0.000985900012892671,
+    "max_selection_call_s": 0.0002896000078180805,
+    "commit_display_s": 0.010792200002470054,
+    "ui_metadata_s": 0.024394200008828193,
+    "ui_import_total_s": 1.02048599999398
+  },
+  "import_heartbeat_ms": {
+    "ticks": 50,
+    "max": 192.347,
+    "p95": 26.698
+  },
+  "elapsed_s": 2.857,
+  "objects": 3,
+  "faces": 42,
+  "bodies": [
+    {
+      "name": "壳体（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        20.0
+      ],
+      "features": 6,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "盖板（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        2.0
+      ],
+      "features": 0,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "参考平面（无物理厚度）",
+      "kind": "surface",
+      "dimensions_mm": [
+        90.0,
+        60.0,
+        0.0
+      ],
+      "features": 0,
+      "thickness_status": null,
+      "calculation_status": null
+    }
+  ],
+  "project": "E:\\注塑件分析工具\\artifacts\\0.3.1-unpacked-verified\\synthetic.ima-project",
+  "report": "E:\\注塑件分析工具\\artifacts\\0.3.1-unpacked-verified\\report.html",
+  "model_image": "E:\\注塑件分析工具\\artifacts\\0.3.1-unpacked-verified\\model.png"
+}
