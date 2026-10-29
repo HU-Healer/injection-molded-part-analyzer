@@ -1,9 +1,9 @@
-"""Ordered face identity for the pinned OCCT binary transport.
+"""Strict decoded face identities and independent source-to-codec constraints.
 
-BinTools reads elementary locations using gp_Trsf.SetValues, which may
-orthogonalize a matrix by a few ULPs. Predict that exact native result instead
-of comparing its 15-digit ASCII rendering or relaxing every geometry number.
-Source STEP/project fingerprints remain a separate, unchanged contract.
+Native decoding reconstructs locations and analytic axes. The worker verifies
+that reconstruction before recording the expected, complete face identities.
+The receiver never normalizes its input again. Source project fingerprints
+remain separate and unchanged.
 """
 import hashlib
 import io
@@ -13,16 +13,18 @@ import sys
 
 from OCP.BRep import BRep_Tool
 from OCP.BRepTools import BRepTools_ShapeSet
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BinTools import BinTools
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
 from OCP.TopLoc import TopLoc_Location
-from OCP.TopoDS import TopoDS
+from OCP.TopoDS import TopoDS, TopoDS_Shape
 from OCP.gp import gp_Trsf
 
-from ima.cad.topology import explore
+from ima.cad.topology import explore, faces, BodyGeometry
 
 
 WORLD_GUARD_MM = 1e-7
-IDENTITY_VERSION = "occt-7.8-face-transport-1"
+IDENTITY_VERSION = "occt-7.8-decoded-face-2"
 
 
 class CacheIdentityError(ValueError):
@@ -44,19 +46,20 @@ def _native_state(transform):
             "translation": list(transform.TranslationPart().Coord())}
 
 
-def _fingerprint(face, predict_decode):
+def _shape_snapshot(shape):
     shapes = BRepTools_ShapeSet(False, False)
     shapes.SetFormatNb(3)
-    shapes.Add(face)
+    shapes.Add(shape)
     stream = io.BytesIO()
     shapes.Write(stream)
-    shapes.Write(face, stream)  # Root orientation/TShape/Location reference.
-    lines = stream.getvalue().splitlines(keepends=True)
+    shapes.Write(shape, stream)  # Root orientation/TShape/Location reference.
+    data = stream.getvalue()
+    lines = data.splitlines(keepends=True)
     if len(lines) < 3 or not lines[1].startswith(b"CASCADE Topology V3,") or not lines[2].startswith(b"Locations "):
         raise ValueError("不支持的面序列化版本")
     count = int(lines[2].split()[1])
     cursor = 3
-    strict, locations = lines[:3], []
+    strict, locations, elementary = lines[:3], [], []
     for index in range(1, count + 1):
         record = lines[cursor]
         fields = record.split()
@@ -68,21 +71,35 @@ def _fingerprint(face, predict_decode):
                 raise ValueError("位置矩阵序列化不完整")
             transform = shapes.Locations().Location(index).Transformation()
             values = _matrix(transform)
-            if predict_decode:
-                decoded = gp_Trsf()
-                # Same input doubles and same pinned native implementation as
-                # BinTools_LocationSet::Read; actual values are NOT normalized.
-                decoded.SetValues(*values)
-                transform = TopLoc_Location(decoded).Transformation()
-                values = _matrix(decoded)
-            locations.append({"index": index, "matrix": values, "state": _native_state(transform)})
+            elementary.append(index)
             strict.append(f"<native-matrix-{index}>\n".encode("ascii"))
             cursor += 3
         elif not fields or fields[0] != b"2":
             raise ValueError("不支持的位置表记录")
+        transform = shapes.Locations().Location(index).Transformation()
+        locations.append({"index": index, "matrix": _matrix(transform), "state": _native_state(transform)})
         # Compound location indexes, powers and ordering stay byte-exact.
-    strict.extend(lines[cursor:])
-    return {"version": IDENTITY_VERSION, "brep_sha256": hashlib.sha256(b"".join(strict)).hexdigest(), "locations": locations}
+    return data, shapes, b"".join(strict), locations, elementary
+
+
+def _fingerprint(face):
+    data, _, _, locations, _ = _shape_snapshot(face)
+    return {"version": IDENTITY_VERSION, "brep_sha256": hashlib.sha256(data).hexdigest(), "locations": locations}
+
+
+def _source_structure(data, location_structure):
+    """Only fixed V3 section boundaries; no rounding or numeric text editing."""
+    def boundary(name):
+        return data.index(b"\n" + name + b" ") + 1
+    curve2d, curves = boundary(b"Curve2ds"), boundary(b"Curves")
+    polygons, surfaces = boundary(b"Polygon3D"), boundary(b"Surfaces")
+    shapes = boundary(b"TShapes")
+    curve_header = data[curves:data.index(b"\n", curves) + 1]
+    surface_header = data[surfaces:data.index(b"\n", surfaces) + 1]
+    # Includes all pcurves, topology references, ranges, tolerances, flags and
+    # root orientation. False/False streams do NOT certify display mesh data.
+    return b"".join([location_structure, data[curve2d:curves], curve_header,
+                     data[polygons:surfaces], surface_header, data[shapes:]])
 
 
 def _frames_and_points(face):
@@ -115,17 +132,34 @@ def _guard_frame(transform, bbox):
     return {"matrix": _matrix(transform), "state": _native_state(transform), "local_extents": extents}
 
 
-def expected_face_identities(geometry, bbox):
+def expected_face_identities(geometry, bbox, encoded_path, *, source_valid=True):
     if len(bbox) != 6 or not all(math.isfinite(value) for value in bbox):
         raise ValueError("显示缓存缺少有限的世界坐标范围")
-    result = []
-    for face in geometry.faces:
-        identity = _fingerprint(face, True)
-        frames, points = _frames_and_points(face)
-        identity["world_frames"] = [_guard_frame(frame, bbox) for frame in frames]
-        identity["world_vertices"] = points
-        result.append(identity)
-    return result
+    decoded = TopoDS_Shape()
+    if not BinTools.Read_s(decoded, str(encoded_path)) or decoded.IsNull():
+        raise CacheIdentityError(1, "原生显示缓存预测读取失败")
+    predicted = BodyGeometry(decoded, faces(decoded))
+    if decoded.ShapeType() != geometry.shape.ShapeType() or len(predicted.faces) != len(geometry.faces):
+        raise CacheIdentityError(1, "原生解码改变对象类型或面数")
+    before = _shape_snapshot(geometry.shape)
+    after = _shape_snapshot(decoded)
+    if _source_structure(before[0], before[2]) != _source_structure(after[0], after[2]):
+        raise CacheIdentityError(1, "原生解码改变拓扑、面序、引用、修剪或pcurve数据")
+    if before[4] != after[4] or len(before[3]) != len(after[3]):
+        raise CacheIdentityError(1, "原生解码改变位置表结构")
+    for index in before[4]:
+        transform = before[1].Locations().Location(index).Transformation()
+        expected = gp_Trsf()
+        expected.SetValues(*_matrix(transform))
+        expected = TopLoc_Location(expected).Transformation()
+        record = after[3][index - 1]
+        if record["matrix"] != _matrix(expected) or record["state"] != _native_state(expected):
+            raise CacheIdentityError(1, "原生位置解码不符合固定版本预测")
+    if bool(BRepCheck_Analyzer(decoded).IsValid()) != bool(source_valid):
+        raise CacheIdentityError(1, "原生解码改变B-rep有效性，停止沿用原分析标记")
+    from ima.cad.cache_geometry import validate_geometry_prediction
+    validate_geometry_prediction(geometry, predicted, bbox)
+    return [_fingerprint(face) for face in predicted.faces]
 
 
 def _finite_vector(values, count):
@@ -164,20 +198,9 @@ def validate_face_identities(geometry, expected):
     if not isinstance(expected, list) or len(expected) != len(geometry.faces):
         raise CacheIdentityError(1, "显示缓存面引用数量无效")
     for face_id, (face, identity) in enumerate(zip(geometry.faces, expected), 1):
-        actual = _fingerprint(face, False)
+        actual = _fingerprint(face)
         if not isinstance(identity, dict) or identity.get("version") != IDENTITY_VERSION or actual["brep_sha256"] != identity.get("brep_sha256"):
             raise CacheIdentityError(face_id, "显示缓存面序、拓扑或几何校验失败")
         locations = identity.get("locations")
         if not isinstance(locations, list) or any(not isinstance(item, dict) or type(item.get("index")) is not int or not _finite_vector(item.get("matrix"), 12) or not _finite_state(item.get("state")) for item in locations) or actual["locations"] != locations:
             raise CacheIdentityError(face_id, "显示缓存位置解码校验失败")
-        frames, points = _frames_and_points(face)
-        source_frames = identity.get("world_frames")
-        vertices = identity.get("world_vertices")
-        if not isinstance(source_frames, list) or len(source_frames) != len(frames) or any(frame is not None and not isinstance(frame, dict) for frame in source_frames):
-            raise CacheIdentityError(face_id, "显示缓存世界变换记录无效")
-        frame_error = max((_frame_error(before, after) for before, after in zip(source_frames, frames)), default=0.0)
-        if not isinstance(vertices, list) or len(vertices) != len(points) or any(not _finite_vector(point, 3) for point in vertices) or any(not _finite_vector(point, 3) for point in points):
-            raise CacheIdentityError(face_id, "显示缓存顶点记录无效")
-        vertex_error = max((math.dist(before, after) for before, after in zip(vertices, points)), default=0.0)
-        if not math.isfinite(frame_error) or not math.isfinite(vertex_error) or max(frame_error, vertex_error) > WORLD_GUARD_MM:
-            raise CacheIdentityError(face_id, "位置传输偏差超出1e-7 mm保护阈值，停止绑定旧面引用")

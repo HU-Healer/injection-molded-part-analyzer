@@ -60,7 +60,7 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         target = root / name
         if not BinTools.Write_s(document.geometries[body.id].shape, str(target)):
             raise ValueError("写入显示缓存失败")
-        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "face_identities": expected_face_identities(document.geometries[body.id], body.bbox)})
+        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "face_identities": expected_face_identities(document.geometries[body.id], body.bbox, target, source_valid=body.valid)})
     document.timings["cache_write_s"] = time.perf_counter() - start
     data = {"format": "ima-display-cache-3", "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
     temporary = root / "manifest.tmp"

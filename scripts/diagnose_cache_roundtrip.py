@@ -63,7 +63,8 @@ def synthetic_shapes():
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
     from OCP.GeomAPI import GeomAPI_PointsToBSplineSurface
     from OCP.TColgp import TColgp_Array2OfPnt
-    from OCP.gp import gp_Pnt, gp_Ax2, gp_Dir, gp_Trsf, gp_Ax1
+    from OCP.gp import gp_Pnt, gp_Ax2, gp_Ax3, gp_Dir, gp_Trsf, gp_Ax1
+    from OCP.Geom import Geom_Plane
     from OCP.TopLoc import TopLoc_Location
     yield "sphere-seam", BRepPrimAPI_MakeSphere(13).Shape()
     yield "torus-seams", BRepPrimAPI_MakeTorus(24, 5).Shape()
@@ -92,6 +93,8 @@ def synthetic_shapes():
     yield "powered-location", box.Moved(TopLoc_Location(trsf).Powered(-17))
     yield "transformed-nurbs", BRepBuilderAPI_Transform(BRepBuilderAPI_NurbsConvert(box, True).Shape(), trsf, True).Shape()
     yield "reversed-nurbs", BRepBuilderAPI_NurbsConvert(box, True).Shape().Reversed()
+    plane = Geom_Plane(gp_Ax3(gp_Pnt(3.123456789, 7.234567891, 11.345678912), gp_Dir(.133760123456789, .377188123456789, .916123456789)))
+    yield "analytic-axis-rounding", BRepBuilderAPI_MakeFace(plane, -12, 12, -8, 8, 1e-7).Face()
 
 
 def main():

@@ -10,8 +10,12 @@ def main(argv=None):
     parser.add_argument("--analyze", type=Path, help="无界面分析 STEP")
     parser.add_argument("--output", type=Path, help="无界面分析的 JSON 输出")
     parser.add_argument("--smoke-dir", type=Path, help="原生窗口/保存恢复/报告交付验证目录")
+    parser.add_argument("--verify-import", type=Path, help="对明确指定的本机STEP执行完整导入/拾取验证")
+    parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
     parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.verify_import and not args.verify_output:
+        parser.error("--verify-import 需要 --verify-output 本地输出目录")
     if args.import_worker:
         from ima.import_worker import run_request
         return run_request(args.import_worker)
@@ -31,9 +35,12 @@ def main(argv=None):
     app = QApplication.instance() or QApplication([])
     app.setOrganizationName("Healer")
     app.setApplicationName("InjectionPartAnalyzer")
-    window = MainWindow(automated=bool(args.smoke_dir))
+    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import))
     window.show()
-    if args.smoke_dir:
+    if args.verify_import:
+        from ima.import_verification import start_import_verification
+        start_import_verification(window, app, args.verify_import, args.verify_output)
+    elif args.smoke_dir:
         from ima.smoke import start_smoke
         start_smoke(window, app, args.smoke_dir)
     elif args.model or args.demo:

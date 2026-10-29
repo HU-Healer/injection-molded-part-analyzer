@@ -1,0 +1,1039 @@
+{
+  "synthetic_examples_only": true,
+  "customer_geometry": false,
+  "capture_method": "QWidget.grab",
+  "inherited_progress_max_height_px": 4,
+  "parent_layout_spacing_px": 0,
+  "boards": {
+    "1120": {
+      "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-progress-1120.png",
+      "logical_size_px": [
+        1120,
+        717
+      ],
+      "raster_size_px": [
+        1120,
+        717
+      ],
+      "states": {
+        "running": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-running-1120.png",
+          "logical_size_px": [
+            1088,
+            163
+          ],
+          "raster_size_px": [
+            1088,
+            163
+          ],
+          "card_logical_size_px": [
+            1088,
+            147
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "running",
+          "percent": 42,
+          "bar_text": "总体阶段 42%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "track_or_completed_fill_rgb": [
+            224,
+            234,
+            245
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 4.538,
+          "background_rgb": [
+            240,
+            245,
+            251
+          ],
+          "border_rgb": [
+            184,
+            205,
+            225
+          ],
+          "timer_active": true,
+          "clock_valid": true,
+          "cancel_visible": true,
+          "cancel_enabled": true,
+          "labels": {
+            "title": {
+              "text": "正在导入",
+              "available_px": [
+                60,
+                28
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-running-sample.step",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                212,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "STEP 几何转换：建立几何实体（2/5）",
+              "available_px": [
+                1058,
+                17
+              ],
+              "required_px": [
+                224,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 1.1 s",
+              "available_px": [
+                54,
+                28
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "百分比表示流程阶段；原生步骤期间数值保持，耗时持续更新。",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                336,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "failed": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-failed-1120.png",
+          "logical_size_px": [
+            1088,
+            155
+          ],
+          "raster_size_px": [
+            1088,
+            155
+          ],
+          "card_logical_size_px": [
+            1088,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "failed",
+          "percent": 36,
+          "bar_text": "中止于 36%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            220,
+            114,
+            123
+          ],
+          "track_or_completed_fill_rgb": [
+            245,
+            223,
+            226
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 5.212,
+          "background_rgb": [
+            255,
+            241,
+            242
+          ],
+          "border_rgb": [
+            223,
+            172,
+            179
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入失败",
+              "available_px": [
+                60,
+                20
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-failed-sample.step",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                198,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "失败原因：合成示例未包含可读取的实体。请检查文件内容，重新选择有效的 STEP 文件。",
+              "available_px": [
+                1058,
+                17
+              ],
+              "required_px": [
+                519,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "已停止计时；百分比记录中止阶段，可重新选择文件导入。",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                312,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "cancelled": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-cancelled-1120.png",
+          "logical_size_px": [
+            1088,
+            155
+          ],
+          "raster_size_px": [
+            1088,
+            155
+          ],
+          "card_logical_size_px": [
+            1088,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "cancelled",
+          "percent": 67,
+          "bar_text": "取消于 67%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            145,
+            167,
+            185
+          ],
+          "track_or_completed_fill_rgb": [
+            227,
+            233,
+            238
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 6.524,
+          "background_rgb": [
+            243,
+            245,
+            247
+          ],
+          "border_rgb": [
+            199,
+            208,
+            216
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入已取消",
+              "available_px": [
+                75,
+                20
+              ],
+              "required_px": [
+                75,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-cancelled-sample.step",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                220,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "导入已取消，保留原项目与保存位置",
+              "available_px": [
+                1058,
+                17
+              ],
+              "required_px": [
+                208,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "已停止计时；百分比记录取消阶段，可重新选择文件导入。",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                312,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "succeeded": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-succeeded-1120.png",
+          "logical_size_px": [
+            1088,
+            155
+          ],
+          "raster_size_px": [
+            1088,
+            155
+          ],
+          "card_logical_size_px": [
+            1088,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "succeeded",
+          "percent": 100,
+          "bar_text": "已完成 · 100%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "track_or_completed_fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 4.538,
+          "background_rgb": [
+            239,
+            247,
+            243
+          ],
+          "border_rgb": [
+            183,
+            210,
+            197
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入完成",
+              "available_px": [
+                60,
+                20
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-succeeded-sample.step",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                227,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "合成示例已走完全部显示阶段。",
+              "available_px": [
+                1058,
+                17
+              ],
+              "required_px": [
+                182,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "全部导入阶段完成，可继续检查与分析模型。",
+              "available_px": [
+                1058,
+                16
+              ],
+              "required_px": [
+                240,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        }
+      }
+    },
+    "700": {
+      "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-progress-700.png",
+      "logical_size_px": [
+        700,
+        717
+      ],
+      "raster_size_px": [
+        700,
+        717
+      ],
+      "states": {
+        "running": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-running-700.png",
+          "logical_size_px": [
+            668,
+            163
+          ],
+          "raster_size_px": [
+            668,
+            163
+          ],
+          "card_logical_size_px": [
+            668,
+            147
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "running",
+          "percent": 42,
+          "bar_text": "总体阶段 42%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "track_or_completed_fill_rgb": [
+            224,
+            234,
+            245
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 4.538,
+          "background_rgb": [
+            240,
+            245,
+            251
+          ],
+          "border_rgb": [
+            184,
+            205,
+            225
+          ],
+          "timer_active": true,
+          "clock_valid": true,
+          "cancel_visible": true,
+          "cancel_enabled": true,
+          "labels": {
+            "title": {
+              "text": "正在导入",
+              "available_px": [
+                60,
+                28
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-running-sample.step",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                212,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "STEP 几何转换：建立几何实体（2/5）",
+              "available_px": [
+                638,
+                17
+              ],
+              "required_px": [
+                224,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.1 s",
+              "available_px": [
+                54,
+                28
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "百分比表示流程阶段；原生步骤期间数值保持，耗时持续更新。",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                336,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "failed": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-failed-700.png",
+          "logical_size_px": [
+            668,
+            155
+          ],
+          "raster_size_px": [
+            668,
+            155
+          ],
+          "card_logical_size_px": [
+            668,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "failed",
+          "percent": 36,
+          "bar_text": "中止于 36%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            220,
+            114,
+            123
+          ],
+          "track_or_completed_fill_rgb": [
+            245,
+            223,
+            226
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 5.212,
+          "background_rgb": [
+            255,
+            241,
+            242
+          ],
+          "border_rgb": [
+            223,
+            172,
+            179
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入失败",
+              "available_px": [
+                60,
+                20
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-failed-sample.step",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                198,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "失败原因：合成示例未包含可读取的实体。请检查文件内容，重新选择有效的 STEP 文件。",
+              "available_px": [
+                638,
+                17
+              ],
+              "required_px": [
+                519,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "已停止计时；百分比记录中止阶段，可重新选择文件导入。",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                312,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "cancelled": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-cancelled-700.png",
+          "logical_size_px": [
+            668,
+            155
+          ],
+          "raster_size_px": [
+            668,
+            155
+          ],
+          "card_logical_size_px": [
+            668,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "cancelled",
+          "percent": 67,
+          "bar_text": "取消于 67%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            145,
+            167,
+            185
+          ],
+          "track_or_completed_fill_rgb": [
+            227,
+            233,
+            238
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 6.524,
+          "background_rgb": [
+            243,
+            245,
+            247
+          ],
+          "border_rgb": [
+            199,
+            208,
+            216
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入已取消",
+              "available_px": [
+                75,
+                20
+              ],
+              "required_px": [
+                75,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-cancelled-sample.step",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                220,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "导入已取消，保留原项目与保存位置",
+              "available_px": [
+                638,
+                17
+              ],
+              "required_px": [
+                208,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "已停止计时；百分比记录取消阶段，可重新选择文件导入。",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                312,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        },
+        "succeeded": {
+          "path": "E:\\注塑件分析工具\\artifacts\\progress-card\\synthetic-succeeded-700.png",
+          "logical_size_px": [
+            668,
+            155
+          ],
+          "raster_size_px": [
+            668,
+            155
+          ],
+          "card_logical_size_px": [
+            668,
+            139
+          ],
+          "outer_gaps_logical_px": {
+            "top": 8,
+            "bottom": 8
+          },
+          "outer_gap_midline_pixels_match_parent": true,
+          "parent_background_rgb": [
+            255,
+            255,
+            255
+          ],
+          "device_pixel_ratio": 1.0,
+          "state": "succeeded",
+          "percent": 100,
+          "bar_text": "已完成 · 100%",
+          "bar_height_logical_px": 22,
+          "bar_height_raster_px": 22,
+          "fill_vertical_raster_px": 20,
+          "fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "track_or_completed_fill_rgb": [
+            63,
+            139,
+            213
+          ],
+          "bar_text_rgb": [
+            8,
+            34,
+            54
+          ],
+          "text_fill_contrast": 4.538,
+          "background_rgb": [
+            239,
+            247,
+            243
+          ],
+          "border_rgb": [
+            183,
+            210,
+            197
+          ],
+          "timer_active": false,
+          "clock_valid": false,
+          "cancel_visible": false,
+          "cancel_enabled": false,
+          "labels": {
+            "title": {
+              "text": "导入完成",
+              "available_px": [
+                60,
+                20
+              ],
+              "required_px": [
+                60,
+                20
+              ],
+              "fits": true
+            },
+            "filename": {
+              "text": "文件：synthetic-succeeded-sample.step",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                227,
+                16
+              ],
+              "fits": true
+            },
+            "stage": {
+              "text": "合成示例已走完全部显示阶段。",
+              "available_px": [
+                638,
+                17
+              ],
+              "required_px": [
+                182,
+                17
+              ],
+              "fits": true
+            },
+            "elapsed": {
+              "text": "耗时 0.0 s",
+              "available_px": [
+                54,
+                20
+              ],
+              "required_px": [
+                54,
+                16
+              ],
+              "fits": true
+            },
+            "note": {
+              "text": "全部导入阶段完成，可继续检查与分析模型。",
+              "available_px": [
+                638,
+                16
+              ],
+              "required_px": [
+                240,
+                16
+              ],
+              "fits": true
+            }
+          },
+          "all_labels_fit": true
+        }
+      }
+    }
+  },
+  "validation": {
+    "passed": true,
+    "invalid_cards": []
+  }
+}

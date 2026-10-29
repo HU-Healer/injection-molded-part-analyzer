@@ -56,7 +56,7 @@ def test_located_bspline_roundtrip_preserves_face_ids_and_original_project(tmp_p
     assert area(restored.geometries[body.id].shape) == pytest.approx(body.area_mm2, rel=1e-13)
 
 
-@pytest.mark.parametrize("name", ["sphere-seam", "torus-seams", "cone-degenerate", "shared-edges-hole", "nurbs-solid", "bspline-free", "bspline-trim", "located-box", "located-cylinder", "compound-location", "powered-location", "transformed-nurbs", "reversed-nurbs"])
+@pytest.mark.parametrize("name", ["sphere-seam", "torus-seams", "cone-degenerate", "shared-edges-hole", "nurbs-solid", "bspline-free", "bspline-trim", "located-box", "located-cylinder", "compound-location", "powered-location", "transformed-nurbs", "reversed-nurbs", "analytic-axis-rounding"])
 def test_complex_exact_cache_roundtrips_without_renumbering(tmp_path, name):
     from scripts.diagnose_cache_roundtrip import synthetic_shapes
     shape = next(shape for kind, shape in synthetic_shapes() if kind == name)
@@ -65,6 +65,21 @@ def test_complex_exact_cache_roundtrips_without_renumbering(tmp_path, name):
     restored = load_display_cache(prepare_display_cache(document, tmp_path))
     assert restored.project.to_dict() == original
     assert len(restored.geometries["synthetic"].faces) == document.project.bodies[0].face_count
+
+
+def test_analytic_axis_reconstruction_reproduces_old_raw_sha_failure_but_keeps_refs(tmp_path):
+    from scripts.diagnose_cache_roundtrip import synthetic_shapes
+    shape = next(shape for kind, shape in synthetic_shapes() if kind == "analytic-axis-rounding")
+    document = document_for(shape)
+    manifest = prepare_display_cache(document, tmp_path)
+    decoded = TopoDS_Shape()
+    assert BinTools.Read_s(decoded, str(tmp_path / "body-00000.bin"))
+    # The 0.3.1 rule rejects the same face because a native analytic axis is
+    # rebuilt. This regression uses no customer geometry or relaxed hash.
+    assert face_fingerprints(document.geometries["synthetic"]) != face_fingerprints(BodyGeometry(decoded, faces(decoded)))
+    restored = load_display_cache(manifest)
+    assert restored.project.to_dict() == document.project.to_dict()
+    assert restored.project.bodies[0].settings.load["face_ids"] == [1]
 
 
 @pytest.mark.parametrize("change", ["order", "tolerance", "location", "orientation"])
@@ -133,10 +148,7 @@ def test_unsafe_location_drift_is_rejected_despite_exact_decode_prediction(tmp_p
         BRep_Builder().MakeFace(face, Geom_BezierSurface(points), TopLoc_Location(rotation), 1e-7)
         face = TopoDS.Face_s(face.Moved(TopLoc_Location(translation)))
     geometry = BodyGeometry(face, [face])
-    identities = expected_face_identities(geometry, bounds(face))
     path = tmp_path / "synthetic-large-local-frame.bin"
     assert BinTools.Write_s(face, str(path))
-    restored = TopoDS_Shape()
-    assert BinTools.Read_s(restored, str(path))
     with pytest.raises(ValueError, match="位置传输偏差"):
-        validate_face_identities(BodyGeometry(restored, faces(restored)), identities)
+        expected_face_identities(geometry, bounds(face), path)
