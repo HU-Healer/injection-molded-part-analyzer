@@ -58,6 +58,7 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
     unsupported = []
     sampled_faces = set()
     examined_faces = 0
+    ambiguous_paths = 0
     for face_id, face in enumerate(geometry.faces, 1):
         if cancel():
             raise AnalysisCancelled("分析已取消，已丢弃本次部分结果")
@@ -93,22 +94,36 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
             normal.Normalize()
             for sign in (-1, 1):
                 vec = normal.Multiplied(sign)
-                if state(p.Translated(vec.Multiplied(epsilon))) != TopAbs_IN:
-                    continue
-                intersector.Perform(gp_Lin(p, gp_Dir(vec)), epsilon, diagonal * 1.01)
+                # Query all near-origin intersections before choosing probes.
+                # A fixed epsilon can leap across a narrow internal void.
+                intersector.Perform(gp_Lin(p, gp_Dir(vec)), -tolerance, diagonal * 1.01)
                 if not intersector.IsDone():
                     continue
-                distances = sorted(set(intersector.WParameter(k) for k in range(1, intersector.NbPnt() + 1) if intersector.WParameter(k) > epsilon))
-                for distance in distances:
-                    if state(p.Translated(vec.Multiplied(distance - epsilon))) != TopAbs_IN:
-                        continue
-                    if state(p.Translated(vec.Multiplied(distance + epsilon))) != TopAbs_OUT:
-                        continue
-                    if not all(state(p.Translated(vec.Multiplied(distance * fraction))) == TopAbs_IN for fraction in (0.05, 0.25, 0.5, 0.75, 0.95)):
-                        break
-                    samples.append({"face_id": face_id, "start": list(p.Coord()), "end": list(p.Translated(vec.Multiplied(distance)).Coord()), "thickness_mm": distance, "weight": weight, "surface": surface_type})
-                    sampled_faces.add(face_id)
+                self_hit = max(1e-10, diagonal * 1e-12)
+                distances = sorted(set(intersector.WParameter(k) for k in range(1, intersector.NbPnt() + 1) if intersector.WParameter(k) > self_hit))
+                if not distances:
+                    continue
+                distance = distances[0]
+                before = min(epsilon, distance / 4)
+                if before <= 2 * tolerance:
+                    ambiguous_paths += 1
+                    continue
+                if state(p.Translated(vec.Multiplied(before))) != TopAbs_IN:
+                    continue
+                after = min(epsilon, (distances[1] - distance) / 4) if len(distances) > 1 else epsilon
+                # Never skip an unconfirmed first boundary and accept a remote
+                # exit: ambiguous near intersections make this sample unknown.
+                if after <= 2 * tolerance:
+                    ambiguous_paths += 1
                     break
+                if state(p.Translated(vec.Multiplied(distance - before))) != TopAbs_IN or state(p.Translated(vec.Multiplied(distance + after))) != TopAbs_OUT:
+                    ambiguous_paths += 1
+                    break
+                if not all(state(p.Translated(vec.Multiplied(distance * fraction))) == TopAbs_IN for fraction in (0.05, 0.25, 0.5, 0.75, 0.95)):
+                    ambiguous_paths += 1
+                    break
+                samples.append({"face_id": face_id, "start": list(p.Coord()), "end": list(p.Translated(vec.Multiplied(distance)).Coord()), "thickness_mm": distance, "weight": weight, "surface": surface_type})
+                sampled_faces.add(face_id)
                 break
     if not samples:
         return {**base, "status": "insufficient", "reason": "没有可确认的材料内法向路径", "attempted": attempted, "unsupported_face_ids": unsupported}
@@ -117,4 +132,4 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
         # Log bins tolerate 2% variation; this is a nominal-wall proposal only.
         bins[round(math.log(sample["thickness_mm"]) / math.log(1.02))].append(sample)
     dominant = max(bins.values(), key=lambda group: sum(s["weight"] for s in group))
-    return {**base, "status": "sampled", "samples": samples, "coverage": len(samples) / max(1, attempted), "attempted": attempted, "valid_samples": len(samples), "nominal_mm": _quantile(dominant, 0.5), "min_mm": min(s["thickness_mm"] for s in samples), "p05_mm": _quantile(samples, 0.05), "p50_mm": _quantile(samples, 0.5), "p95_mm": _quantile(samples, 0.95), "max_mm": max(s["thickness_mm"] for s in samples), "sampled_faces": len(sampled_faces), "face_count": len(geometry.faces), "unexamined_faces": len(geometry.faces) - examined_faces, "unsupported_face_ids": unsupported, "grid": grid, "reason": "名义厚度为面积近似加权众数候选，需人工确认；圆角、交汇和薄小特征需局部复核。达到样本上限时未检查面另列。"}
+    return {**base, "status": "sampled", "samples": samples, "coverage": len(samples) / max(1, attempted), "attempted": attempted, "valid_samples": len(samples), "ambiguous_paths": ambiguous_paths, "nominal_mm": _quantile(dominant, 0.5), "min_mm": min(s["thickness_mm"] for s in samples), "p05_mm": _quantile(samples, 0.05), "p50_mm": _quantile(samples, 0.5), "p95_mm": _quantile(samples, 0.95), "max_mm": max(s["thickness_mm"] for s in samples), "sampled_faces": len(sampled_faces), "face_count": len(geometry.faces), "unexamined_faces": len(geometry.faces) - examined_faces, "unsupported_face_ids": unsupported, "grid": grid, "reason": "名义厚度为面积近似加权众数候选，需人工确认；圆角、交汇和薄小特征需局部复核。相邻交点无法可靠区分时保守拒绝样本；达到样本上限时未检查面另列。"}

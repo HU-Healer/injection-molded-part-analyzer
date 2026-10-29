@@ -52,3 +52,15 @@ def test_same_solid_cavity_is_not_accumulated_as_material():
     across_cavity = [s for s in result["samples"] if (abs(s["start"][0]) < 1e-6 or abs(s["start"][0] - 20) < 1e-6) and 2 < s["start"][1] < 8 and 3 < s["start"][2] < 11 and abs(s["end"][2] - s["start"][2]) < 1e-6]
     assert across_cavity
     assert [s["thickness_mm"] for s in across_cavity] == pytest.approx([2] * len(across_cavity), abs=0.001)
+
+
+def test_narrow_internal_void_cannot_be_skipped_by_fixed_probe_step():
+    from ima.geometry.thickness import analyze_thickness
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.gp import gp_Pnt
+    shape = BRepAlgoAPI_Cut(BRepPrimAPI_MakeBox(20, 10, 12).Shape(), BRepPrimAPI_MakeBox(gp_Pnt(2, 2, 2), 1e-6, 6, 8).Shape()).Shape()
+    result = analyze_thickness(BodyGeometry(shape, faces(shape)))
+    towards_void = [s for s in result["samples"] if abs(s["start"][0]) < 1e-6 and 2 < s["start"][1] < 8 and 2 < s["start"][2] < 10 and abs(s["end"][1] - s["start"][1]) < 1e-8 and abs(s["end"][2] - s["start"][2]) < 1e-8]
+    assert towards_void
+    assert all(s["thickness_mm"] <= 2.000001 for s in towards_void)
