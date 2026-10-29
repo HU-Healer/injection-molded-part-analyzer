@@ -127,3 +127,39 @@ def test_failed_import_preserves_old_project_and_progress_timer_never_fakes_perc
     finally:
         window.dirty = False
         window.close()
+
+
+def test_cache_failure_stops_at_real_percent_preserves_project_and_allows_retry(qt_app, tmp_path, monkeypatch):
+    import ima.tasks.import_controller as controller_module
+    old = ApplicationService().import_step(write_step(plate(), tmp_path / "synthetic-old.step"))
+    old.project.bodies[0].settings.material = {"family": "PP"}
+    window = MainWindow(automated=True, import_cache_root=tmp_path / "jobs")
+    window.set_document(old)
+    window.project_path = str(tmp_path / "synthetic-old.ima-project")
+    window.dirty = False
+    window.show()
+    QTest.qWait(100)
+    source = write_step(plate(x=40), tmp_path / "synthetic-retry.step")
+    original_loader = controller_module.load_display_cache
+    def damaged_cache(*args, **kwargs):
+        raise ValueError("合成缓存面身份校验失败")
+    monkeypatch.setattr(controller_module, "load_display_cache", damaged_cache)
+    try:
+        wait_import(window, lambda: window.load_path(source))
+        panel = window.import_progress
+        assert panel.property("state") == "failed"
+        assert panel.title.text() == "导入失败"
+        assert panel.bar.value() == 88 and "中止于" in panel.bar.format()
+        assert not panel.timer.isActive() and not panel.clock.isValid()
+        assert window.document is old and window.viewport.document is old
+        assert window.project_path == str(tmp_path / "synthetic-old.ima-project")
+        assert window.current_body.settings.material == {"family": "PP"}
+        assert not window.dirty and window.import_button.isEnabled()
+        monkeypatch.setattr(controller_module, "load_display_cache", original_loader)
+        wait_import(window, lambda: window.load_path(source))
+        assert panel.property("state") == "succeeded" and panel.bar.value() == 100
+        assert window.document is not old and window.project_path is None
+        assert window.viewport.document is window.document
+    finally:
+        window.dirty = False
+        window.close()

@@ -14,7 +14,8 @@ from OCP.BinTools import BinTools
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS_Shape
 from ima.cad.step_reader import CadDocument
-from ima.cad.topology import BodyGeometry, faces, face_fingerprints
+from ima.cad.topology import BodyGeometry, faces
+from ima.cad.cache_identity import expected_face_identities, validate_face_identities, CacheIdentityError
 from ima.cad.import_progress import Reporter, ImportProgress
 from ima.domain.models import Project
 from ima.domain.errors import TaskCancelled
@@ -59,9 +60,9 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         target = root / name
         if not BinTools.Write_s(document.geometries[body.id].shape, str(target)):
             raise ValueError("写入显示缓存失败")
-        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "mesh_face_fingerprints": face_fingerprints(document.geometries[body.id])})
+        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "face_identities": expected_face_identities(document.geometries[body.id], body.bbox, target, source_valid=body.valid)})
     document.timings["cache_write_s"] = time.perf_counter() - start
-    data = {"format": "ima-display-cache-2", "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
+    data = {"format": "ima-display-cache-3", "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
     temporary = root / "manifest.tmp"
     temporary.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     target = root / "manifest.json"
@@ -73,7 +74,7 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
 def load_display_cache(path, *, cancel=lambda: False, progress=None):
     path = Path(path)
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("format") != "ima-display-cache-2":
+    if data.get("format") != "ima-display-cache-3":
         raise ValueError("显示缓存版本错误")
     project = Project.from_dict(data["project"])
     geometries = {}
@@ -99,8 +100,10 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None):
         if len(part_faces) != body.face_count:
             raise ValueError("显示缓存面引用失效")
         geometry = BodyGeometry(shape, part_faces)
-        if face_fingerprints(geometry) != item["mesh_face_fingerprints"]:
-            raise ValueError("显示缓存面顺序或几何校验失败")
+        try:
+            validate_face_identities(geometry, item["face_identities"])
+        except CacheIdentityError as error:
+            raise ValueError(f"显示缓存对象 {index + 1} / {error}") from error
         geometries[body.id] = geometry
         if progress:
             progress(ImportProgress("load_cache", 88 + int(3 * (index + 1) / len(items)), "显示准备：载入网格与面引用", index + 1, len(items)))

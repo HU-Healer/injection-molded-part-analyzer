@@ -464,7 +464,7 @@ class MainWindow(QMainWindow):
 
     def _import_failed(self, message):
         self.viewport.preparation.cancel()
-        self.import_progress.finish("导入失败：" + message)
+        self.import_progress.fail(message)
         self.show_error(message)
 
     def cancel_active_task(self):
@@ -524,7 +524,7 @@ class MainWindow(QMainWindow):
     def _task_cancelled(self):
         if self.pending_action:
             self.viewport.preparation.cancel()
-            self.import_progress.finish("导入已取消，保留原项目与保存位置")
+            self.import_progress.cancel("导入已取消，保留原项目与保存位置")
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置")
 
