@@ -23,7 +23,9 @@ for package in packages:
             if source.is_file():
                 target = folder / str(file).replace("/", "_").replace("\\", "_")
                 shutil.copy2(source, target)
-    (folder / "METADATA.txt").write_text(str(dist.metadata), encoding="utf-8")
+    # Preserve the original metadata text. Serializing email.Message can reject
+    # older wheels' multiline Description headers on patched Python versions.
+    (folder / "METADATA.txt").write_text(dist.read_text("METADATA") or "", encoding="utf-8", newline="\n")
 python_license = Path(sys.base_prefix) / "LICENSE.txt"
 if python_license.exists():
     shutil.copy2(python_license, destination / "Python-LICENSE.txt")
