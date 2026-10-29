@@ -1,0 +1,37 @@
+[
+  {
+    "file": "OCP-7.8.1.1-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/CadQuery/OCP/7.8.1.1/LICENSE",
+    "sha256": "a13caea71627202ad33cc4cafafdd18e667e16716488f8d9c568127121fb89fd"
+  },
+  {
+    "file": "OCCT-7.8.1-LGPL-2.1.txt",
+    "url": "https://raw.githubusercontent.com/Open-Cascade-SAS/OCCT/V7_8_1/LICENSE_LGPL_21.txt",
+    "sha256": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c"
+  },
+  {
+    "file": "OCCT-7.8.1-EXCEPTION.txt",
+    "url": "https://raw.githubusercontent.com/Open-Cascade-SAS/OCCT/V7_8_1/OCCT_LGPL_EXCEPTION.txt",
+    "sha256": "04580a884ea6cea294402649ff7b5cbb167d47462d1340a4ed33e550db10a81b"
+  },
+  {
+    "file": "VTK-9.3.1-Copyright.txt",
+    "url": "https://raw.githubusercontent.com/Kitware/VTK/v9.3.1/Copyright.txt",
+    "sha256": "11232448be82e0ea2c2c66219c2e36389f42249894070ee10c549ff182fc08b6"
+  },
+  {
+    "file": "Qt-6.8.3-LGPL-3.0.txt",
+    "url": "https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES/LGPL-3.0-only.txt",
+    "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+  },
+  {
+    "file": "Qt-6.8.3-GPL-3.0.txt",
+    "url": "https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES/GPL-3.0-only.txt",
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+  },
+  {
+    "file": "PySide-6.8.3-LGPL-3.0.txt",
+    "url": "https://raw.githubusercontent.com/pyside/pyside-setup/v6.8.3/LICENSES/LGPL-3.0-only.txt",
+    "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+  }
+]

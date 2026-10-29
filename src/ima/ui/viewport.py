@@ -1,16 +1,19 @@
 """Native OCCT AIS view; B-rep face selection maps to instance-local IDs."""
 import ctypes
+import math
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtWidgets import QWidget
-from OCP.Aspect import Aspect_DisplayConnection
+from OCP.Aspect import Aspect_DisplayConnection, Aspect_TOTP_RIGHT_LOWER
 from OCP.OpenGl import OpenGl_GraphicDriver
-from OCP.V3d import V3d_Viewer
+from OCP.V3d import V3d_Viewer, V3d_ZBUFFER
 from OCP.WNT import WNT_Window
 from OCP.AIS import AIS_InteractiveContext, AIS_Shape
-from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB, Quantity_NOC_GRAY50
 from OCP.TopAbs import TopAbs_FACE
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.Prs3d import Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected
+from ima.cad.topology import center
 
 
 class CadViewport(QWidget):
@@ -56,11 +59,15 @@ class CadViewport(QWidget):
             self.viewer.SetLightOn()
             self.context = AIS_InteractiveContext(self.viewer)
             self.context.DefaultDrawer().SetFaceBoundaryDraw(True)
+            self.context.DefaultDrawer().FaceBoundaryAspect().SetColor(Quantity_Color(0.27, 0.36, 0.43, Quantity_TOC_RGB))
+            for kind in (Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected):
+                self.context.HighlightStyle(kind).SetColor(Quantity_Color(0.42, 0.62, 0.79, Quantity_TOC_RGB))
             self.view = self.viewer.CreateView()
             self.native_window = WNT_Window(handle)
             self.view.SetWindow(self.native_window)
             self.view.SetBackgroundColor(Quantity_Color(0.949, 0.961, 0.973, Quantity_TOC_RGB))
             self.view.SetProj(1, -1, 1)
+            self.view.TriedronDisplay(Aspect_TOTP_RIGHT_LOWER, Quantity_Color(Quantity_NOC_GRAY50), 0.08, V3d_ZBUFFER)
             self.view.MustBeResized()
             if self.document:
                 self.set_document(self.document)
@@ -98,6 +105,8 @@ class CadViewport(QWidget):
 
     def set_visible(self, body_id, visible):
         if self.context and body_id in self.actors:
+            if not visible:
+                self.clear_overlays()
             method = self.context.Display if visible else self.context.Erase
             method(self.actors[body_id], False)
             self.view.Redraw()
@@ -125,8 +134,9 @@ class CadViewport(QWidget):
             self.overlays.clear()
             self.view.Redraw()
 
-    def highlight_faces(self, body_id, face_ids, color=(1.0, 0.62, 0.16)):
-        self.clear_overlays()
+    def highlight_faces(self, body_id, face_ids, color=(1.0, 0.62, 0.16), clear=True):
+        if clear:
+            self.clear_overlays()
         if not self.context or not self.document:
             return
         geometry = self.document.geometries[body_id]
@@ -138,6 +148,35 @@ class CadViewport(QWidget):
             self.context.Deactivate(actor)
             self.overlays.append(actor)
         self.view.Redraw()
+
+    def show_loads(self, body):
+        if not self.context or not body.visible:
+            return
+        load = body.settings.load
+        support = body.settings.support
+        self.highlight_faces(body.id, load.get("face_ids", []), (0.95, 0.48, 0.08))
+        self.highlight_faces(body.id, support.get("face_ids", []), (0.22, 0.68, 0.49), clear=False)
+        direction = load.get("direction")
+        if not isinstance(direction, list) or len(direction) != 3 or not all(isinstance(v, (float, int)) and math.isfinite(v) for v in direction):
+            return
+        magnitude = math.hypot(*direction)
+        face_ids = load.get("face_ids", [])
+        if not magnitude or not face_ids:
+            return
+        geometry = self.document.geometries[body.id]
+        positions = [center(geometry.face(i)).Coord() for i in face_ids]
+        start = [sum(p[i] for p in positions) / len(positions) for i in range(3)]
+        unit = [v / magnitude for v in direction]
+        length = max(max(body.dimensions) * 0.3, 1)
+        end = [start[i] + unit[i] * length for i in range(3)]
+        self.show_path(start, end)
+        # Two world-space legs make the direction explicit without suggesting a
+        # force distribution or a finite element load solution.
+        cross = [unit[1], -unit[0], 0] if abs(unit[2]) < 0.9 else [unit[2], 0, -unit[0]]
+        norm = math.hypot(*cross)
+        for sign in (-1, 1):
+            leg = [end[i] - unit[i] * length * 0.18 + sign * cross[i] / norm * length * 0.08 for i in range(3)]
+            self.show_path(end, leg)
 
     def show_path(self, start, end, color=(0.9, 0.35, 0.06)):
         if self.context and sum((a - b) ** 2 for a, b in zip(start, end)) > 1e-16:

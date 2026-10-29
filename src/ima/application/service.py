@@ -2,7 +2,7 @@ from pathlib import Path
 
 from ima.cad.step_reader import read_step, CadDocument
 from ima.domain.models import Project, Finding
-from ima.geometry.thickness import analyze_thickness, AnalysisCancelled
+from ima.geometry.thickness import analyze_thickness, AnalysisCancelled, ALGORITHM_VERSION
 
 
 class ApplicationService:
@@ -13,11 +13,15 @@ class ApplicationService:
         from ima.storage.project import load_project
         saved = load_project(path, cache_dir)
         fresh = read_step(saved.source_path, saved.unit_override)
+        if not saved.geometry_version or saved.geometry_version != fresh.project.geometry_version:
+            raise ValueError("项目 CAD 解析版本不同或缺少面引用版本，请重新导入并选面")
         fresh_ids = {b.id: b for b in fresh.project.bodies}
         for body in saved.bodies:
             original = fresh_ids.get(body.id)
-            if original is None or original.face_count != body.face_count or original.kind != body.kind:
+            if original is None or original.face_count != body.face_count or original.kind != body.kind or not body.face_fingerprints or original.face_fingerprints != body.face_fingerprints:
                 raise ValueError("CAD 解析对象或面序发生变化，旧引用失效；请重新导入并选面")
+            for field in ("bbox", "area_mm2", "volume_mm3", "valid", "face_count", "definition_id", "instance_path"):
+                setattr(body, field, getattr(original, field))
         if set(fresh_ids) != {b.id for b in saved.bodies}:
             raise ValueError("项目对象集合与原始 STEP 不匹配，停止恢复以防引用串用")
         # Geometry comes from the embedded, hash-checked input; settings/results
@@ -43,7 +47,7 @@ class ApplicationService:
             progress(f"{body.name}：壁厚与特征")
             geometry = document.geometries[body.id]
             try:
-                if not body.thickness:
+                if body.thickness.get("algorithm_version") != ALGORITHM_VERSION:
                     body.thickness = analyze_thickness(geometry, cancel)
                 if not body.features and body.kind == "solid" and body.valid:
                     body.features = recognize(body, geometry)
@@ -52,12 +56,14 @@ class ApplicationService:
                 body.findings = evaluate(body)
                 if body.thickness.get("status") == "sampled":
                     t = body.thickness
-                    body.findings.insert(0, Finding(id=body.id + "/thickness", body_id=body.id, title="法向壁厚采样", status="reference", measured=f"P05 / P50 / P95 = {t['p05_mm']:.3f} / {t['p50_mm']:.3f} / {t['p95_mm']:.3f} mm", suggestion=f"有效法向样本 {t['valid_samples']}/{t['attempted']}；名义厚度需确认", formula=t["definition"], source="OCCT 精确 B-rep 求交；normal-chord-1.0", conditions=t["coverage_definition"] + "。" + t["reason"], face_ids=[min(t['samples'], key=lambda s: s['thickness_mm'])['face_id']]))
+                    body.findings.insert(0, Finding(id=body.id + "/thickness", body_id=body.id, title="法向壁厚采样", status="reference", measured=f"P05 / P50 / P95 = {t['p05_mm']:.3f} / {t['p50_mm']:.3f} / {t['p95_mm']:.3f} mm", suggestion=f"有效法向样本 {t['valid_samples']}/{t['attempted']}；名义厚度需确认", formula=t["definition"], source="OCCT 精确 B-rep 求交；" + ALGORITHM_VERSION, conditions=t["coverage_definition"] + "。" + t["reason"], face_ids=[min(t['samples'], key=lambda s: s['thickness_mm'])['face_id']]))
                 else:
                     body.findings.insert(0, Finding(id=body.id + "/thickness", body_id=body.id, title="壁厚未评估", status="not_applicable", suggestion=body.thickness.get("reason", "未得到有效路径")))
                 settings = body.settings
                 body.calculation_result = calculate(settings.calculation.get("template", "cantilever"), settings.calculation, settings.material, settings.conditions, settings.load, settings.support, body.id, body.face_count)
                 calc = body.calculation_result
+                if body.kind != "solid" or not body.valid:
+                    calc.update(status="not_applicable", values={}, missing=["当前对象不是有效封闭实体，物理结构结论不适用"])
                 body.findings.append(Finding(id=body.id + "/calculation", body_id=body.id, title="限定模型工程计算", status=calc["status"], measured="；".join(f"{k}={v:.5g}" if isinstance(v, (int, float)) else f"{k}={v}" for k, v in calc["values"].items()), suggestion="；".join(calc["missing"]) or "结论仅限已确认的等效模型", formula=calc["formula"], source=calc["source"], conditions="；".join(calc["assumptions"]), face_ids=settings.load.get("face_ids", [])))
                 body.stale = False
             except AnalysisCancelled:

@@ -1,4 +1,5 @@
 """Constant rectangular cantilever snap: assembly displacement and strain only."""
+from .arithmetic import product as mul, divide as div
 
 
 FORMULA = (
@@ -16,16 +17,16 @@ SOURCE = (
 def evaluate(length: float, width: float, thickness: float, allowable_strain: float,
              required_displacement: float, modulus: float | None = None) -> dict:
     """Evaluate validated inputs, without inventing modulus or assembly friction."""
-    allowable_displacement = 0.67 * allowable_strain * length ** 2 / thickness
+    allowable_displacement = div(mul(0.67, allowable_strain, length, length), thickness)
     values = {
         "allowable_displacement_mm": allowable_displacement,
         "required_displacement_mm": required_displacement,
-        "max_thickness_mm": 0.67 * allowable_strain * length ** 2 / required_displacement,
-        "required_strain": required_displacement * thickness / (0.67 * length ** 2),
-        "displacement_utilization": required_displacement / allowable_displacement,
+        "max_thickness_mm": div(mul(0.67, allowable_strain, length, length), required_displacement),
+        "required_strain": div(mul(required_displacement, thickness), mul(0.67, length, length)),
+        "displacement_utilization": div(required_displacement, allowable_displacement),
     }
     if modulus is not None:
-        inertia = width * thickness ** 3 / 12.0
+        inertia = div(mul(width, thickness, thickness, thickness), 12.0)
         values["inertia_mm4"] = inertia
-        values["assembly_force_n"] = 3.0 * modulus * inertia * required_displacement / length ** 3
+        values["assembly_force_n"] = div(mul(3.0, modulus, inertia, required_displacement), mul(length, length, length))
     return values

@@ -61,6 +61,7 @@ class Body:
     area_mm2: float = 0.0
     volume_mm3: float | None = None
     face_count: int = 0
+    face_fingerprints: list[str] = field(default_factory=list)
     settings: BodySettings = field(default_factory=BodySettings)
     features: list[Feature] = field(default_factory=list)
     thickness: dict = field(default_factory=dict)
@@ -82,6 +83,7 @@ class Project:
     unit_override: str | None = None
     bodies: list[Body] = field(default_factory=list)
     diagnostics: list[str] = field(default_factory=list)
+    geometry_version: str = ""
     schema_version: int = 1
 
     def to_dict(self) -> dict[str, Any]:

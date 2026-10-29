@@ -17,14 +17,16 @@ from ima.ui.panels.feature_panel import FeaturePanel
 from ima.ui.panels.load_panel import LoadPanel
 from ima.ui.panels.results_panel import ResultsPanel
 from ima.ui.theme import STYLE
+from ima import __version__
 
 
 class MainWindow(QMainWindow):
     """Composition and user commands only; analysis lives in the service."""
 
-    def __init__(self, service=None):
+    def __init__(self, service=None, automated=False):
         super().__init__()
         self.service = service or ApplicationService()
+        self.automated = automated
         self.document = None
         self.current_body_id = None
         self.project_path = None
@@ -32,13 +34,15 @@ class MainWindow(QMainWindow):
         self.pick_mode = None
         self.pick_body_id = None
         self.picked_faces = []
+        self.pending_action = None
+        self.pending_path = None
         self.runner = TaskRunner(self)
         self.runner.succeeded.connect(self.set_document)
         self.runner.failed.connect(self.show_error)
         self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
         self.runner.busy_changed.connect(self._busy)
         self.runner.cancelled.connect(lambda: self.statusBar().showMessage("任务已取消，保留上次完整结果"))
-        self.setWindowTitle("注塑零件分析工具")
+        self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版")
         self.resize(1480, 940)
         self.setMinimumSize(1120, 740)
         self.setStyleSheet(STYLE)
@@ -52,6 +56,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(toolbar)
         self.title_label = QLabel("  ◇  注塑零件分析工具    ")
         self.title_label.setObjectName("title")
+        self.title_label.setMaximumWidth(440)
         toolbar.addWidget(self.title_label)
         self.import_button = self._tool_button(toolbar, "导入 STEP", self.import_dialog)
         self.open_button = self._tool_button(toolbar, "打开项目", self.open_dialog)
@@ -185,6 +190,8 @@ class MainWindow(QMainWindow):
     def set_step(self, index):
         self.panels.setCurrentIndex(index)
         self.step_buttons[index].setChecked(True)
+        if index == 4 and self.current_body:
+            self.viewport.show_loads(self.current_body)
 
     @property
     def current_body(self):
@@ -201,8 +208,15 @@ class MainWindow(QMainWindow):
         self.select_body(previous if previous in ids else document.project.bodies[0].id)
         self._refresh_issues()
         self.title_label.setText("  ◇  注塑零件分析工具    " + document.project.source_name + "    ")
+        self.title_label.setToolTip(document.project.source_name)
+        self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版 · {document.project.source_name}")
         self._update_analyze_label()
-        self.dirty = True
+        self.dirty = self.pending_action != "open"
+        if self.pending_action == "open":
+            self.project_path = self.pending_path
+        elif self.pending_action == "import":
+            self.project_path = None
+        self.pending_action = self.pending_path = None
         self.statusBar().showMessage(f"{len(document.project.bodies)} 个对象；源单位 {', '.join(document.project.source_units)}，已归一化 mm。" + " ".join(document.project.diagnostics[:1]))
 
     def select_body(self, body_id):
@@ -218,6 +232,8 @@ class MainWindow(QMainWindow):
         self.viewport.select_body(body_id)
         for panel in self.panel_widgets:
             panel.set_body(body, geometry)
+        if self.panels.currentIndex() == 4:
+            self.viewport.show_loads(body)
         self.selection_label.setText(f"   {body.name} · {KIND[body.kind]} · {'需重算' if body.stale else '已分析' if body.thickness else '未分析'}")
 
     def select_feature(self, body_id, feature_id):
@@ -366,15 +382,25 @@ class MainWindow(QMainWindow):
     def import_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "导入 STEP", "", "STEP 模型 (*.step *.stp)")
         if path:
-            self.project_path = None
-            self.runner.start(lambda cancel, progress: self.service.import_step(path))
+            self.load_path(path)
 
     def open_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "打开项目", "", "分析项目 (*.ima-project)")
         if path:
-            self.project_path = path
-            cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "sources"
-            self.runner.start(lambda cancel, progress: self.service.open_project(path, cache))
+            self.load_path(path)
+
+    def load_path(self, path):
+        if self.runner.busy:
+            return
+        if self.document and self.dirty and not self.automated:
+            choice = QMessageBox.question(self, "未保存的项目", "当前修改尚未保存，确认替换当前项目？\n选择“否”可返回保存。", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if choice != QMessageBox.Yes:
+                return
+        is_project = str(path).lower().endswith(".ima-project")
+        self.pending_action = "open" if is_project else "import"
+        self.pending_path = str(path)
+        cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "sources"
+        self.runner.start(lambda cancel, progress: self.service.open_project(path, cache) if is_project else self.service.import_step(path))
 
     def save_dialog(self):
         if not self.document:
@@ -422,8 +448,10 @@ class MainWindow(QMainWindow):
             self._update_analyze_label()
 
     def show_error(self, text):
+        self.pending_action = self.pending_path = None
         self.statusBar().showMessage(text)
-        QMessageBox.warning(self, "操作未完成", text)
+        if not self.automated:
+            QMessageBox.warning(self, "操作未完成", text)
 
     def closeEvent(self, event):
         if self.runner.busy:
@@ -432,7 +460,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         # Saving is explicit; ask only when there are actual unsaved inputs.
-        if self.dirty and self.isVisible():
+        if self.dirty and self.isVisible() and not self.automated:
             response = QMessageBox.question(self, "未保存的项目", "项目有未保存的修改，是否退出？", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if response != QMessageBox.Yes:
                 event.ignore()

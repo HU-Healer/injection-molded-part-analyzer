@@ -6,6 +6,7 @@ from ima.loads.validation import validate_loads
 from ima.materials.catalog import validate_material
 
 from . import beam, snap
+from .arithmetic import divide
 
 
 DEFAULT_SMALL_DEFLECTION_LIMIT_RATIO = 0.05
@@ -108,7 +109,12 @@ def calculate(template: str, geometry: dict, material: dict, conditions: dict,
     length = float(geometry["length_mm"])
     width = float(geometry["width_mm"])
     thickness = float(geometry["thickness_mm"])
-    if length / thickness < 10.0:
+    try:
+        slenderness = divide(length, thickness)
+    except ArithmeticError:
+        missing.append("尺寸数量级超出有效浮点运算范围，请核对单位。")
+        return result
+    if slenderness < 10.0:
         outside.append("L/t < 10，不满足本版细长梁模型范围。")
     if outside:
         result.update(status="not_applicable", missing=outside)
@@ -133,7 +139,7 @@ def calculate(template: str, geometry: dict, material: dict, conditions: dict,
             exceeds = values["displacement_utilization"] > 1.0
         if not all(_finite_number(value) for value in values.values()):
             raise ArithmeticError("non-finite derived value")
-        displacement_ratio = displacement / length
+        displacement_ratio = divide(displacement, length)
         if not _finite_number(displacement_ratio):
             raise ArithmeticError("non-finite displacement ratio")
     except (ArithmeticError, ValueError):

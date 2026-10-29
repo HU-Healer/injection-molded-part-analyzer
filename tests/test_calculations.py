@@ -177,7 +177,6 @@ def test_invalid_geometry_does_not_generate_structural_results(field, value):
     assert result["status"] == "incomplete"
     assert result["values"] == {}
 
-
 @pytest.mark.parametrize("location,updates", [
     ("support", {"body_id": "part-2"}), ("load", {"body_id": "part-2"}),
     ("conditions", {"temperature_c": 60}), ("conditions", {"duration_h": 8}),
@@ -378,3 +377,12 @@ def test_malformed_record_is_reported_without_crashing(record):
     inputs = engineering_inputs()
     inputs[record] = None
     assert calculate("cantilever", **inputs)["status"] == "incomplete"
+def test_finite_inputs_cannot_hide_intermediate_overflow_as_zero_deflection():
+    from ima.calculations.engine import calculate
+    inputs = engineering_inputs()
+    inputs["geometry"].update(length_mm=1000, width_mm=1e5, thickness_mm=1, allowable_deflection_mm=1e-13)
+    inputs["material"].update(elastic_modulus_mpa=1e306, allowable_stress_mpa=1e300)
+    inputs["load"]["magnitude"] = 1e290
+    result = calculate("cantilever", **inputs)
+    assert result["status"] == "incomplete"
+    assert result["values"] == {}

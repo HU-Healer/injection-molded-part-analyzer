@@ -106,8 +106,11 @@ def _render_data(value, key: str = "") -> str:
     if isinstance(value, dict):
         if not value:
             return '<span class="muted">未提供 / 未评估</span>'
+        items = dict(value)
+        if key == "conditions":
+            items.setdefault("chemical", None)
         rows = "".join(f"<tr><th>{_label(name)}</th><td>{_render_data(item, name)}</td></tr>"
-                       for name, item in value.items())
+                       for name, item in items.items())
         return f"<table><tbody>{rows}</tbody></table>"
     if isinstance(value, (list, tuple)):
         if not value:
@@ -116,6 +119,8 @@ def _render_data(value, key: str = "") -> str:
             return ", ".join(_render_data(item, key) for item in value)
         return "<ol>" + "".join(f"<li>{_render_data(item, key)}</li>" for item in value) + "</ol>"
     if value == "":
+        if key == "chemical":
+            return "已明确无化学接触"
         return '<span class="muted">未提供</span>'
     if isinstance(value, str) and (key in {"source", "source_url", "url"} or key.endswith("_source")):
         return _source(value)

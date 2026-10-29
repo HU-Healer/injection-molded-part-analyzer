@@ -117,6 +117,8 @@ def _validate_manifest(data) -> None:
             _string(item, name)
     if data.get("unit_override") is not None:
         _string(data["unit_override"], "unit_override")
+    if "geometry_version" in data:
+        _string(data["geometry_version"], "geometry_version")
     body_ids = set()
     for body in _sequence(data.get("bodies"), "实体列表"):
         _record(body, Body, "实体")
@@ -135,6 +137,9 @@ def _validate_manifest(data) -> None:
         face_count = body.get("face_count", 0)
         if type(face_count) is not int or face_count < 0:
             _invalid("实体面数必须是非负整数")
+        signatures = _sequence(body.get("face_fingerprints", []), "面引用指纹")
+        if signatures and (len(signatures) != face_count or any(not isinstance(v, str) or not re.fullmatch(r"[0-9a-f]{64}", v) for v in signatures)):
+            _invalid("面引用指纹必须逐面包含 SHA256")
         bbox = _sequence(body.get("bbox", []), "包围盒")
         if len(bbox) not in (0, 6):
             _invalid("包围盒须为空或包含六个坐标")

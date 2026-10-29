@@ -18,8 +18,7 @@ class LoadPanel(Panel):
         self.fields = {}
         for key, label in [("length_mm", "有效臂长 L / mm"), ("width_mm", "截面宽度 b / mm"), ("thickness_mm", "弯曲方向厚度 t / mm"), ("allowable_deflection_mm", "许用端挠度 / mm"), ("required_displacement_mm", "卡扣所需位移 / mm"), ("small_deflection_limit_ratio", "小变形筛查位移 / L")]:
             self.fields[key] = self.field(label, "人工确认的等效模型参数")
-        self.confirmed = QCheckBox("确认等效矩形截面、端部横向作用、有效臂长及理想固定支承")
-        self.confirmed.setWordWrap(True) if hasattr(self.confirmed, "setWordWrap") else None
+        self.confirmed = QCheckBox("确认等效矩形截面、有效臂长与弯曲方向\n端部作用位置及理想固定支承")
         self.outer.addWidget(self.confirmed)
         self.note("模型筛查 L/t ≥ 10，位移/L 默认 ≤ 0.05，只可调紧；这是首版工程假设，不是强制标准。复杂基座、接触与长期性能未求解。")
         self.button("保存本实体载荷与等效模型", self.apply)

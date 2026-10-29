@@ -23,7 +23,8 @@ class MaterialPanel(Panel):
         for key, field in self.fields.items():
             set_text(field, material.get(key))
         for key, field in self.environment.items():
-            set_text(field, conditions.get(key))
+            value = conditions.get(key)
+            set_text(field, "none" if key == "chemical" and value == "" else value)
 
     def apply(self):
         if not self.body:
@@ -33,6 +34,8 @@ class MaterialPanel(Panel):
         for key, field in self.fields.items():
             material[key] = number(field.text(), key) if key in numeric else field.text().strip()
         conditions = {key: number(field.text(), key) if key in {"temperature_c", "duration_h"} else field.text().strip() for key, field in self.environment.items()}
+        chemical = conditions["chemical"]
+        conditions["chemical"] = "" if chemical.casefold() in {"none", "无", "无接触"} else chemical or None
         self.body.settings.material = material
         self.body.settings.conditions = conditions
         self.changed.emit()

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
+import hashlib
+import io
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
@@ -75,6 +77,22 @@ def face_info(geometry: BodyGeometry, face_id: int) -> dict:
         info["type"] = "圆锥面 Cone"
         info["semi_angle_rad"] = surf.Cone().SemiAngle()
     return info
+
+
+def face_fingerprints(geometry: BodyGeometry) -> list[str]:
+    """Hash ordered exact faces without display triangulation, for validation.
+
+    Requires the same source hash and parser version; no automatic remapping.
+    Geometry, trimming edges, locations and orientation enter the B-rep stream.
+    """
+    from OCP.BRepTools import BRepTools
+    from OCP.TopTools import TopTools_FormatVersion_VERSION_3
+    result = []
+    for face in geometry.faces:
+        stream = io.BytesIO()
+        BRepTools.Write_s(face, stream, False, False, TopTools_FormatVersion_VERSION_3)
+        result.append(hashlib.sha256(stream.getvalue()).hexdigest())
+    return result
 
 
 def face_distance(geometry: BodyGeometry, first: int, second: int) -> dict:
