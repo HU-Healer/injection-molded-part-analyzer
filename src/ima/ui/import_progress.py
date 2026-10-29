@@ -1,7 +1,54 @@
-"""Visible real-stage progress; timer updates elapsed time only."""
+"""A scoped import card; percentages only come from real stage events."""
 from pathlib import Path
-from PySide6.QtCore import QElapsedTimer, QTimer, Signal
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QLabel, QProgressBar, QPushButton
+from PySide6.QtCore import QElapsedTimer, QTimer, Qt, Signal
+from PySide6.QtWidgets import QWidget, QFrame, QHBoxLayout, QVBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy
+
+
+_RUNNING_NOTE = "百分比表示流程阶段；原生步骤期间数值保持，耗时持续更新。"
+
+# The card owns these rules so application-wide progress-bar styles cannot
+# flatten its track or change the appearance of unrelated workbench widgets.
+_CARD_STYLE = """
+QWidget#importProgress { background:transparent; border:0; }
+QFrame#importProgressCard {
+    background:#f0f5fb; border:1px solid #b8cde1; border-radius:8px;
+}
+QWidget#importProgress[state="failed"] QFrame#importProgressCard { background:#fff1f2; border-color:#dfacb3; }
+QWidget#importProgress[state="cancelled"] QFrame#importProgressCard { background:#f3f5f7; border-color:#c7d0d8; }
+QWidget#importProgress[state="succeeded"] QFrame#importProgressCard { background:#eff7f3; border-color:#b7d2c5; }
+QWidget#importProgress QLabel { background:transparent; border:0; padding:0; }
+QLabel#importProgressTitle { color:#174f7f; font-size:15px; font-weight:600; }
+QLabel#importProgressStatus { color:#267cc2; font-size:14px; }
+QLabel#importProgressFilename { color:#526f88; font-size:12px; }
+QLabel#importProgressStage { color:#173c5c; font-size:13px; }
+QLabel#importProgressElapsed, QLabel#importProgressNote { color:#627b90; font-size:12px; }
+QWidget#importProgress[state="failed"] QLabel#importProgressTitle,
+QWidget#importProgress[state="failed"] QLabel#importProgressStatus,
+QWidget#importProgress[state="failed"] QLabel#importProgressStage { color:#a52b3a; }
+QWidget#importProgress[state="cancelled"] QLabel#importProgressTitle,
+QWidget#importProgress[state="cancelled"] QLabel#importProgressStatus { color:#566b7d; }
+QWidget#importProgress[state="succeeded"] QLabel#importProgressTitle,
+QWidget#importProgress[state="succeeded"] QLabel#importProgressStatus { color:#267352; }
+QProgressBar#importProgressBar {
+    min-height:20px; max-height:20px; padding:0; margin:0;
+    background:#e0eaf5; border:1px solid #b4c8dc; border-radius:5px;
+    color:#082236; font-size:12px; font-weight:600; text-align:center;
+}
+QProgressBar#importProgressBar::chunk { background:#3f8bd5; border-radius:4px; }
+QWidget#importProgress[state="failed"] QProgressBar#importProgressBar {
+    background:#f5dfe2; border-color:#dfacb3;
+}
+QWidget#importProgress[state="failed"] QProgressBar#importProgressBar::chunk { background:#dc727b; }
+QWidget#importProgress[state="cancelled"] QProgressBar#importProgressBar {
+    background:#e3e9ee; border-color:#bdcbd6;
+}
+QWidget#importProgress[state="cancelled"] QProgressBar#importProgressBar::chunk { background:#91a7b9; }
+QPushButton#importCancelButton {
+    background:#ffffff; border:1px solid #afc5da; border-radius:4px;
+    color:#245b87; min-height:18px; padding:4px 10px;
+}
+QPushButton#importCancelButton:hover { background:#e5eff9; border-color:#6f9fc9; }
+"""
 
 
 class ImportProgressPanel(QWidget):
@@ -10,28 +57,56 @@ class ImportProgressPanel(QWidget):
     def __init__(self):
         super().__init__()
         self.setObjectName("importProgress")
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 8, 16, 10)
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        self.setStyleSheet(_CARD_STYLE)
+        self.setProperty("state", "idle")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 8, 0, 8)
+        outer.setSpacing(0)
+        self.card = QFrame()
+        self.card.setObjectName("importProgressCard")
+        outer.addWidget(self.card)
+        layout = QVBoxLayout(self.card)
+        layout.setContentsMargins(14, 10, 14, 12)
+        layout.setSpacing(6)
         row = QHBoxLayout()
-        self.filename = QLabel()
-        self.filename.setWordWrap(True)
-        row.addWidget(self.filename, 1)
+        row.setSpacing(10)
+        self.status = QLabel("●")
+        self.status.setObjectName("importProgressStatus")
+        row.addWidget(self.status)
+        self.title = QLabel("正在导入")
+        self.title.setObjectName("importProgressTitle")
+        row.addWidget(self.title)
+        row.addStretch(1)
         self.elapsed = QLabel("0.0 s")
+        self.elapsed.setObjectName("importProgressElapsed")
         row.addWidget(self.elapsed)
         self.cancel_button = QPushButton("取消导入")
+        self.cancel_button.setObjectName("importCancelButton")
         self.cancel_button.clicked.connect(self.cancel_requested)
         row.addWidget(self.cancel_button)
         layout.addLayout(row)
+        self.filename = QLabel()
+        self.filename.setObjectName("importProgressFilename")
+        self.filename.setTextFormat(Qt.PlainText)
+        self.filename.setWordWrap(True)
+        layout.addWidget(self.filename)
         self.stage = QLabel()
+        self.stage.setObjectName("importProgressStage")
+        self.stage.setTextFormat(Qt.PlainText)
         self.stage.setWordWrap(True)
         layout.addWidget(self.stage)
         self.bar = QProgressBar()
+        self.bar.setObjectName("importProgressBar")
         self.bar.setRange(0, 100)
+        self.bar.setFixedHeight(22)
         self.bar.setFormat("总体阶段 %p%")
         layout.addWidget(self.bar)
-        note = QLabel("百分比表示流程阶段；原生步骤期间数值保持，耗时持续更新。")
-        note.setObjectName("muted")
-        layout.addWidget(note)
+        self.note = QLabel(_RUNNING_NOTE)
+        self.note.setObjectName("importProgressNote")
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
         self.clock = QElapsedTimer()
         self.timer = QTimer(self)
         self.timer.setInterval(100)
@@ -39,10 +114,13 @@ class ImportProgressPanel(QWidget):
         self.hide()
 
     def start(self, source):
-        self.filename.setText("正在导入：" + Path(source).name)
+        self._set_state("running", "正在导入")
+        self.filename.setText("文件：" + Path(source).name)
         self.filename.setToolTip(str(source))
         self.bar.setValue(0)
+        self.bar.setFormat("总体阶段 %p%")
         self.stage.setText("开始导入：检查文件与启动解析")
+        self.note.setText(_RUNNING_NOTE)
         self.cancel_button.show()
         self.cancel_button.setEnabled(True)
         self.clock.start()
@@ -51,6 +129,8 @@ class ImportProgressPanel(QWidget):
         self.show()
 
     def update_progress(self, event):
+        if self.property("state") != "running":
+            return
         self.bar.setValue(event.percent)
         suffix = f"（{event.current}/{event.total}）" if event.total else ""
         self.stage.setText(event.message + suffix)
@@ -58,11 +138,48 @@ class ImportProgressPanel(QWidget):
             self.finish()
 
     def finish(self, message=None):
-        self._tick()
-        self.timer.stop()
-        self.cancel_button.hide()
+        if self.property("state") != "running":
+            return
+        self._stop_clock()
+        self._set_state("succeeded", "导入完成")
+        self.bar.setValue(100)
+        self.bar.setFormat("已完成 · %p%")
+        self.note.setText("全部导入阶段完成，可继续检查与分析模型。")
         if message:
             self.stage.setText(message)
+
+    def fail(self, message):
+        if self.property("state") != "running":
+            return
+        self._stop_clock()
+        self._set_state("failed", "导入失败")
+        self.bar.setFormat("中止于 %p%")
+        self.stage.setText("失败原因：" + str(message or "未提供具体原因，请检查文件后重试。"))
+        self.note.setText("已停止计时；百分比记录中止阶段，可重新选择文件导入。")
+
+    def cancel(self, message=None):
+        if self.property("state") != "running":
+            return
+        self._stop_clock()
+        self._set_state("cancelled", "导入已取消")
+        self.bar.setFormat("取消于 %p%")
+        self.stage.setText(message or "导入已取消，保留原项目与保存位置")
+        self.note.setText("已停止计时；百分比记录取消阶段，可重新选择文件导入。")
+
+    def _stop_clock(self):
+        self._tick()
+        self.timer.stop()
+        self.clock.invalidate()
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.hide()
+
+    def _set_state(self, state, title):
+        self.setProperty("state", state)
+        self.title.setText(title)
+        for widget in (self, *self.findChildren(QWidget)):
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+            widget.update()
 
     def _tick(self):
         if self.clock.isValid():
