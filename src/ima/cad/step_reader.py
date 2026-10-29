@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
+import time
 from pathlib import Path
 
 from OCP.STEPCAFControl import STEPCAFControl_Reader
@@ -20,6 +21,7 @@ from OCP.Quantity import Quantity_Color
 from ima.domain.models import Project, Body
 from ima.cad.topology import BodyGeometry, explore, faces, bounds, area, volume, face_fingerprints
 from ima.domain.units import length_mm, LENGTH_FACTORS
+from ima.cad.import_progress import Reporter
 
 
 class ImportFailure(ValueError):
@@ -35,6 +37,8 @@ class CadDocument:
     project: Project
     geometries: dict[str, BodyGeometry]
     xde: object = None
+    timings: dict = field(default_factory=dict)
+    draft_candidates: dict[str, list[dict]] = field(default_factory=dict)
 
 
 def _entry(label):
@@ -50,17 +54,34 @@ def _name(label, fallback):
     return fallback
 
 
-def read_step(path, unit_override: str | None = None) -> CadDocument:
+def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, progress=None) -> CadDocument:
+    reporter = Reporter(progress, cancel)
+    reporter.emit("read", 0, "检查文件并读取源数据")
+    started = time.perf_counter()
+    timings = {"properties_s": 0.0, "fingerprints_s": 0.0, "enumeration_s": 0.0}
     path = Path(path)
     if not path.is_file() or path.stat().st_size == 0:
         raise ImportFailure("STEP 文件不存在或为空")
     if path.stat().st_size > 512 * 1024 * 1024:
         raise ImportFailure("首版限制单文件 512 MB；请拆分后导入")
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    hasher = hashlib.sha256()
+    total_bytes = path.stat().st_size
+    done_bytes = 0
+    with path.open("rb") as stream:
+        while block := stream.read(1024 * 1024):
+            hasher.update(block)
+            done_bytes += len(block)
+            reporter.emit("read", int(5 * done_bytes / total_bytes), "读取源文件与校验", done_bytes, total_bytes)
+    digest = hasher.hexdigest()
+    timings["source_read_s"] = time.perf_counter() - started
     reader = STEPCAFControl_Reader()
     reader.SetNameMode(True)
     reader.SetColorMode(True)
-    if reader.ReadFile(str(path)) != IFSelect_RetDone:
+    reporter.emit("read", 8, "读取 STEP / 校验单位（原生阶段）")
+    native_start = time.perf_counter()
+    read_status = reader.ReadFile(str(path))
+    timings["read_file_s"] = time.perf_counter() - native_start
+    if read_status != IFSelect_RetDone:
         raise ImportFailure("无法解析 STEP：请检查文件格式、完整性或重新从 CAD 导出")
     lengths, angles, solids = (TColStd_SequenceOfAsciiString() for _ in range(3))
     reader.Reader().FileUnits(lengths, angles, solids)
@@ -70,7 +91,11 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
     # OCCT reads each representation's source unit and normalizes to millimetres.
     reader.Reader().SetSystemLengthUnit(1.0)
     doc = TDocStd_Document(TCollection_ExtendedString("BinXCAF"))
-    if not reader.Transfer(doc):
+    reporter.emit("transfer", 20, "STEP 几何转换（原生阶段）")
+    native_start = time.perf_counter()
+    transferred = reader.Transfer(doc)
+    timings["transfer_s"] = time.perf_counter() - native_start
+    if not transferred:
         raise ImportFailure("STEP 形状转换失败：未得到有效几何")
     shape_tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
     color_tool = XCAFDoc_DocumentTool.ColorTool_s(doc.Main())
@@ -87,8 +112,10 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
         unit_scale = length_mm(1, unit_override) / original_factor
         project.diagnostics.append(f"人工单位修正：{units or ['未声明']} → {unit_override}；对归一化几何实际缩放 ×{unit_scale:g}")
     geometries = {}
+    reporter.emit("properties", 45, "识别装配、实体/曲面并准备属性")
 
     def visit(label, parent_location, instance_path, names):
+        enumerate_start = time.perf_counter()
         key = _entry(label)
         location = parent_location.Multiplied(shape_tool.GetLocation_s(label))
         definition = label
@@ -105,6 +132,7 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
         if shape_tool.IsAssembly_s(definition):
             children = TDF_LabelSequence()
             shape_tool.GetComponents_s(definition, children)
+            timings["enumeration_s"] += time.perf_counter() - enumerate_start
             for i in range(1, children.Length() + 1):
                 visit(children.Value(i), location, path_parts, name_parts)
             return
@@ -124,7 +152,10 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
             if color_tool.GetColor_s(color_label, XCAFDoc_ColorGen, color) or color_tool.GetColor_s(color_label, XCAFDoc_ColorSurf, color):
                 rgb = [color.Red(), color.Green(), color.Blue()]
                 break
+        timings["enumeration_s"] += time.perf_counter() - enumerate_start
         for index, (part, kind) in enumerate(parts, 1):
+            reporter.emit("properties", 45, f"准备对象属性：{name}；已完成 {len(project.bodies)} 个对象", len(project.bodies))
+            property_start = time.perf_counter()
             if abs(unit_scale - 1.0) > 1e-12:
                 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
                 from OCP.gp import gp_Trsf, gp_Pnt
@@ -136,8 +167,11 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
             valid = BRepCheck_Analyzer(part).IsValid()
             body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=bounds(part), area_mm2=area(part), volume_mm3=volume(part) if kind == "solid" and valid else None, face_count=len(part_faces))
             geometries[body_id] = BodyGeometry(part, part_faces)
+            fingerprint_start = time.perf_counter()
             body.face_fingerprints = face_fingerprints(geometries[body_id])
+            timings["fingerprints_s"] += time.perf_counter() - fingerprint_start
             project.bodies.append(body)
+            timings["properties_s"] += time.perf_counter() - property_start
             if not valid:
                 project.diagnostics.append(f"{body.name} 的 B-rep 无效；禁止物理壁厚和工程通过结论")
 
@@ -157,4 +191,6 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
     if any(b.kind != "solid" for b in project.bodies):
         project.diagnostics.append("开放壳/曲面只显示和测距，不自动具有物理壁厚")
     project.diagnostics.append("尺寸基准：世界坐标 AABB；内部单位 mm / N / MPa。名称来自 STEP/XDE，缺失时自动编号。")
-    return CadDocument(project, geometries, doc)
+    reporter.emit("properties", 65, f"属性完成：{len(project.bodies)} 个对象，{sum(b.face_count for b in project.bodies)} 张面", len(project.bodies), len(project.bodies))
+    timings["reader_total_s"] = time.perf_counter() - started
+    return CadDocument(project, geometries, doc, timings)

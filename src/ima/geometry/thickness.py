@@ -20,8 +20,7 @@ from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
 from ima.cad.topology import BodyGeometry, area, bounds, explore
 
 
-class AnalysisCancelled(Exception):
-    pass
+from ima.domain.errors import TaskCancelled as AnalysisCancelled
 
 
 ALGORITHM_VERSION = "normal-chord-1.1"

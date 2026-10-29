@@ -10,7 +10,11 @@ def main(argv=None):
     parser.add_argument("--analyze", type=Path, help="无界面分析 STEP")
     parser.add_argument("--output", type=Path, help="无界面分析的 JSON 输出")
     parser.add_argument("--smoke-dir", type=Path, help="原生窗口/保存恢复/报告交付验证目录")
+    parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.import_worker:
+        from ima.import_worker import run_request
+        return run_request(args.import_worker)
     from ima.application.service import ApplicationService
     if args.analyze:
         from ima.reports.html_report import export_json

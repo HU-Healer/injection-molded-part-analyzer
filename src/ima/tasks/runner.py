@@ -8,7 +8,7 @@ from ima.geometry.thickness import AnalysisCancelled
 class Worker(QObject):
     succeeded = Signal(object)
     failed = Signal(str)
-    progress = Signal(str)
+    progress = Signal(object)
     cancelled = Signal()
     finished = Signal()
 
@@ -35,7 +35,7 @@ class Worker(QObject):
 
 class TaskRunner(QObject):
     busy_changed = Signal(bool)
-    progress = Signal(str)
+    progress = Signal(object)
     succeeded = Signal(object)
     failed = Signal(str)
     cancelled = Signal()

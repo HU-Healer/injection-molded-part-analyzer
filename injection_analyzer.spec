@@ -19,4 +19,4 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True,
           name="注塑零件分析工具", debug=False, bootloader_ignore_signals=False,
           strip=False, upx=False, console=False, disable_windowed_traceback=False)
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
-               name="InjectionPartAnalyzer")
+               name="InjectionPartAnalyzer-0.3.1-preview")

@@ -1,11 +1,14 @@
 from pathlib import Path
 import math
-from PySide6.QtCore import Qt, QStandardPaths
+import time
+from PySide6.QtCore import Qt, QStandardPaths, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QSplitter, QStackedWidget, QScrollArea, QToolBar, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox, QComboBox, QAbstractItemView
 
 from ima.application.service import ApplicationService
 from ima.tasks.runner import TaskRunner
+from ima.tasks.import_controller import ImportController
+from ima.ui.import_progress import ImportProgressPanel
 from ima.cad.topology import face_info, face_distance, center
 from ima.ui.object_tree import ObjectTree
 from ima.ui.viewport import CadViewport
@@ -22,8 +25,10 @@ from ima import __version__
 
 class MainWindow(QMainWindow):
     """Composition and user commands only; analysis lives in the service."""
+    import_finished = Signal(object)
+    task_busy_changed = Signal(bool)
 
-    def __init__(self, service=None, automated=False):
+    def __init__(self, service=None, automated=False, import_cache_root=None):
         super().__init__()
         self.service = service or ApplicationService()
         self.automated = automated
@@ -42,6 +47,11 @@ class MainWindow(QMainWindow):
         self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
         self.runner.busy_changed.connect(self._busy)
         self.runner.cancelled.connect(self._task_cancelled)
+        self.importer = ImportController(self, cache_root=import_cache_root)
+        self.importer.busy_changed.connect(self._busy)
+        self.importer.failed.connect(self._import_failed)
+        self.importer.cancelled.connect(self._task_cancelled)
+        self.import_metrics = {}
         self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版")
         self.resize(1480, 940)
         self.setMinimumSize(1120, 740)
@@ -67,7 +77,7 @@ class MainWindow(QMainWindow):
         self.report_button = self._tool_button(toolbar, "导出报告", self.report_dialog)
         self.analyze_button = self._tool_button(toolbar, "分析纳入实体", self.analyze)
         self.analyze_button.setObjectName("primary")
-        self.cancel_button = self._tool_button(toolbar, "取消任务", self.runner.cancel)
+        self.cancel_button = self._tool_button(toolbar, "取消任务", self.cancel_active_task)
         self.cancel_button.hide()
         central = QWidget()
         outer = QVBoxLayout(central)
@@ -85,6 +95,8 @@ class MainWindow(QMainWindow):
             self.step_buttons.append(button)
         self.step_buttons[0].setChecked(True)
         outer.addLayout(nav)
+        self.import_progress = ImportProgressPanel()
+        outer.addWidget(self.import_progress)
         self.vertical_split = QSplitter(Qt.Vertical)
         self.main_split = QSplitter(Qt.Horizontal)
         self.object_tree = ObjectTree()
@@ -104,6 +116,10 @@ class MainWindow(QMainWindow):
         self.selection_combo.addItem("选实体", "body")
         self.selection_combo.addItem("选面 / 孔壁", "face")
         view_tools.addWidget(self.selection_combo)
+        self.style_combo = QComboBox()
+        self.style_combo.addItem("清晰灰色", "clear")
+        self.style_combo.addItem("STEP 原色", "source")
+        view_tools.addWidget(self.style_combo)
         view_layout.addLayout(view_tools)
         self.selection_label = QLabel("   空项目 · 请导入 STEP")
         self.selection_label.setObjectName("muted")
@@ -175,6 +191,13 @@ class MainWindow(QMainWindow):
         self.object_tree.inclusion_changed.connect(self._included)
         self.viewport.selected.connect(self._picked)
         self.viewport.error.connect(self.show_error)
+        self.importer.document_ready.connect(self.viewport.preparation.start)
+        self.importer.progress.connect(self.import_progress.update_progress)
+        self.import_progress.cancel_requested.connect(self.cancel_active_task)
+        self.viewport.preparation.progress.connect(self.importer.report_display)
+        self.viewport.preparation.prepared.connect(self._commit_import)
+        self.viewport.preparation.failed.connect(self.importer.fail)
+        self.style_combo.currentIndexChanged.connect(lambda: self.viewport.set_render_style(self.style_combo.currentData()))
         self.selection_combo.currentIndexChanged.connect(lambda: self.viewport.set_selection_mode(self.selection_combo.currentData()))
         self.issue_table.cellClicked.connect(self._issue_selected)
         for panel in self.panel_widgets:
@@ -198,12 +221,13 @@ class MainWindow(QMainWindow):
         if self.document:
             return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
 
-    def set_document(self, document):
+    def set_document(self, document, prepared=False):
         previous = self.current_body_id
         self.document = document
         self.end_pick()
         self.object_tree.set_document(document)
-        self.viewport.set_document(document)
+        if not prepared:
+            self.viewport.set_document(document)
         ids = {b.id for b in document.project.bodies}
         self.select_body(previous if previous in ids else document.project.bodies[0].id)
         self._refresh_issues()
@@ -230,8 +254,11 @@ class MainWindow(QMainWindow):
         geometry = self.document.geometries[body_id]
         self.object_tree.select_body(body_id)
         self.viewport.select_body(body_id)
-        for panel in self.panel_widgets:
-            panel.set_body(body, geometry)
+        for index, panel in enumerate(self.panel_widgets):
+            if index == 2:
+                panel.set_body(body, geometry, self.document.draft_candidates.get(body_id))
+            else:
+                panel.set_body(body, geometry)
         if self.panels.currentIndex() == 4:
             self.viewport.show_loads(body)
         self.selection_label.setText(f"   {body.name} · {KIND[body.kind]} · {'需重算' if body.stale else '已分析' if body.thickness else '未分析'}")
@@ -390,7 +417,7 @@ class MainWindow(QMainWindow):
             self.load_path(path)
 
     def load_path(self, path):
-        if self.runner.busy:
+        if self.runner.busy or self.importer.busy:
             return
         if self.document and self.dirty and not self.automated:
             choice = QMessageBox.question(self, "未保存的项目", "当前修改尚未保存，确认替换当前项目？\n选择“否”可返回保存。", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
@@ -399,8 +426,53 @@ class MainWindow(QMainWindow):
         is_project = str(path).lower().endswith(".ima-project")
         self.pending_action = "open" if is_project else "import"
         self.pending_path = str(path)
-        cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "sources"
-        self.runner.start(lambda cancel, progress: self.service.open_project(path, cache) if is_project else self.service.import_step(path))
+        self.end_pick()
+        self.import_progress.start(path)
+        self.importer.start(path)
+
+    def _commit_import(self, document):
+        if not self.importer.busy:
+            self.viewport.preparation.cancel()
+            return
+        old = (self.document, self.current_body_id, self.project_path, self.dirty)
+        try:
+            self.viewport.commit_prepared(document)
+            start = time.perf_counter()
+            self.set_document(document, prepared=True)
+            document.timings["ui_metadata_s"] = time.perf_counter() - start
+            document.timings["ui_import_total_s"] = time.perf_counter() - self.importer.started
+            self.import_metrics = dict(document.timings)
+            self.viewport.finalize_prepared()
+            # Model Redraw has returned; metadata and controls become usable
+            # before the only 100% event is emitted by complete().
+            self.importer.complete()
+            self.import_finished.emit(document)
+        except Exception as error:
+            self.viewport.rollback_prepared()
+            if old[0]:
+                self.set_document(old[0], prepared=True)
+                self.select_body(old[1])
+            else:
+                self.document = None
+                self.current_body_id = None
+                self.object_tree.set_document(None)
+                for panel in self.panel_widgets:
+                    panel.set_body(None)
+                self._refresh_issues()
+            self.project_path, self.dirty = old[2], old[3]
+            self.importer.fail(f"模型显示未完成，保留原项目：{error}")
+
+    def _import_failed(self, message):
+        self.viewport.preparation.cancel()
+        self.import_progress.finish("导入失败：" + message)
+        self.show_error(message)
+
+    def cancel_active_task(self):
+        if self.importer.busy:
+            self.viewport.preparation.cancel()
+            self.importer.cancel()
+        else:
+            self.runner.cancel()
 
     def save_dialog(self):
         if not self.document:
@@ -431,7 +503,7 @@ class MainWindow(QMainWindow):
                 self.show_error(str(error))
 
     def analyze(self):
-        if self.document and not self.runner.busy:
+        if self.document and not self.runner.busy and not self.importer.busy:
             ids = [b.id for b in self.document.project.bodies if b.included]
             if not ids:
                 self.show_error("尚无纳入分析的对象")
@@ -441,13 +513,18 @@ class MainWindow(QMainWindow):
             self.set_step(5)
 
     def _busy(self, busy):
-        for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree):
+        busy = self.runner.busy or self.importer.busy
+        for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree, self.style_combo, self.selection_combo):
             widget.setEnabled(not busy)
         self.cancel_button.setVisible(busy)
         if not busy:
             self._update_analyze_label()
+        self.task_busy_changed.emit(busy)
 
     def _task_cancelled(self):
+        if self.pending_action:
+            self.viewport.preparation.cancel()
+            self.import_progress.finish("导入已取消，保留原项目与保存位置")
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置")
 
@@ -458,8 +535,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "操作未完成", text)
 
     def closeEvent(self, event):
-        if self.runner.busy:
-            self.runner.cancel()
+        if self.runner.busy or self.importer.busy:
+            self.cancel_active_task()
             self.statusBar().showMessage("正在取消任务，请任务结束后关闭")
             event.ignore()
             return

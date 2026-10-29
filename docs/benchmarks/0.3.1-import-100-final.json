@@ -1,0 +1,5822 @@
+{
+  "kind": "synthetic fixture, not a user part",
+  "mode": "0.3.1 QProcess + prepared mesh + staged AIS",
+  "source_bytes": 7803157,
+  "objects": 100,
+  "faces": 2800,
+  "timings_s": {
+    "properties_s": 3.337319300015224,
+    "fingerprints_s": 0.34140560003288556,
+    "enumeration_s": 0.010250099978293292,
+    "source_read_s": 0.007570399990072474,
+    "read_file_s": 0.37803160000476055,
+    "transfer_s": 0.7897946000011871,
+    "reader_total_s": 4.538335899997037,
+    "mesh_s": 0.5910776000237092,
+    "draft_candidates_s": 1.5157847000227775,
+    "triangles": 213200,
+    "cache_write_s": 1.0771294000005582,
+    "cache_read_s": 0.45290319999912754,
+    "max_body_cache_read_s": 0.0015909999929135665,
+    "display_s": 0.07146039993676823,
+    "selection_s": 0.025527699894155376,
+    "max_display_call_s": 0.0010169000015594065,
+    "max_selection_call_s": 0.0003724999987753108,
+    "commit_display_s": 0.01361229999747593,
+    "ui_metadata_s": 0.026033499991171993,
+    "ui_import_total_s": 9.418528099995456
+  },
+  "heartbeat_interval_ms": 20,
+  "heartbeat_ms": {
+    "read": {
+      "ticks": 60,
+      "max": 224.979,
+      "p95": 20.654
+    },
+    "transfer": {
+      "ticks": 40,
+      "max": 27.644,
+      "p95": 21.346
+    },
+    "properties": {
+      "ticks": 168,
+      "max": 27.447,
+      "p95": 25.044
+    },
+    "directions": {
+      "ticks": 82,
+      "max": 27.75,
+      "p95": 25.375
+    },
+    "mesh": {
+      "ticks": 24,
+      "max": 25.438,
+      "p95": 24.485
+    },
+    "cache": {
+      "ticks": 63,
+      "max": 23.958,
+      "p95": 21.383
+    },
+    "load_cache": {
+      "ticks": 23,
+      "max": 23.536,
+      "p95": 22.112
+    },
+    "display": {
+      "ticks": 5,
+      "max": 20.385,
+      "p95": 20.385
+    },
+    "selection": {
+      "ticks": 3,
+      "max": 20.511,
+      "p95": 20.511
+    },
+    "ready": {
+      "ticks": 4,
+      "max": 106.334,
+      "p95": 106.334
+    }
+  },
+  "heartbeat_overall_ms": {
+    "ticks": 472,
+    "max": 224.979,
+    "p95": 24.581
+  },
+  "queued_ui_callback_ms": {
+    "ticks": 472,
+    "max": 12.996,
+    "p95": 1.177
+  },
+  "events": [
+    {
+      "elapsed_s": 0.196997,
+      "stage": "read",
+      "percent": 0,
+      "message": "开始导入：检查文件与启动解析",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 0.98719,
+      "stage": "read",
+      "percent": 0,
+      "message": "检查文件并读取源数据",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 0.987233,
+      "stage": "read",
+      "percent": 0,
+      "message": "读取源文件与校验",
+      "current": 1048576,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.988081,
+      "stage": "read",
+      "percent": 1,
+      "message": "读取源文件与校验",
+      "current": 2097152,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.98855,
+      "stage": "read",
+      "percent": 2,
+      "message": "读取源文件与校验",
+      "current": 3145728,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.988596,
+      "stage": "read",
+      "percent": 2,
+      "message": "读取源文件与校验",
+      "current": 4194304,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.989026,
+      "stage": "read",
+      "percent": 3,
+      "message": "读取源文件与校验",
+      "current": 5242880,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.989378,
+      "stage": "read",
+      "percent": 4,
+      "message": "读取源文件与校验",
+      "current": 6291456,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.989414,
+      "stage": "read",
+      "percent": 4,
+      "message": "读取源文件与校验",
+      "current": 7340032,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 0.98984,
+      "stage": "read",
+      "percent": 5,
+      "message": "读取源文件与校验",
+      "current": 7803157,
+      "total": 7803157
+    },
+    {
+      "elapsed_s": 1.035607,
+      "stage": "read",
+      "percent": 8,
+      "message": "读取 STEP / 校验单位（原生阶段）",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 1.416655,
+      "stage": "transfer",
+      "percent": 20,
+      "message": "STEP 几何转换（原生阶段）",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.206425,
+      "stage": "properties",
+      "percent": 45,
+      "message": "识别装配、实体/曲面并准备属性",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.206492,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:2]；已完成 0 个对象",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.206514,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:3]；已完成 1 个对象",
+      "current": 1,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.257151,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:4]；已完成 2 个对象",
+      "current": 2,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.300395,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:5]；已完成 3 个对象",
+      "current": 3,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.353438,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:6]；已完成 4 个对象",
+      "current": 4,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.353482,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:7]；已完成 5 个对象",
+      "current": 5,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.395606,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:8]；已完成 6 个对象",
+      "current": 6,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.444329,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:9]；已完成 7 个对象",
+      "current": 7,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.444381,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:10]；已完成 8 个对象",
+      "current": 8,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.491619,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:11]；已完成 9 个对象",
+      "current": 9,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.538626,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:12]；已完成 10 个对象",
+      "current": 10,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.582568,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:13]；已完成 11 个对象",
+      "current": 11,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.582609,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:14]；已完成 12 个对象",
+      "current": 12,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.632791,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:15]；已完成 13 个对象",
+      "current": 13,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.674694,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:16]；已完成 14 个对象",
+      "current": 14,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.724259,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:17]；已完成 15 个对象",
+      "current": 15,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.775512,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:18]；已完成 16 个对象",
+      "current": 16,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.775556,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:19]；已完成 17 个对象",
+      "current": 17,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.826951,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:20]；已完成 18 个对象",
+      "current": 18,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.862975,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:21]；已完成 19 个对象",
+      "current": 19,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.915069,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:22]；已完成 20 个对象",
+      "current": 20,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.915119,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:23]；已完成 21 个对象",
+      "current": 21,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.960224,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:24]；已完成 22 个对象",
+      "current": 22,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.005264,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:25]；已完成 23 个对象",
+      "current": 23,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.049982,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:26]；已完成 24 个对象",
+      "current": 24,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.050021,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:27]；已完成 25 个对象",
+      "current": 25,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.102224,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:28]；已完成 26 个对象",
+      "current": 26,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.146564,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:29]；已完成 27 个对象",
+      "current": 27,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.1953,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:30]；已完成 28 个对象",
+      "current": 28,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.195342,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:31]；已完成 29 个对象",
+      "current": 29,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.239075,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:32]；已完成 30 个对象",
+      "current": 30,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.286647,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:33]；已完成 31 个对象",
+      "current": 31,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.335076,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:34]；已完成 32 个对象",
+      "current": 32,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.335114,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:35]；已完成 33 个对象",
+      "current": 33,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.384776,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:36]；已完成 34 个对象",
+      "current": 34,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.425808,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:37]；已完成 35 个对象",
+      "current": 35,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.472339,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:38]；已完成 36 个对象",
+      "current": 36,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.472378,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:39]；已完成 37 个对象",
+      "current": 37,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.523423,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:40]；已完成 38 个对象",
+      "current": 38,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.566256,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:41]；已完成 39 个对象",
+      "current": 39,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.612784,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:42]；已完成 40 个对象",
+      "current": 40,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.612822,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:43]；已完成 41 个对象",
+      "current": 41,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.665893,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:44]；已完成 42 个对象",
+      "current": 42,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.706305,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:45]；已完成 43 个对象",
+      "current": 43,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.75554,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:46]；已完成 44 个对象",
+      "current": 44,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.755583,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:47]；已完成 45 个对象",
+      "current": 45,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.801994,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:48]；已完成 46 个对象",
+      "current": 46,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.848177,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:49]；已完成 47 个对象",
+      "current": 47,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.89356,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:50]；已完成 48 个对象",
+      "current": 48,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.893594,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:51]；已完成 49 个对象",
+      "current": 49,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.941218,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:52]；已完成 50 个对象",
+      "current": 50,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.990039,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:53]；已完成 51 个对象",
+      "current": 51,
+      "total": 0
+    },
+    {
+      "elapsed_s": 3.990073,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:54]；已完成 52 个对象",
+      "current": 52,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.035986,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:55]；已完成 53 个对象",
+      "current": 53,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.084567,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:56]；已完成 54 个对象",
+      "current": 54,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.0846,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:57]；已完成 55 个对象",
+      "current": 55,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.136045,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:58]；已完成 56 个对象",
+      "current": 56,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.174002,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:59]；已完成 57 个对象",
+      "current": 57,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.174036,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:60]；已完成 58 个对象",
+      "current": 58,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.223057,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:61]；已完成 59 个对象",
+      "current": 59,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.272837,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:62]；已完成 60 个对象",
+      "current": 60,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.272874,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:63]；已完成 61 个对象",
+      "current": 61,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.324604,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:64]；已完成 62 个对象",
+      "current": 62,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.36297,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:65]；已完成 63 个对象",
+      "current": 63,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.363007,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:66]；已完成 64 个对象",
+      "current": 64,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.416418,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:67]；已完成 65 个对象",
+      "current": 65,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.463979,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:68]；已完成 66 个对象",
+      "current": 66,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.464014,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:69]；已完成 67 个对象",
+      "current": 67,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.506881,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:70]；已完成 68 个对象",
+      "current": 68,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.550104,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:71]；已完成 69 个对象",
+      "current": 69,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.598268,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:72]；已完成 70 个对象",
+      "current": 70,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.598307,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:73]；已完成 71 个对象",
+      "current": 71,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.645414,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:74]；已完成 72 个对象",
+      "current": 72,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.694813,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:75]；已完成 73 个对象",
+      "current": 73,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.694879,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:76]；已完成 74 个对象",
+      "current": 74,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.739433,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:77]；已完成 75 个对象",
+      "current": 75,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.787334,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:78]；已完成 76 个对象",
+      "current": 76,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.787372,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:79]；已完成 77 个对象",
+      "current": 77,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.835572,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:80]；已完成 78 个对象",
+      "current": 78,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.883779,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:81]；已完成 79 个对象",
+      "current": 79,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.883815,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:82]；已完成 80 个对象",
+      "current": 80,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.925993,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:83]；已完成 81 个对象",
+      "current": 81,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.974002,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:84]；已完成 82 个对象",
+      "current": 82,
+      "total": 0
+    },
+    {
+      "elapsed_s": 4.974043,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:85]；已完成 83 个对象",
+      "current": 83,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.023949,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:86]；已完成 84 个对象",
+      "current": 84,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.066569,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:87]；已完成 85 个对象",
+      "current": 85,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.06661,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:88]；已完成 86 个对象",
+      "current": 86,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.113153,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:89]；已完成 87 个对象",
+      "current": 87,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.163139,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:90]；已完成 88 个对象",
+      "current": 88,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.163177,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:91]；已完成 89 个对象",
+      "current": 89,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.205996,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:92]；已完成 90 个对象",
+      "current": 90,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.25345,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:93]；已完成 91 个对象",
+      "current": 91,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.301285,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:94]；已完成 92 个对象",
+      "current": 92,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.301323,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:95]；已完成 93 个对象",
+      "current": 93,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.349708,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:96]；已完成 94 个对象",
+      "current": 94,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.395782,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:97]；已完成 95 个对象",
+      "current": 95,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.39582,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:98]；已完成 96 个对象",
+      "current": 96,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.445229,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:99]；已完成 97 个对象",
+      "current": 97,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.487736,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:100]；已完成 98 个对象",
+      "current": 98,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.487776,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：=>[0:1:1:101]；已完成 99 个对象",
+      "current": 99,
+      "total": 0
+    },
+    {
+      "elapsed_s": 5.536053,
+      "stage": "properties",
+      "percent": 65,
+      "message": "属性完成：100 个对象，2800 张面",
+      "current": 100,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.585971,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:2]",
+      "current": 0,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.58601,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:2] 的出模轴候选",
+      "current": 0,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.586029,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:3]",
+      "current": 28,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.586045,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:3] 的出模轴候选",
+      "current": 1,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.632665,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:4]",
+      "current": 56,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.632707,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:4] 的出模轴候选",
+      "current": 2,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.632728,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:5]",
+      "current": 84,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.632746,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:5] 的出模轴候选",
+      "current": 3,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.675613,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:6]",
+      "current": 112,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.675654,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:6] 的出模轴候选",
+      "current": 4,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.675673,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 =>[0:1:1:7]",
+      "current": 140,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.675687,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 =>[0:1:1:7] 的出模轴候选",
+      "current": 5,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.723906,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:8]",
+      "current": 168,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.723976,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:8] 的出模轴候选",
+      "current": 6,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.724006,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:9]",
+      "current": 196,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.724024,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:9] 的出模轴候选",
+      "current": 7,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.775833,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:10]",
+      "current": 224,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.775873,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:10] 的出模轴候选",
+      "current": 8,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.77589,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:11]",
+      "current": 252,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.775903,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:11] 的出模轴候选",
+      "current": 9,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.823321,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:12]",
+      "current": 280,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.82338,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:12] 的出模轴候选",
+      "current": 10,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.823412,
+      "stage": "mesh",
+      "percent": 66,
+      "message": "显示准备：网格化 =>[0:1:1:13]",
+      "current": 308,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.823437,
+      "stage": "directions",
+      "percent": 66,
+      "message": "显示准备：计算 =>[0:1:1:13] 的出模轴候选",
+      "current": 11,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.824296,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:14]",
+      "current": 336,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.863896,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:14] 的出模轴候选",
+      "current": 12,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.863965,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:15]",
+      "current": 364,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.863989,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:15] 的出模轴候选",
+      "current": 13,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.864011,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:16]",
+      "current": 392,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.912556,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:16] 的出模轴候选",
+      "current": 14,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.912594,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:17]",
+      "current": 420,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.912612,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:17] 的出模轴候选",
+      "current": 15,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.912625,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:18]",
+      "current": 448,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.912638,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:18] 的出模轴候选",
+      "current": 16,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.964289,
+      "stage": "mesh",
+      "percent": 67,
+      "message": "显示准备：网格化 =>[0:1:1:19]",
+      "current": 476,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.964327,
+      "stage": "directions",
+      "percent": 67,
+      "message": "显示准备：计算 =>[0:1:1:19] 的出模轴候选",
+      "current": 17,
+      "total": 100
+    },
+    {
+      "elapsed_s": 5.965007,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:20]",
+      "current": 504,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 5.965066,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:20] 的出模轴候选",
+      "current": 18,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.007404,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:21]",
+      "current": 532,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.007453,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:21] 的出模轴候选",
+      "current": 19,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.007477,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:22]",
+      "current": 560,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.007494,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:22] 的出模轴候选",
+      "current": 20,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.051033,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:23]",
+      "current": 588,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.051074,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:23] 的出模轴候选",
+      "current": 21,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.051093,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:24]",
+      "current": 616,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.051109,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:24] 的出模轴候选",
+      "current": 22,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.103506,
+      "stage": "mesh",
+      "percent": 68,
+      "message": "显示准备：网格化 =>[0:1:1:25]",
+      "current": 644,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.103545,
+      "stage": "directions",
+      "percent": 68,
+      "message": "显示准备：计算 =>[0:1:1:25] 的出模轴候选",
+      "current": 23,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.104324,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:26]",
+      "current": 672,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.104393,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:26] 的出模轴候选",
+      "current": 24,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.104416,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:27]",
+      "current": 700,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.146327,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:27] 的出模轴候选",
+      "current": 25,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.146367,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:28]",
+      "current": 728,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.146385,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:28] 的出模轴候选",
+      "current": 26,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.1464,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:29]",
+      "current": 756,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.196263,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:29] 的出模轴候选",
+      "current": 27,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.196308,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:30]",
+      "current": 784,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.196393,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:30] 的出模轴候选",
+      "current": 28,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.196411,
+      "stage": "mesh",
+      "percent": 69,
+      "message": "显示准备：网格化 =>[0:1:1:31]",
+      "current": 812,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.196426,
+      "stage": "directions",
+      "percent": 69,
+      "message": "显示准备：计算 =>[0:1:1:31] 的出模轴候选",
+      "current": 29,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.240053,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:32]",
+      "current": 840,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.240121,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:32] 的出模轴候选",
+      "current": 30,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.240145,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:33]",
+      "current": 868,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.240163,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:33] 的出模轴候选",
+      "current": 31,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.286433,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:34]",
+      "current": 896,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.286478,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:34] 的出模轴候选",
+      "current": 32,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.286498,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:35]",
+      "current": 924,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.286514,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:35] 的出模轴候选",
+      "current": 33,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.335077,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:36]",
+      "current": 952,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.335115,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:36] 的出模轴候选",
+      "current": 34,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.335131,
+      "stage": "mesh",
+      "percent": 70,
+      "message": "显示准备：网格化 =>[0:1:1:37]",
+      "current": 980,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.335145,
+      "stage": "directions",
+      "percent": 70,
+      "message": "显示准备：计算 =>[0:1:1:37] 的出模轴候选",
+      "current": 35,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.335887,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:38]",
+      "current": 1008,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.385577,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:38] 的出模轴候选",
+      "current": 36,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.385621,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:39]",
+      "current": 1036,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.385651,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:39] 的出模轴候选",
+      "current": 37,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.385674,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:40]",
+      "current": 1064,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.38569,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:40] 的出模轴候选",
+      "current": 38,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.427696,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:41]",
+      "current": 1092,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.427741,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:41] 的出模轴候选",
+      "current": 39,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.427759,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:42]",
+      "current": 1120,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.475102,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:42] 的出模轴候选",
+      "current": 40,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.475142,
+      "stage": "mesh",
+      "percent": 71,
+      "message": "显示准备：网格化 =>[0:1:1:43]",
+      "current": 1148,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.475159,
+      "stage": "directions",
+      "percent": 71,
+      "message": "显示准备：计算 =>[0:1:1:43] 的出模轴候选",
+      "current": 41,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.475816,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:44]",
+      "current": 1176,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.524771,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:44] 的出模轴候选",
+      "current": 42,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.524809,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:45]",
+      "current": 1204,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.524869,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:45] 的出模轴候选",
+      "current": 43,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.524887,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:46]",
+      "current": 1232,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.5249,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:46] 的出模轴候选",
+      "current": 44,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.566654,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:47]",
+      "current": 1260,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.566693,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:47] 的出模轴候选",
+      "current": 45,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.614838,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:48]",
+      "current": 1288,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.614877,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:48] 的出模轴候选",
+      "current": 46,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.614896,
+      "stage": "mesh",
+      "percent": 72,
+      "message": "显示准备：网格化 =>[0:1:1:49]",
+      "current": 1316,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.614915,
+      "stage": "directions",
+      "percent": 72,
+      "message": "显示准备：计算 =>[0:1:1:49] 的出模轴候选",
+      "current": 47,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.615593,
+      "stage": "mesh",
+      "percent": 73,
+      "message": "显示准备：网格化 =>[0:1:1:50]",
+      "current": 1344,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.615644,
+      "stage": "directions",
+      "percent": 73,
+      "message": "显示准备：计算 =>[0:1:1:50] 的出模轴候选",
+      "current": 48,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.665273,
+      "stage": "mesh",
+      "percent": 73,
+      "message": "显示准备：网格化 =>[0:1:1:51]",
+      "current": 1372,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.665311,
+      "stage": "directions",
+      "percent": 73,
+      "message": "显示准备：计算 =>[0:1:1:51] 的出模轴候选",
+      "current": 49,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.665331,
+      "stage": "mesh",
+      "percent": 73,
+      "message": "显示准备：网格化 =>[0:1:1:52]",
+      "current": 1400,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.665346,
+      "stage": "directions",
+      "percent": 73,
+      "message": "显示准备：计算 =>[0:1:1:52] 的出模轴候选",
+      "current": 50,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.705538,
+      "stage": "mesh",
+      "percent": 73,
+      "message": "显示准备：网格化 =>[0:1:1:53]",
+      "current": 1428,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.705574,
+      "stage": "directions",
+      "percent": 73,
+      "message": "显示准备：计算 =>[0:1:1:53] 的出模轴候选",
+      "current": 51,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.705591,
+      "stage": "mesh",
+      "percent": 73,
+      "message": "显示准备：网格化 =>[0:1:1:54]",
+      "current": 1456,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.705604,
+      "stage": "directions",
+      "percent": 73,
+      "message": "显示准备：计算 =>[0:1:1:54] 的出模轴候选",
+      "current": 52,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.755096,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:55]",
+      "current": 1484,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.75516,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:55] 的出模轴候选",
+      "current": 53,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.75518,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:56]",
+      "current": 1512,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.755194,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:56] 的出模轴候选",
+      "current": 54,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.755207,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:57]",
+      "current": 1540,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.803932,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:57] 的出模轴候选",
+      "current": 55,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.803976,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:58]",
+      "current": 1568,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.803999,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:58] 的出模轴候选",
+      "current": 56,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.804015,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:59]",
+      "current": 1596,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.80403,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:59] 的出模轴候选",
+      "current": 57,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.846851,
+      "stage": "mesh",
+      "percent": 74,
+      "message": "显示准备：网格化 =>[0:1:1:60]",
+      "current": 1624,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.846887,
+      "stage": "directions",
+      "percent": 74,
+      "message": "显示准备：计算 =>[0:1:1:60] 的出模轴候选",
+      "current": 58,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.847565,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:61]",
+      "current": 1652,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.847622,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:61] 的出模轴候选",
+      "current": 59,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.900308,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:62]",
+      "current": 1680,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.900343,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:62] 的出模轴候选",
+      "current": 60,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.90036,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:63]",
+      "current": 1708,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.900374,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:63] 的出模轴候选",
+      "current": 61,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.900389,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:64]",
+      "current": 1736,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.9004,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:64] 的出模轴候选",
+      "current": 62,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.945147,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:65]",
+      "current": 1764,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.945187,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:65] 的出模轴候选",
+      "current": 63,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.945206,
+      "stage": "mesh",
+      "percent": 75,
+      "message": "显示准备：网格化 =>[0:1:1:66]",
+      "current": 1792,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.945224,
+      "stage": "directions",
+      "percent": 75,
+      "message": "显示准备：计算 =>[0:1:1:66] 的出模轴候选",
+      "current": 64,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.990816,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:67]",
+      "current": 1820,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.990883,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:67] 的出模轴候选",
+      "current": 65,
+      "total": 100
+    },
+    {
+      "elapsed_s": 6.990906,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:68]",
+      "current": 1848,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 6.990925,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:68] 的出模轴候选",
+      "current": 66,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.037066,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:69]",
+      "current": 1876,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.037109,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:69] 的出模轴候选",
+      "current": 67,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.037129,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:70]",
+      "current": 1904,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.037145,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:70] 的出模轴候选",
+      "current": 68,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.085919,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:71]",
+      "current": 1932,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.085959,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:71] 的出模轴候选",
+      "current": 69,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.085981,
+      "stage": "mesh",
+      "percent": 76,
+      "message": "显示准备：网格化 =>[0:1:1:72]",
+      "current": 1960,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.085997,
+      "stage": "directions",
+      "percent": 76,
+      "message": "显示准备：计算 =>[0:1:1:72] 的出模轴候选",
+      "current": 70,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.086777,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:73]",
+      "current": 1988,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.086845,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:73] 的出模轴候选",
+      "current": 71,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.137293,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:74]",
+      "current": 2016,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.137336,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:74] 的出模轴候选",
+      "current": 72,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.137356,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:75]",
+      "current": 2044,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.137373,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:75] 的出模轴候选",
+      "current": 73,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.175771,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:76]",
+      "current": 2072,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.175809,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:76] 的出模轴候选",
+      "current": 74,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.175828,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:77]",
+      "current": 2100,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.175843,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:77] 的出模轴候选",
+      "current": 75,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.224608,
+      "stage": "mesh",
+      "percent": 77,
+      "message": "显示准备：网格化 =>[0:1:1:78]",
+      "current": 2128,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.224644,
+      "stage": "directions",
+      "percent": 77,
+      "message": "显示准备：计算 =>[0:1:1:78] 的出模轴候选",
+      "current": 76,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.225368,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:79]",
+      "current": 2156,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.225429,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:79] 的出模轴候选",
+      "current": 77,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.225449,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:80]",
+      "current": 2184,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.276594,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:80] 的出模轴候选",
+      "current": 78,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.276634,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:81]",
+      "current": 2212,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.276654,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:81] 的出模轴候选",
+      "current": 79,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.276669,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:82]",
+      "current": 2240,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.276682,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:82] 的出模轴候选",
+      "current": 80,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.315979,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:83]",
+      "current": 2268,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.316013,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:83] 的出模轴候选",
+      "current": 81,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.316028,
+      "stage": "mesh",
+      "percent": 78,
+      "message": "显示准备：网格化 =>[0:1:1:84]",
+      "current": 2296,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.31604,
+      "stage": "directions",
+      "percent": 78,
+      "message": "显示准备：计算 =>[0:1:1:84] 的出模轴候选",
+      "current": 82,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.363576,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:85]",
+      "current": 2324,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.363649,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:85] 的出模轴候选",
+      "current": 83,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.363675,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:86]",
+      "current": 2352,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.363693,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:86] 的出模轴候选",
+      "current": 84,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.363708,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:87]",
+      "current": 2380,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.416803,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:87] 的出模轴候选",
+      "current": 85,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.416841,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:88]",
+      "current": 2408,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.416862,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:88] 的出模轴候选",
+      "current": 86,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.416876,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:89]",
+      "current": 2436,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.416889,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:89] 的出模轴候选",
+      "current": 87,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.460841,
+      "stage": "mesh",
+      "percent": 79,
+      "message": "显示准备：网格化 =>[0:1:1:90]",
+      "current": 2464,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.460881,
+      "stage": "directions",
+      "percent": 79,
+      "message": "显示准备：计算 =>[0:1:1:90] 的出模轴候选",
+      "current": 88,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.461742,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:91]",
+      "current": 2492,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.461926,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:91] 的出模轴候选",
+      "current": 89,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.506646,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:92]",
+      "current": 2520,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.506693,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:92] 的出模轴候选",
+      "current": 90,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.506713,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:93]",
+      "current": 2548,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.50673,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:93] 的出模轴候选",
+      "current": 91,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.55035,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:94]",
+      "current": 2576,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.550391,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:94] 的出模轴候选",
+      "current": 92,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.550412,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:95]",
+      "current": 2604,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.550432,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:95] 的出模轴候选",
+      "current": 93,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.603097,
+      "stage": "mesh",
+      "percent": 80,
+      "message": "显示准备：网格化 =>[0:1:1:96]",
+      "current": 2632,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.603136,
+      "stage": "directions",
+      "percent": 80,
+      "message": "显示准备：计算 =>[0:1:1:96] 的出模轴候选",
+      "current": 94,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.603986,
+      "stage": "mesh",
+      "percent": 81,
+      "message": "显示准备：网格化 =>[0:1:1:97]",
+      "current": 2660,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.604051,
+      "stage": "directions",
+      "percent": 81,
+      "message": "显示准备：计算 =>[0:1:1:97] 的出模轴候选",
+      "current": 95,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.604074,
+      "stage": "mesh",
+      "percent": 81,
+      "message": "显示准备：网格化 =>[0:1:1:98]",
+      "current": 2688,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.604097,
+      "stage": "directions",
+      "percent": 81,
+      "message": "显示准备：计算 =>[0:1:1:98] 的出模轴候选",
+      "current": 96,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.646765,
+      "stage": "mesh",
+      "percent": 81,
+      "message": "显示准备：网格化 =>[0:1:1:99]",
+      "current": 2716,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.646808,
+      "stage": "directions",
+      "percent": 81,
+      "message": "显示准备：计算 =>[0:1:1:99] 的出模轴候选",
+      "current": 97,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.646827,
+      "stage": "mesh",
+      "percent": 81,
+      "message": "显示准备：网格化 =>[0:1:1:100]",
+      "current": 2744,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.646843,
+      "stage": "directions",
+      "percent": 81,
+      "message": "显示准备：计算 =>[0:1:1:100] 的出模轴候选",
+      "current": 98,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.694582,
+      "stage": "mesh",
+      "percent": 81,
+      "message": "显示准备：网格化 =>[0:1:1:101]",
+      "current": 2772,
+      "total": 2800
+    },
+    {
+      "elapsed_s": 7.694619,
+      "stage": "directions",
+      "percent": 81,
+      "message": "显示准备：计算 =>[0:1:1:101] 的出模轴候选",
+      "current": 99,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.695277,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 0,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.695327,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 1,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.738262,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 2,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.738298,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 3,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.738316,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 4,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.73833,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 5,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.78602,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 6,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.786056,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 7,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.786072,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 8,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.786084,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 9,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.83404,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 10,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.834085,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 11,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.834102,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 12,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.834114,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 13,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.878264,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 14,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.8783,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 15,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.878316,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 16,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.879045,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 17,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.879102,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 18,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.923747,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 19,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.923783,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 20,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.9238,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 21,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.923817,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 22,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.971577,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 23,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.971615,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 24,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.97163,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 25,
+      "total": 100
+    },
+    {
+      "elapsed_s": 7.971643,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 26,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.024385,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 27,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.024421,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 28,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.024436,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 29,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.024448,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 30,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.024461,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 31,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.065698,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 32,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.065738,
+      "stage": "cache",
+      "percent": 83,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 33,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.06655,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 34,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.066606,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 35,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.112454,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 36,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.112489,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 37,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.112505,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 38,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.112518,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 39,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.158795,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 40,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.158832,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 41,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.158848,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 42,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.158861,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 43,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.158873,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 44,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.205054,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 45,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.205087,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 46,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.205102,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 47,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.205114,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 48,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.254701,
+      "stage": "cache",
+      "percent": 84,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 49,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.255389,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 50,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.25544,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 51,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.255458,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 52,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.255496,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 53,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.301435,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 54,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.301468,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 55,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.301483,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 56,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.301495,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 57,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.34723,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 58,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.347265,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 59,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.347281,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 60,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.347296,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 61,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.347308,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 62,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.394163,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 63,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.394202,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 64,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.394218,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 65,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.39423,
+      "stage": "cache",
+      "percent": 85,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 66,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.394983,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 67,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.440757,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 68,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.440796,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 69,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.440818,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 70,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.440832,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 71,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.48611,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 72,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.486147,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 73,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.486163,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 74,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.486177,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 75,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.53774,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 76,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.537775,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 77,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.537791,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 78,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.537802,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 79,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.537814,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 80,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.584239,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 81,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.584274,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 82,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.58429,
+      "stage": "cache",
+      "percent": 86,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 83,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.58499,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 84,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.629386,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 85,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.629422,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 86,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.62944,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 87,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.629453,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 88,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.674387,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 89,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.674425,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 90,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.67444,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 91,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.674452,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 92,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.721545,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 93,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.721577,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 94,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.721592,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 95,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.721603,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 96,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.7681,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 97,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.768136,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 98,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.768152,
+      "stage": "cache",
+      "percent": 87,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 99,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.768746,
+      "stage": "cache",
+      "percent": 88,
+      "message": "显示网格与精确几何已就绪",
+      "current": 100,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.955632,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 1,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.960019,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 2,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.965276,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 3,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.970615,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 4,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.975643,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 5,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.980397,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 6,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.984446,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 7,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.988816,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 8,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.992999,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 9,
+      "total": 100
+    },
+    {
+      "elapsed_s": 8.997539,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 10,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.002135,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 11,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.007009,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 12,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.011828,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 13,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.016373,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 14,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.020959,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 15,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.02506,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 16,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.029468,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 17,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.033549,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 18,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.038131,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 19,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.042411,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 20,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.04677,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 21,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.050985,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 22,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.055661,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 23,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.060155,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 24,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.064817,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 25,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.069036,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 26,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.073791,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 27,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.079155,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 28,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.083395,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 29,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.087775,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 30,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.09226,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 31,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.096406,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 32,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.100414,
+      "stage": "load_cache",
+      "percent": 88,
+      "message": "显示准备：载入网格与面引用",
+      "current": 33,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.105098,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 34,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.109479,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 35,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.11422,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 36,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.1188,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 37,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.123741,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 38,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.127833,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 39,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.132434,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 40,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.137121,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 41,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.141189,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 42,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.145376,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 43,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.150134,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 44,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.154861,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 45,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.159328,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 46,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.16388,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 47,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.168085,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 48,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.172579,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 49,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.176707,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 50,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.181536,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 51,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.190939,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 52,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.190965,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 53,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.195587,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 54,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.199671,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 55,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.208837,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 56,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.209089,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 57,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.213854,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 58,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.218787,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 59,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.22337,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 60,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.227637,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 61,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.232123,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 62,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.236243,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 63,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.2408,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 64,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.244973,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 65,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.249452,
+      "stage": "load_cache",
+      "percent": 89,
+      "message": "显示准备：载入网格与面引用",
+      "current": 66,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.254017,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 67,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.258002,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 68,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.262245,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 69,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.266662,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 70,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.271065,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 71,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.275361,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 72,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.279853,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 73,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.284192,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 74,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.289063,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 75,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.293829,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 76,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.298437,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 77,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.302421,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 78,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.307162,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 79,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.311833,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 80,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.316444,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 81,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.321153,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 82,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.325656,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 83,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.330222,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 84,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.334306,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 85,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.338505,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 86,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.343014,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 87,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.34729,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 88,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.351917,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 89,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.356256,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 90,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.360384,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 91,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.364863,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 92,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.36921,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 93,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.373758,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 94,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.377813,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 95,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.38251,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 96,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.386805,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 97,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.391511,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 98,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.395945,
+      "stage": "load_cache",
+      "percent": 90,
+      "message": "显示准备：载入网格与面引用",
+      "current": 99,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.400507,
+      "stage": "load_cache",
+      "percent": 91,
+      "message": "显示准备：载入网格与面引用",
+      "current": 100,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.402442,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 1,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.40337,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 2,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.40454,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 3,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.405521,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 4,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.406756,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 5,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.407887,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 6,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.409024,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 7,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.40988,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 8,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.410996,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 9,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.412231,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 10,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.413392,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 11,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.414313,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 12,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.415779,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 13,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.41681,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 14,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.417882,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 15,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.418852,
+      "stage": "display",
+      "percent": 91,
+      "message": "三维显示准备",
+      "current": 16,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.420755,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 17,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.421706,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 18,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.422706,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 19,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.423822,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 20,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.424986,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 21,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.425905,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 22,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.426957,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 23,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.42797,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 24,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.429059,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 25,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.43003,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 26,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.431124,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 27,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.432351,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 28,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.433426,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 29,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.434397,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 30,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.435718,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 31,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.436719,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 32,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.437757,
+      "stage": "display",
+      "percent": 92,
+      "message": "三维显示准备",
+      "current": 33,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.439114,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 34,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.440242,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 35,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.441389,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 36,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.442425,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 37,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.443316,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 38,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.444354,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 39,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.445545,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 40,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.44663,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 41,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.447674,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 42,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.449069,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 43,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.449974,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 44,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.451544,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 45,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.452799,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 46,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.454026,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 47,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.454939,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 48,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.456125,
+      "stage": "display",
+      "percent": 93,
+      "message": "三维显示准备",
+      "current": 49,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.457738,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 50,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.458846,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 51,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.459776,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 52,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.460981,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 53,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.461999,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 54,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.463058,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 55,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.464078,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 56,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.465232,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 57,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.466248,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 58,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.467434,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 59,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.468393,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 60,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.469462,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 61,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.470394,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 62,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.471507,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 63,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.472369,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 64,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.47349,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 65,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.47436,
+      "stage": "display",
+      "percent": 94,
+      "message": "三维显示准备",
+      "current": 66,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.475704,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 67,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.476593,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 68,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.477547,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 69,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.478518,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 70,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.479566,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 71,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.48062,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 72,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.481735,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 73,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.482795,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 74,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.483928,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 75,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.484892,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 76,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.486143,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 77,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.487279,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 78,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.488392,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 79,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.489248,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 80,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.490323,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 81,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.491189,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 82,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.492191,
+      "stage": "display",
+      "percent": 95,
+      "message": "三维显示准备",
+      "current": 83,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.493459,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 84,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.494465,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 85,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.495505,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 86,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.496688,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 87,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.497633,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 88,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.499003,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 89,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.500034,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 90,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.501171,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 91,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.502097,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 92,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.503269,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 93,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.504175,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 94,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.505382,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 95,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.506381,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 96,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.507682,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 97,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.508625,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 98,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.509644,
+      "stage": "display",
+      "percent": 96,
+      "message": "三维显示准备",
+      "current": 99,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.51091,
+      "stage": "display",
+      "percent": 97,
+      "message": "三维显示准备",
+      "current": 100,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.511851,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 1,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.51243,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 2,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.513057,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 3,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.513543,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 4,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.514275,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 5,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.514812,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 6,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.515509,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 7,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.516109,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 8,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.516824,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 9,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.517334,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 10,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.517945,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 11,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.518419,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 12,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.519154,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 13,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.519834,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 14,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.520516,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 15,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.521,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 16,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.521648,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 17,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.52216,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 18,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.522739,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 19,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.523459,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 20,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.524105,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 21,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.524564,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 22,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.525291,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 23,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.525756,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 24,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.526304,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 25,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.526829,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 26,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.527509,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 27,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.528157,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 28,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.52896,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 29,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.529642,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 30,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.530346,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 31,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.530758,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 32,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.531523,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 33,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.532034,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 34,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.532759,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 35,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.533571,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 36,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.53428,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 37,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.534709,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 38,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.535329,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 39,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.535905,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 40,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.536906,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 41,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.537415,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 42,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.538059,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 43,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.53847,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 44,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.539065,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 45,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.539539,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 46,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.540083,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 47,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.540539,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 48,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.54113,
+      "stage": "selection",
+      "percent": 97,
+      "message": "准备模型拾取与交互",
+      "current": 49,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.542066,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 50,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.542678,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 51,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.543117,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 52,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.543691,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 53,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.544256,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 54,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.544972,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 55,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.545582,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 56,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.546298,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 57,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.546803,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 58,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.547483,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 59,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.548062,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 60,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.548776,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 61,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.549239,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 62,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.549877,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 63,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.550411,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 64,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.551163,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 65,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.551673,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 66,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.552549,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 67,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.553118,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 68,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.553753,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 69,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.554249,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 70,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.554932,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 71,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.555401,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 72,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.556026,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 73,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.556578,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 74,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.557206,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 75,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.55766,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 76,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.558332,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 77,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.558887,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 78,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.559517,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 79,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.560059,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 80,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.5607,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 81,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.561321,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 82,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.562042,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 83,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.562512,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 84,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.563249,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 85,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.563796,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 86,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.564386,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 87,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.565003,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 88,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.565673,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 89,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.56619,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 90,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.566786,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 91,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.567214,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 92,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.567792,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 93,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.568264,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 94,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.568843,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 95,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.569262,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 96,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.569894,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 97,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.570441,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 98,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.571512,
+      "stage": "selection",
+      "percent": 98,
+      "message": "准备模型拾取与交互",
+      "current": 99,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.57241,
+      "stage": "selection",
+      "percent": 99,
+      "message": "准备模型拾取与交互",
+      "current": 100,
+      "total": 100
+    },
+    {
+      "elapsed_s": 9.650131,
+      "stage": "ready",
+      "percent": 100,
+      "message": "模型已显示，对象树与交互已就绪",
+      "current": 0,
+      "total": 0
+    }
+  ]
+}
