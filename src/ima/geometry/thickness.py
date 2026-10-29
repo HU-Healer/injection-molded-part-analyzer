@@ -24,6 +24,9 @@ class AnalysisCancelled(Exception):
     pass
 
 
+ALGORITHM_VERSION = "normal-chord-1.1"
+
+
 def _quantile(samples, q):
     ordered = sorted(samples, key=lambda s: s["thickness_mm"])
     threshold = sum(s["weight"] for s in ordered) * q
@@ -38,7 +41,7 @@ def _quantile(samples, q):
 def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 5, max_samples: int = 6000) -> dict:
     if cancel():
         raise AnalysisCancelled("分析已取消")
-    base = {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": "normal-chord-1.0"}
+    base = {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": ALGORITHM_VERSION}
     if len(explore(geometry.shape, TopAbs_SOLID)) != 1 or not BRepCheck_Analyzer(geometry.shape).IsValid():
         return {**base, "reason": "仅支持有效的单个封闭实体；曲面或无效 B-rep 无物理厚度"}
     box = bounds(geometry.shape)

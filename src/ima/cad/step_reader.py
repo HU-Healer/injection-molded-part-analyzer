@@ -18,7 +18,7 @@ from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.Quantity import Quantity_Color
 
 from ima.domain.models import Project, Body
-from ima.cad.topology import BodyGeometry, explore, faces, bounds, area, volume
+from ima.cad.topology import BodyGeometry, explore, faces, bounds, area, volume, face_fingerprints
 from ima.domain.units import length_mm, LENGTH_FACTORS
 
 
@@ -77,6 +77,8 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
     roots = TDF_LabelSequence()
     shape_tool.GetFreeShapes(roots)
     project = Project(source_name=path.name, source_path=str(path.resolve()), source_sha256=digest, source_units=units or [f"人工指定：{unit_override}"], unit_override=unit_override)
+    import OCP
+    project.geometry_version = f"cadquery-ocp:{OCP.__version__}/ima-cad:1.1"
     unit_scale = 1.0
     if unit_override:
         if len(units) > 1:
@@ -93,7 +95,11 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
         if shape_tool.IsReference_s(label):
             definition = TDF_Label()
             shape_tool.GetReferredShape_s(label, definition)
-        name = _name(label, _name(definition, f"对象 {len(project.bodies) + 1}"))
+        definition_name = _name(definition, f"对象 {len(project.bodies) + 1}")
+        instance_name = _name(label, definition_name)
+        # STEP assembly usage identifiers are often just 1, 2, ...; prefer the
+        # product name in that case while retaining the unique instance path ID.
+        name = definition_name if instance_name.isdigit() else instance_name
         path_parts = instance_path + [key]
         name_parts = names + [name]
         if shape_tool.IsAssembly_s(definition):
@@ -129,8 +135,9 @@ def read_step(path, unit_override: str | None = None) -> CadDocument:
             part_faces = faces(part)
             valid = BRepCheck_Analyzer(part).IsValid()
             body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=bounds(part), area_mm2=area(part), volume_mm3=volume(part) if kind == "solid" and valid else None, face_count=len(part_faces))
-            project.bodies.append(body)
             geometries[body_id] = BodyGeometry(part, part_faces)
+            body.face_fingerprints = face_fingerprints(geometries[body_id])
+            project.bodies.append(body)
             if not valid:
                 project.diagnostics.append(f"{body.name} 的 B-rep 无效；禁止物理壁厚和工程通过结论")
 
