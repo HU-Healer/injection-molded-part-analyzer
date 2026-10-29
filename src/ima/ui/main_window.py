@@ -1,0 +1,440 @@
+from pathlib import Path
+import math
+from PySide6.QtCore import Qt, QStandardPaths
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QSplitter, QStackedWidget, QScrollArea, QToolBar, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox, QComboBox, QAbstractItemView
+
+from ima.application.service import ApplicationService
+from ima.tasks.runner import TaskRunner
+from ima.cad.topology import face_info, face_distance, center
+from ima.ui.object_tree import ObjectTree
+from ima.ui.viewport import CadViewport
+from ima.ui.widgets import STATUS, KIND
+from ima.ui.panels.model_panel import ModelPanel
+from ima.ui.panels.material_panel import MaterialPanel
+from ima.ui.panels.draft_panel import DraftPanel
+from ima.ui.panels.feature_panel import FeaturePanel
+from ima.ui.panels.load_panel import LoadPanel
+from ima.ui.panels.results_panel import ResultsPanel
+from ima.ui.theme import STYLE
+
+
+class MainWindow(QMainWindow):
+    """Composition and user commands only; analysis lives in the service."""
+
+    def __init__(self, service=None):
+        super().__init__()
+        self.service = service or ApplicationService()
+        self.document = None
+        self.current_body_id = None
+        self.project_path = None
+        self.dirty = False
+        self.pick_mode = None
+        self.pick_body_id = None
+        self.picked_faces = []
+        self.runner = TaskRunner(self)
+        self.runner.succeeded.connect(self.set_document)
+        self.runner.failed.connect(self.show_error)
+        self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
+        self.runner.busy_changed.connect(self._busy)
+        self.runner.cancelled.connect(lambda: self.statusBar().showMessage("任务已取消，保留上次完整结果"))
+        self.setWindowTitle("注塑零件分析工具")
+        self.resize(1480, 940)
+        self.setMinimumSize(1120, 740)
+        self.setStyleSheet(STYLE)
+        self._build()
+        self._connect()
+        self.statusBar().showMessage("准备就绪 · 本地几何与工程参考 · 内部 mm / N / MPa")
+
+    def _build(self):
+        toolbar = QToolBar()
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+        self.title_label = QLabel("  ◇  注塑零件分析工具    ")
+        self.title_label.setObjectName("title")
+        toolbar.addWidget(self.title_label)
+        self.import_button = self._tool_button(toolbar, "导入 STEP", self.import_dialog)
+        self.open_button = self._tool_button(toolbar, "打开项目", self.open_dialog)
+        self.save_button = self._tool_button(toolbar, "保存项目", self.save_dialog)
+        stretch = QWidget()
+        stretch.setSizePolicy(stretch.sizePolicy().Policy.Expanding, stretch.sizePolicy().Policy.Preferred)
+        toolbar.addWidget(stretch)
+        self.report_button = self._tool_button(toolbar, "导出报告", self.report_dialog)
+        self.analyze_button = self._tool_button(toolbar, "分析纳入实体", self.analyze)
+        self.analyze_button.setObjectName("primary")
+        self.cancel_button = self._tool_button(toolbar, "取消任务", self.runner.cancel)
+        self.cancel_button.hide()
+        central = QWidget()
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        nav = QHBoxLayout()
+        nav.setContentsMargins(12, 10, 12, 10)
+        self.step_buttons = []
+        for index, label in enumerate(("模型与实体", "材料与工况", "出模方向", "特征确认", "载荷与约束", "分析结果")):
+            button = QPushButton(f"{index + 1}  {label}")
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.clicked.connect(lambda checked, i=index: self.set_step(i))
+            nav.addWidget(button, 1)
+            self.step_buttons.append(button)
+        self.step_buttons[0].setChecked(True)
+        outer.addLayout(nav)
+        self.vertical_split = QSplitter(Qt.Vertical)
+        self.main_split = QSplitter(Qt.Horizontal)
+        self.object_tree = ObjectTree()
+        self.object_tree.setMinimumWidth(220)
+        self.main_split.addWidget(self.object_tree)
+        view_container = QWidget()
+        view_layout = QVBoxLayout(view_container)
+        view_layout.setContentsMargins(0, 0, 0, 0)
+        view_layout.setSpacing(0)
+        view_tools = QHBoxLayout()
+        view_tools.setContentsMargins(8, 6, 8, 6)
+        for label, command in [("适合窗口", lambda: self.viewport.fit()), ("等轴", lambda: self.viewport.standard_view()), ("顶视", lambda: self.viewport.standard_view((0, 0, 1))), ("隔离当前", self.isolate), ("显示全部", self.show_all)]:
+            button = QPushButton(label)
+            button.clicked.connect(command)
+            view_tools.addWidget(button)
+        self.selection_combo = QComboBox()
+        self.selection_combo.addItem("选实体", "body")
+        self.selection_combo.addItem("选面 / 孔壁", "face")
+        view_tools.addWidget(self.selection_combo)
+        view_layout.addLayout(view_tools)
+        self.selection_label = QLabel("   空项目 · 请导入 STEP")
+        self.selection_label.setObjectName("muted")
+        view_layout.addWidget(self.selection_label)
+        self.viewport = CadViewport()
+        view_layout.addWidget(self.viewport, 1)
+        pick_row = QHBoxLayout()
+        self.pick_label = QLabel("左键拖动旋转 · 中/右键平移 · 滚轮缩放 · 单击选择")
+        self.pick_label.setObjectName("muted")
+        self.pick_label.setWordWrap(True)
+        pick_row.addWidget(self.pick_label, 1)
+        self.finish_pick = QPushButton("完成选面")
+        self.cancel_pick = QPushButton("取消选面")
+        self.finish_pick.hide()
+        self.cancel_pick.hide()
+        pick_row.addWidget(self.finish_pick)
+        pick_row.addWidget(self.cancel_pick)
+        view_layout.addLayout(pick_row)
+        self.main_split.addWidget(view_container)
+        self.panels = QStackedWidget()
+        self.panel_widgets = [ModelPanel(), MaterialPanel(), DraftPanel(), FeaturePanel(), LoadPanel(), ResultsPanel()]
+        for panel in self.panel_widgets:
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            area.setWidget(panel)
+            self.panels.addWidget(area)
+            panel.set_body(None)
+        self.panels.setMinimumWidth(330)
+        self.main_split.addWidget(self.panels)
+        self.main_split.setSizes([260, 800, 420])
+        self.main_split.setStretchFactor(1, 1)
+        self.vertical_split.addWidget(self.main_split)
+        issue_container = QWidget()
+        issue_layout = QVBoxLayout(issue_container)
+        issue_layout.setContentsMargins(12, 8, 12, 0)
+        self.issue_label = QLabel("问题与待确认 · 尚未分析")
+        issue_layout.addWidget(self.issue_label)
+        self.issue_table = QTableWidget(0, 5)
+        self.issue_table.setHorizontalHeaderLabels(["状态", "对象 / 特征", "检查项", "测量值", "建议 / 缺少条件"])
+        self.issue_table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.issue_table.horizontalHeader().setStretchLastSection(True)
+        for i, width in enumerate([130, 180, 170, 260]):
+            self.issue_table.setColumnWidth(i, width)
+        self.issue_table.verticalHeader().hide()
+        self.issue_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.issue_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.issue_table.setAlternatingRowColors(True)
+        issue_layout.addWidget(self.issue_table)
+        self.vertical_split.addWidget(issue_container)
+        self.vertical_split.setSizes([660, 220])
+        self.vertical_split.setStretchFactor(0, 1)
+        outer.addWidget(self.vertical_split, 1)
+        self.setCentralWidget(central)
+        escape = QAction(self)
+        escape.setShortcut(QKeySequence("Esc"))
+        escape.triggered.connect(self.end_pick)
+        self.addAction(escape)
+
+    def _tool_button(self, toolbar, label, command):
+        button = QPushButton(label)
+        button.clicked.connect(command)
+        toolbar.addWidget(button)
+        return button
+
+    def _connect(self):
+        self.object_tree.body_selected.connect(self.select_body)
+        self.object_tree.feature_selected.connect(self.select_feature)
+        self.object_tree.visibility_changed.connect(self._visible)
+        self.object_tree.inclusion_changed.connect(self._included)
+        self.viewport.selected.connect(self._picked)
+        self.viewport.error.connect(self.show_error)
+        self.selection_combo.currentIndexChanged.connect(lambda: self.viewport.set_selection_mode(self.selection_combo.currentData()))
+        self.issue_table.cellClicked.connect(self._issue_selected)
+        for panel in self.panel_widgets:
+            panel.changed.connect(self._settings_changed)
+            panel.request_faces.connect(self.begin_pick)
+            panel.error.connect(self.show_error)
+        self.panel_widgets[0].measure_requested.connect(lambda: self.begin_pick("measurement"))
+        self.panel_widgets[3].feature_selected.connect(self._feature_highlight)
+        self.panel_widgets[5].locate_minimum.connect(self.locate_minimum)
+        self.finish_pick.clicked.connect(self.complete_pick)
+        self.cancel_pick.clicked.connect(self.end_pick)
+
+    def set_step(self, index):
+        self.panels.setCurrentIndex(index)
+        self.step_buttons[index].setChecked(True)
+
+    @property
+    def current_body(self):
+        if self.document:
+            return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
+
+    def set_document(self, document):
+        previous = self.current_body_id
+        self.document = document
+        self.end_pick()
+        self.object_tree.set_document(document)
+        self.viewport.set_document(document)
+        ids = {b.id for b in document.project.bodies}
+        self.select_body(previous if previous in ids else document.project.bodies[0].id)
+        self._refresh_issues()
+        self.title_label.setText("  ◇  注塑零件分析工具    " + document.project.source_name + "    ")
+        self._update_analyze_label()
+        self.dirty = True
+        self.statusBar().showMessage(f"{len(document.project.bodies)} 个对象；源单位 {', '.join(document.project.source_units)}，已归一化 mm。" + " ".join(document.project.diagnostics[:1]))
+
+    def select_body(self, body_id):
+        if self.pick_mode and self.pick_body_id != body_id:
+            self.statusBar().showMessage("选面模式限定当前实体；请先完成或取消")
+            return
+        self.current_body_id = body_id
+        body = self.current_body
+        if not body:
+            return
+        geometry = self.document.geometries[body_id]
+        self.object_tree.select_body(body_id)
+        self.viewport.select_body(body_id)
+        for panel in self.panel_widgets:
+            panel.set_body(body, geometry)
+        self.selection_label.setText(f"   {body.name} · {KIND[body.kind]} · {'需重算' if body.stale else '已分析' if body.thickness else '未分析'}")
+
+    def select_feature(self, body_id, feature_id):
+        self.select_body(body_id)
+        self.set_step(3)
+        self.panel_widgets[3].select_feature(feature_id)
+
+    def _feature_highlight(self, feature):
+        body = self.current_body
+        if body and body.visible:
+            self.viewport.highlight_faces(feature.body_id, feature.face_ids)
+
+    def _visible(self, body_id, visible):
+        body = next(b for b in self.document.project.bodies if b.id == body_id)
+        body.visible = visible
+        self.viewport.set_visible(body_id, visible)
+        self.dirty = True
+
+    def _included(self, body_id, included):
+        body = next(b for b in self.document.project.bodies if b.id == body_id)
+        body.included = included
+        self.dirty = True
+        self._update_analyze_label()
+        self._refresh_issues()
+
+    def _settings_changed(self):
+        body = self.current_body
+        if body:
+            self.service.invalidate(body)
+            self.dirty = True
+            self.object_tree.set_document(self.document)
+            self.select_body(body.id)
+            self._refresh_issues()
+            self.statusBar().showMessage("已保存本实体设置，规则与工程结果需重算")
+
+    def _refresh_issues(self):
+        self.issue_table.setRowCount(0)
+        if not self.document:
+            return
+        for body in self.document.project.bodies:
+            for finding in body.findings:
+                row = self.issue_table.rowCount()
+                self.issue_table.insertRow(row)
+                for column, value in enumerate([STATUS.get(finding.status, finding.status), body.name + (" / " + finding.feature_id.rsplit("/", 1)[-1] if finding.feature_id else ""), finding.title, finding.measured, finding.suggestion]):
+                    item = QTableWidgetItem(value)
+                    item.setToolTip(value)
+                    item.setData(Qt.UserRole, finding)
+                    self.issue_table.setItem(row, column, item)
+        stale = sum(b.stale for b in self.document.project.bodies)
+        excluded = sum(not b.included for b in self.document.project.bodies)
+        self.issue_label.setText(f"问题与待确认 · {self.issue_table.rowCount()} 条记录 · {stale} 个需重算 · {excluded} 个排除分析")
+
+    def _issue_selected(self, row, column):
+        finding = self.issue_table.item(row, 0).data(Qt.UserRole)
+        self.select_body(finding.body_id)
+        self.set_step(5)
+        self.panel_widgets[5].show_finding(finding)
+        if self.current_body.visible:
+            self.viewport.highlight_faces(finding.body_id, finding.face_ids)
+
+    def _update_analyze_label(self):
+        count = sum(b.included for b in self.document.project.bodies) if self.document else 0
+        self.analyze_button.setText(f"分析纳入 {count} 个对象")
+
+    def begin_pick(self, mode):
+        if not self.current_body or self.runner.busy:
+            return
+        if not self.current_body.visible:
+            self.show_error("当前对象已隐藏，请先勾选显示再选面")
+            return
+        self.pick_mode = mode
+        self.pick_body_id = self.current_body_id
+        self.picked_faces = []
+        self.viewport.set_selection_mode("face")
+        self.finish_pick.show()
+        self.cancel_pick.show()
+        self.pick_label.setText(f"{self.current_body.name} · {mode} 选面：单击可添加/移除，完成后保存；Esc 取消")
+
+    def _picked(self, body_id, face_id):
+        if self.pick_mode:
+            if body_id != self.pick_body_id or face_id < 1:
+                self.statusBar().showMessage("请选择当前实体的有效面；不会串用其他实例")
+                return
+            if face_id in self.picked_faces:
+                self.picked_faces.remove(face_id)
+            else:
+                self.picked_faces.append(face_id)
+            self.viewport.highlight_faces(body_id, self.picked_faces)
+            self.pick_label.setText(f"已选 F{', F'.join(map(str, self.picked_faces))} · 完成 / Esc 取消")
+            if self.pick_mode == "measurement" and len(self.picked_faces) == 2:
+                self.complete_pick()
+            return
+        if body_id != self.current_body_id:
+            self.select_body(body_id)
+        if face_id:
+            info = face_info(self.document.geometries[body_id], face_id)
+            self.panel_widgets[0].show_face(info)
+            self.selection_label.setText(f"   {self.current_body.name} / F{face_id} · {info['type']} · {info['area_mm2']:.3f} mm²")
+
+    def complete_pick(self):
+        if not self.pick_mode or not self.picked_faces:
+            return
+        if self.pick_mode == "measurement":
+            if len(self.picked_faces) != 2:
+                self.show_error("最短距离需要两张面")
+                return
+            measurement = face_distance(self.document.geometries[self.pick_body_id], *self.picked_faces)
+            self.viewport.show_path(measurement["start"], measurement["end"])
+            self.statusBar().showMessage(f"两面最短距离：{measurement['distance_mm']:.4f} mm；不自动等于壁厚")
+        elif self.pick_mode == "feature":
+            self.panel_widgets[3].add_manual(self.picked_faces)
+        else:
+            self.panel_widgets[4].picked(self.pick_mode, self.picked_faces)
+        self.end_pick()
+
+    def end_pick(self):
+        self.pick_mode = None
+        self.pick_body_id = None
+        self.picked_faces = []
+        if hasattr(self, "finish_pick"):
+            self.finish_pick.hide()
+            self.cancel_pick.hide()
+            self.pick_label.setText("左键拖动旋转 · 中/右键平移 · 滚轮缩放 · 单击选择")
+            self.viewport.set_selection_mode(self.selection_combo.currentData())
+
+    def locate_minimum(self):
+        body = self.current_body
+        if body and body.thickness.get("samples") and body.visible:
+            sample = min(body.thickness["samples"], key=lambda s: s["thickness_mm"])
+            self.viewport.highlight_faces(body.id, [sample["face_id"]])
+            self.viewport.show_path(sample["start"], sample["end"])
+            self.statusBar().showMessage(f"最薄有效法向样本：{sample['thickness_mm']:.4f} mm，F{sample['face_id']}；采样极值不是全局精确极值")
+
+    def isolate(self):
+        if self.document and self.current_body:
+            for body in self.document.project.bodies:
+                self._visible(body.id, body.id == self.current_body_id)
+            self.object_tree.set_document(self.document)
+
+    def show_all(self):
+        if self.document:
+            for body in self.document.project.bodies:
+                self._visible(body.id, True)
+            self.object_tree.set_document(self.document)
+
+    def import_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "导入 STEP", "", "STEP 模型 (*.step *.stp)")
+        if path:
+            self.project_path = None
+            self.runner.start(lambda cancel, progress: self.service.import_step(path))
+
+    def open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "打开项目", "", "分析项目 (*.ima-project)")
+        if path:
+            self.project_path = path
+            cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "sources"
+            self.runner.start(lambda cancel, progress: self.service.open_project(path, cache))
+
+    def save_dialog(self):
+        if not self.document:
+            self.show_error("请先导入 STEP")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "保存项目（内含原 STEP）", self.project_path or self.document.project.source_name + ".ima-project", "分析项目 (*.ima-project)")
+        if path:
+            try:
+                from ima.storage.project import save_project
+                result = save_project(self.document.project, path)
+                self.project_path = str(result)
+                self.dirty = False
+                self.statusBar().showMessage("项目已原子保存：" + str(result))
+            except Exception as error:
+                self.show_error(str(error))
+
+    def report_dialog(self):
+        if not self.document:
+            self.show_error("请先导入 STEP")
+            return
+        path, kind = QFileDialog.getSaveFileName(self, "导出可追溯报告", "分析报告.html", "HTML 报告 (*.html);;JSON 结果 (*.json)")
+        if path:
+            try:
+                from ima.reports.html_report import export_html, export_json
+                result = export_json(self.document.project, path) if "JSON" in kind else export_html(self.document.project, path)
+                self.statusBar().showMessage("报告已导出：" + str(result))
+            except Exception as error:
+                self.show_error(str(error))
+
+    def analyze(self):
+        if self.document and not self.runner.busy:
+            ids = [b.id for b in self.document.project.bodies if b.included]
+            if not ids:
+                self.show_error("尚无纳入分析的对象")
+                return
+            self.end_pick()
+            self.runner.start(lambda cancel, progress: self.service.analyze(self.document, ids, cancel, progress))
+            self.set_step(5)
+
+    def _busy(self, busy):
+        for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree):
+            widget.setEnabled(not busy)
+        self.cancel_button.setVisible(busy)
+        if not busy:
+            self._update_analyze_label()
+
+    def show_error(self, text):
+        self.statusBar().showMessage(text)
+        QMessageBox.warning(self, "操作未完成", text)
+
+    def closeEvent(self, event):
+        if self.runner.busy:
+            self.runner.cancel()
+            self.statusBar().showMessage("正在取消任务，请任务结束后关闭")
+            event.ignore()
+            return
+        # Saving is explicit; ask only when there are actual unsaved inputs.
+        if self.dirty and self.isVisible():
+            response = QMessageBox.question(self, "未保存的项目", "项目有未保存的修改，是否退出？", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if response != QMessageBox.Yes:
+                event.ignore()
+                return
+        event.accept()
