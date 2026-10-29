@@ -8,14 +8,14 @@ if (-not $SkipTests) {
     & $taskPython -m pytest -q -p no:cacheprovider --basetemp artifacts/build-tests
     if ($LASTEXITCODE -ne 0) { throw '验证失败，停止构建' }
 }
-& $taskPython -m PyInstaller --noconfirm injection_analyzer.spec
+& $taskPython -m PyInstaller --clean --noconfirm injection_analyzer.spec
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller 构建失败' }
-$taskDistribution = Join-Path $taskRoot 'dist\InjectionPartAnalyzer'
+$taskDistribution = Join-Path $taskRoot 'dist\InjectionPartAnalyzer-0.3.1-preview'
 Copy-Item -LiteralPath (Join-Path $taskRoot 'docs\11-使用说明.md') -Destination (Join-Path $taskDistribution '使用说明.md')
 & $taskPython scripts/package_notices.py $taskDistribution
 if ($LASTEXITCODE -ne 0) { throw '依赖许可证收集失败' }
 $taskCommit = (& git rev-parse HEAD).Trim()
 $taskDirty = [bool](& git status --porcelain)
 $taskBytes = (Get-ChildItem -LiteralPath $taskDistribution -File -Recurse | Measure-Object -Property Length -Sum).Sum
-@{ version='0.3.0-preview'; source_commit=$taskCommit; source_dirty=$taskDirty; platform='Windows x64'; bytes=$taskBytes; entry='注塑零件分析工具.exe'; build_time=(Get-Date).ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskDistribution 'build.json') -Encoding utf8
+@{ version='0.3.1-preview'; source_commit=$taskCommit; source_dirty=$taskDirty; platform='Windows x64'; bytes=$taskBytes; entry='注塑零件分析工具.exe'; build_time=(Get-Date).ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $taskDistribution 'build.json') -Encoding utf8
 Write-Output "构建完成：$taskDistribution，$([Math]::Round($taskBytes / 1MB, 1)) MB"

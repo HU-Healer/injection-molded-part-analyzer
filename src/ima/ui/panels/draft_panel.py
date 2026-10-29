@@ -16,14 +16,15 @@ class DraftPanel(Panel):
         self.button("保存方向与确认状态", self.apply)
         self.outer.addStretch()
 
-    def set_body(self, body, geometry=None):
+    def set_body(self, body, geometry=None, prepared_candidates=None):
         super().set_body(body, geometry)
         self.candidates.blockSignals(True)
         self.candidates.clear()
-        if body and geometry:
-            from ima.features.draft import recommend
-            for candidate in recommend(body, geometry):
+        if body and prepared_candidates:
+            for candidate in prepared_candidates:
                 self.candidates.addItem(str(candidate["axis"]), candidate)
+        elif body:
+            self.candidates.addItem("候选尚未准备，可手动输入", None)
         self.candidates.blockSignals(False)
         set_text(self.axis, ", ".join(str(v) for v in body.settings.draft_axis) if body and body.settings.draft_axis else None)
         self.confirmed.setChecked(bool(body and body.settings.draft_confirmed))

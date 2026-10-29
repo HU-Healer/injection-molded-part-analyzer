@@ -1,0 +1,510 @@
+{
+  "sample": "合成测试模型",
+  "customer_geometry": false,
+  "native_dump": true,
+  "states": {
+    "clear": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469892
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          95637
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9242
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8083
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6318
+        ],
+        [
+          [
+            72,
+            72,
+            72
+          ],
+          5232
+        ]
+      ],
+      "neutral_surface_pixels": 167476,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 5232,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": null,
+      "unchanged_grey_surface_fraction": null,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-clear.png",
+      "has_detected": false,
+      "selected_count": 0
+    },
+    "body-selected": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469892
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          95637
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9242
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8083
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6318
+        ],
+        [
+          [
+            60,
+            80,
+            97
+          ],
+          4349
+        ]
+      ],
+      "neutral_surface_pixels": 167476,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 883,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": 4349,
+      "unchanged_grey_surface_fraction": 1.0,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-body-selected.png",
+      "has_detected": false,
+      "selected_count": 1
+    },
+    "body-hover": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469892
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          95637
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9242
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8083
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6318
+        ],
+        [
+          [
+            89,
+            108,
+            124
+          ],
+          4349
+        ]
+      ],
+      "neutral_surface_pixels": 167476,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 883,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": 4349,
+      "unchanged_grey_surface_fraction": 1.0,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-body-hover.png",
+      "has_detected": true,
+      "selected_count": 0
+    },
+    "face-selected": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469816
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          94565
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9232
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8067
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6315
+        ],
+        [
+          [
+            192,
+            192,
+            192
+          ],
+          4052
+        ]
+      ],
+      "neutral_surface_pixels": 165849,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 3520,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": 3415,
+      "unchanged_grey_surface_fraction": 0.9902851751892808,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-face-selected.png",
+      "has_detected": false,
+      "selected_count": 1
+    },
+    "face-hover": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469892
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          95637
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9242
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8083
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6318
+        ],
+        [
+          [
+            72,
+            72,
+            72
+          ],
+          4349
+        ]
+      ],
+      "neutral_surface_pixels": 167476,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 4349,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": 883,
+      "unchanged_grey_surface_fraction": 1.0,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-face-hover.png",
+      "has_detected": true,
+      "selected_count": 0
+    },
+    "source": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          469892
+        ],
+        [
+          [
+            190,
+            121,
+            83
+          ],
+          95098
+        ],
+        [
+          [
+            124,
+            171,
+            214
+          ],
+          6896
+        ],
+        [
+          [
+            72,
+            72,
+            72
+          ],
+          5232
+        ],
+        [
+          [
+            123,
+            170,
+            212
+          ],
+          3664
+        ],
+        [
+          [
+            124,
+            171,
+            213
+          ],
+          3446
+        ]
+      ],
+      "neutral_surface_pixels": 0,
+      "surface_rgb_p10_p50_p90": [],
+      "dark_edge_pixels": 5232,
+      "surface_edge_luminance_ratio": null,
+      "changed_pixels_from_clear": 167476,
+      "unchanged_grey_surface_fraction": 0.0,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-source.png",
+      "has_detected": false,
+      "selected_count": 0
+    },
+    "surface-rear": {
+      "size": [
+        1100,
+        760
+      ],
+      "dominant_rgb": [
+        [
+          [
+            238,
+            238,
+            238
+          ],
+          475408
+        ],
+        [
+          [
+            175,
+            175,
+            175
+          ],
+          91351
+        ],
+        [
+          [
+            195,
+            195,
+            195
+          ],
+          9133
+        ],
+        [
+          [
+            194,
+            194,
+            194
+          ],
+          8019
+        ],
+        [
+          [
+            193,
+            193,
+            193
+          ],
+          6230
+        ],
+        [
+          [
+            72,
+            72,
+            72
+          ],
+          5156
+        ]
+      ],
+      "neutral_surface_pixels": 162036,
+      "surface_rgb_p10_p50_p90": [
+        175,
+        175,
+        194
+      ],
+      "dark_edge_pixels": 5156,
+      "surface_edge_luminance_ratio": 4.16965919527695,
+      "changed_pixels_from_clear": 199099,
+      "unchanged_grey_surface_fraction": 0.21241252477966993,
+      "path": "E:\\注塑件分析工具\\artifacts\\render-style\\synthetic-surface-rear.png",
+      "has_detected": false,
+      "selected_count": 0
+    }
+  },
+  "source_colors": [
+    [
+      0.72,
+      0.27,
+      0.12
+    ],
+    [
+      0.22,
+      0.45,
+      0.74
+    ]
+  ],
+  "body_hover_pixel": [
+    348,
+    202
+  ],
+  "face_selected_pixel": [
+    430,
+    382
+  ],
+  "face_hover_pixel": [
+    900,
+    370
+  ]
+}

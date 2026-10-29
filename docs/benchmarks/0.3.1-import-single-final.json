@@ -1,0 +1,220 @@
+{
+  "kind": "synthetic fixture, not a user part",
+  "mode": "0.3.1 QProcess + prepared mesh + staged AIS",
+  "source_bytes": 1483927,
+  "objects": 1,
+  "faces": 381,
+  "timings_s": {
+    "properties_s": 0.978104900001199,
+    "fingerprints_s": 0.04232519998913631,
+    "enumeration_s": 0.00014089999604038894,
+    "source_read_s": 0.00205130000540521,
+    "read_file_s": 0.06795640000200365,
+    "transfer_s": 0.44019090000074357,
+    "reader_total_s": 1.4920839999977034,
+    "mesh_s": 1.549316300006467,
+    "draft_candidates_s": 0.5430971999885514,
+    "triangles": 78012,
+    "cache_write_s": 0.08475639999960549,
+    "cache_read_s": 0.076974199997494,
+    "max_body_cache_read_s": 0.026590900000883266,
+    "display_s": 0.011438300003646873,
+    "selection_s": 0.0023797000030754134,
+    "max_display_call_s": 0.011438300003646873,
+    "max_selection_call_s": 0.0023797000030754134,
+    "commit_display_s": 0.009829099988564849,
+    "ui_metadata_s": 0.02544849998957943,
+    "ui_import_total_s": 4.720079299993813
+  },
+  "heartbeat_interval_ms": 20,
+  "heartbeat_ms": {
+    "read": {
+      "ticks": 41,
+      "max": 220.997,
+      "p95": 20.839
+    },
+    "transfer": {
+      "ticks": 22,
+      "max": 35.565,
+      "p95": 20.878
+    },
+    "properties": {
+      "ticks": 49,
+      "max": 21.08,
+      "p95": 20.746
+    },
+    "mesh": {
+      "ticks": 79,
+      "max": 21.226,
+      "p95": 20.945
+    },
+    "directions": {
+      "ticks": 26,
+      "max": 24.504,
+      "p95": 20.719
+    },
+    "cache": {
+      "ticks": 16,
+      "max": 36.173,
+      "p95": 36.173
+    },
+    "selection": {
+      "ticks": 1,
+      "max": 17.397,
+      "p95": 17.397
+    },
+    "ready": {
+      "ticks": 4,
+      "max": 64.909,
+      "p95": 64.909
+    }
+  },
+  "heartbeat_overall_ms": {
+    "ticks": 238,
+    "max": 220.997,
+    "p95": 21.043
+  },
+  "queued_ui_callback_ms": {
+    "ticks": 238,
+    "max": 45.357,
+    "p95": 0.695
+  },
+  "events": [
+    {
+      "elapsed_s": 0.199778,
+      "stage": "read",
+      "percent": 0,
+      "message": "开始导入：检查文件与启动解析",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 0.954751,
+      "stage": "read",
+      "percent": 0,
+      "message": "检查文件并读取源数据",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 0.955451,
+      "stage": "read",
+      "percent": 3,
+      "message": "读取源文件与校验",
+      "current": 1048576,
+      "total": 1483927
+    },
+    {
+      "elapsed_s": 0.955948,
+      "stage": "read",
+      "percent": 5,
+      "message": "读取源文件与校验",
+      "current": 1483927,
+      "total": 1483927
+    },
+    {
+      "elapsed_s": 0.956344,
+      "stage": "read",
+      "percent": 8,
+      "message": "读取 STEP / 校验单位（原生阶段）",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 1.043777,
+      "stage": "transfer",
+      "percent": 20,
+      "message": "STEP 几何转换（原生阶段）",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 1.466379,
+      "stage": "properties",
+      "percent": 45,
+      "message": "识别装配、实体/曲面并准备属性",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 1.466446,
+      "stage": "properties",
+      "percent": 45,
+      "message": "准备对象属性：Open CASCADE STEP translator 7.8 1；已完成 0 个对象",
+      "current": 0,
+      "total": 0
+    },
+    {
+      "elapsed_s": 2.4567,
+      "stage": "properties",
+      "percent": 65,
+      "message": "属性完成：1 个对象，381 张面",
+      "current": 1,
+      "total": 1
+    },
+    {
+      "elapsed_s": 2.456771,
+      "stage": "mesh",
+      "percent": 65,
+      "message": "显示准备：网格化 Open CASCADE STEP translator 7.8 1",
+      "current": 0,
+      "total": 381
+    },
+    {
+      "elapsed_s": 4.044088,
+      "stage": "directions",
+      "percent": 65,
+      "message": "显示准备：计算 Open CASCADE STEP translator 7.8 1 的出模轴候选",
+      "current": 0,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.561793,
+      "stage": "cache",
+      "percent": 82,
+      "message": "显示准备：封装精确几何与网格",
+      "current": 0,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.653587,
+      "stage": "cache",
+      "percent": 88,
+      "message": "显示网格与精确几何已就绪",
+      "current": 1,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.864959,
+      "stage": "load_cache",
+      "percent": 91,
+      "message": "显示准备：载入网格与面引用",
+      "current": 1,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.878001,
+      "stage": "display",
+      "percent": 97,
+      "message": "三维显示准备",
+      "current": 1,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.881286,
+      "stage": "selection",
+      "percent": 99,
+      "message": "准备模型拾取与交互",
+      "current": 1,
+      "total": 1
+    },
+    {
+      "elapsed_s": 4.926488,
+      "stage": "ready",
+      "percent": 100,
+      "message": "模型已显示，对象树与交互已就绪",
+      "current": 0,
+      "total": 0
+    }
+  ]
+}

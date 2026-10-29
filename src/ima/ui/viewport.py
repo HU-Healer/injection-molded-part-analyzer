@@ -1,6 +1,7 @@
 """Native OCCT AIS view; B-rep face selection maps to instance-local IDs."""
 import ctypes
 import math
+import time
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtWidgets import QWidget
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_TOTP_RIGHT_LOWER
@@ -14,6 +15,8 @@ from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
 from OCP.Prs3d import Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected
 from ima.cad.topology import center
+from ima.ui.render_style import configure_view, make_actor, apply_actor_style
+from ima.ui.display_preparation import DisplayPreparation
 
 
 class CadViewport(QWidget):
@@ -37,6 +40,10 @@ class CadViewport(QWidget):
         self._last = None
         self._dragged = False
         self.selection_mode = "body"
+        self.render_style = "clear"
+        self.preparation = DisplayPreparation(self)
+        self._retired = []
+        self._rollback = None
 
     def paintEngine(self):
         return None
@@ -66,6 +73,7 @@ class CadViewport(QWidget):
             self.native_window = WNT_Window(handle)
             self.view.SetWindow(self.native_window)
             self.view.SetBackgroundColor(Quantity_Color(0.949, 0.961, 0.973, Quantity_TOC_RGB))
+            configure_view(self.context, self.view, self.render_style)
             self.view.SetProj(1, -1, 1)
             self.view.TriedronDisplay(Aspect_TOTP_RIGHT_LOWER, Quantity_Color(Quantity_NOC_GRAY50), 0.08, V3d_ZBUFFER)
             self.view.MustBeResized()
@@ -84,8 +92,7 @@ class CadViewport(QWidget):
         self.actors.clear()
         self.overlays.clear()
         for body in document.project.bodies:
-            actor = AIS_Shape(document.geometries[body.id].shape)
-            actor.SetColor(Quantity_Color(*body.color, Quantity_TOC_RGB))
+            actor = make_actor(document.geometries[body.id].shape, body.color, body.kind, self.render_style)
             self.context.Display(actor, False)
             self.context.SetDisplayMode(actor, 1, False)
             self.actors[body.id] = actor
@@ -93,6 +100,74 @@ class CadViewport(QWidget):
                 self.context.Erase(actor, False)
         self.set_selection_mode(self.selection_mode)
         self.fit()
+
+    def set_render_style(self, style):
+        self.render_style = style
+        if self.context:
+            configure_view(self.context, self.view, style)
+            if self.document:
+                for body in self.document.project.bodies:
+                    actor = self.actors[body.id]
+                    apply_actor_style(actor, body.color, body.kind, style)
+                    self.context.Redisplay(actor, False)
+            self.view.Redraw()
+
+    def retire_actors(self, actors):
+        was_empty = not self._retired
+        self._retired.extend(actors)
+        if was_empty and self._retired:
+            QTimer.singleShot(0, self._retire_one)
+
+    def _retire_one(self):
+        if self.context and self._retired:
+            self.context.Remove(self._retired.pop(), False)
+        if self._retired:
+            QTimer.singleShot(0, self._retire_one)
+
+    def commit_prepared(self, document):
+        start = time.perf_counter()
+        actors = self.preparation.take()
+        self._rollback = (self.document, self.actors)
+        try:
+            self.clear_overlays()
+            for actor in self.actors.values():
+                self.context.Deactivate(actor)
+                self.context.Erase(actor, False)
+            self.document, self.actors = document, actors
+            mode = AIS_Shape.SelectionMode_s(TopAbs_FACE) if self.selection_mode == "face" else 0
+            for body in document.project.bodies:
+                actor = actors[body.id]
+                if body.visible:
+                    self.context.Display(actor, 1, mode, False)
+                else:
+                    self.context.Deactivate(actor)
+            self.fit()
+            document.timings["commit_display_s"] = time.perf_counter() - start
+        except Exception:
+            self.rollback_prepared()
+            raise
+
+    def rollback_prepared(self):
+        if self._rollback is None:
+            return
+        old_document, old_actors = self._rollback
+        for actor in self.actors.values():
+            self.context.Deactivate(actor)
+            self.context.Erase(actor, False)
+        self.retire_actors(self.actors.values())
+        self.document, self.actors = old_document, old_actors
+        if old_document:
+            mode = AIS_Shape.SelectionMode_s(TopAbs_FACE) if self.selection_mode == "face" else 0
+            for body in old_document.project.bodies:
+                if body.visible:
+                    self.context.Display(old_actors[body.id], 1, mode, False)
+        self._rollback = None
+        self.view.Redraw()
+
+    def finalize_prepared(self):
+        if self._rollback:
+            self.retire_actors(self._rollback[1].values())
+            self._rollback = None
 
     def set_selection_mode(self, mode):
         self.selection_mode = mode
@@ -143,8 +218,9 @@ class CadViewport(QWidget):
         for face_id in face_ids:
             actor = AIS_Shape(geometry.face(face_id))
             actor.SetColor(Quantity_Color(*color, Quantity_TOC_RGB))
-            actor.SetTransparency(0.12)
-            self.context.Display(actor, False)
+            actor.SetTransparency(0.0)
+            actor.SetWidth(2.0)
+            self.context.Display(actor, 0, -1, False)
             self.context.Deactivate(actor)
             self.overlays.append(actor)
         self.view.Redraw()

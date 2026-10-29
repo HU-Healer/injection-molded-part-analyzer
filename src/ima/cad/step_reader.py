@@ -38,6 +38,7 @@ class CadDocument:
     geometries: dict[str, BodyGeometry]
     xde: object = None
     timings: dict = field(default_factory=dict)
+    draft_candidates: dict[str, list[dict]] = field(default_factory=dict)
 
 
 def _entry(label):

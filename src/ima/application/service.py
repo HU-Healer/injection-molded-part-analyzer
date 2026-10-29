@@ -6,13 +6,13 @@ from ima.geometry.thickness import analyze_thickness, AnalysisCancelled, ALGORIT
 
 
 class ApplicationService:
-    def import_step(self, path, unit_override=None):
-        return read_step(path, unit_override)
+    def import_step(self, path, unit_override=None, *, cancel=lambda: False, progress=None):
+        return read_step(path, unit_override, cancel=cancel, progress=progress)
 
-    def open_project(self, path, cache_dir):
+    def open_project(self, path, cache_dir, *, cancel=lambda: False, progress=None):
         from ima.storage.project import load_project
         saved = load_project(path, cache_dir)
-        fresh = read_step(saved.source_path, saved.unit_override)
+        fresh = read_step(saved.source_path, saved.unit_override, cancel=cancel, progress=progress)
         if not saved.geometry_version or saved.geometry_version != fresh.project.geometry_version:
             raise ValueError("项目 CAD 解析版本不同或缺少面引用版本，请重新导入并选面")
         fresh_ids = {b.id: b for b in fresh.project.bodies}
@@ -26,7 +26,7 @@ class ApplicationService:
             raise ValueError("项目对象集合与原始 STEP 不匹配，停止恢复以防引用串用")
         # Geometry comes from the embedded, hash-checked input; settings/results
         # come from the saved project only after identity validation.
-        return CadDocument(saved, fresh.geometries, fresh.xde)
+        return CadDocument(saved, fresh.geometries, fresh.xde, fresh.timings)
 
     @staticmethod
     def invalidate(body):
@@ -72,4 +72,4 @@ class ApplicationService:
             except Exception as error:
                 body.stale = True
                 body.findings = [Finding(id=body.id + "/error", body_id=body.id, title="此实体分析失败", status="error", suggestion=str(error))]
-        return CadDocument(project, document.geometries, document.xde)
+        return CadDocument(project, document.geometries, document.xde, dict(document.timings), document.draft_candidates)

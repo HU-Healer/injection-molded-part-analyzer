@@ -109,6 +109,24 @@ def test_large_finite_draft_vector_does_not_normalize_to_zero(qt_app):
     assert sum(v * v for v in axis) == pytest.approx(1)
 
 
+def test_draft_panel_consumes_prepared_candidates_without_gui_geometry_work(qt_app, monkeypatch):
+    from ima.ui.panels.draft_panel import DraftPanel
+    from ima.domain.models import Body
+    from ima.cad.topology import BodyGeometry, faces
+    import ima.features.draft as draft
+    def forbidden(*args, **kwargs):
+        raise AssertionError("GUI must not recompute native direction candidates")
+    monkeypatch.setattr(draft, "recommend", forbidden)
+    body = Body(id="part", name="synthetic", kind="solid")
+    shape = plate()
+    panel = DraftPanel()
+    panel.set_body(body, BodyGeometry(shape, faces(shape)))
+    prepared = [{"axis": [0, 0, 1], "projected_area_mm2": 200, "reason": "synthetic, requires confirmation"}]
+    panel.set_body(body, BodyGeometry(shape, faces(shape)), prepared)
+    assert panel.candidates.currentData() == prepared[0]
+    assert body.settings.draft_axis is None and not body.settings.draft_confirmed
+
+
 def test_cancelled_project_open_cannot_change_subsequent_save_target(qt_app, tmp_path):
     from PySide6.QtCore import QEventLoop, QTimer
     from ima.ui.main_window import MainWindow
@@ -128,14 +146,15 @@ def test_cancelled_project_open_cannot_change_subsequent_save_target(qt_app, tmp
         def done(busy):
             if not busy:
                 loop.quit()
-        window.runner.busy_changed.connect(done)
+        window.task_busy_changed.connect(done)
         QTimer.singleShot(5000, loop.quit)
-        loop.exec()
-        window.runner.busy_changed.disconnect(done)
-        assert not window.runner.busy
+        if window.runner.busy or window.importer.busy:
+            loop.exec()
+        window.task_busy_changed.disconnect(done)
+        assert not window.runner.busy and not window.importer.busy
     try:
         window.load_path(path_b)
-        window.runner.cancel()
+        window.cancel_active_task()
         wait_finished()
         assert window.document.project.source_name == "A.step"
         window.analyze()

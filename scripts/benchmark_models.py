@@ -2,6 +2,31 @@
 from pathlib import Path
 
 
+def make_single_body_step(path, columns=25, rows=15):
+    """One solid with many cylindrical holes, for single-call granularity."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRep import BRep_Builder
+    from OCP.TopoDS import TopoDS_Compound
+    from OCP.gp import gp_Pnt, gp_Ax2, gp_Dir
+    from OCP.STEPControl import STEPControl_Writer, STEPControl_AsIs
+    from OCP.IFSelect import IFSelect_RetDone
+    tools = TopoDS_Compound()
+    builder = BRep_Builder()
+    builder.MakeCompound(tools)
+    for x in range(columns):
+        for y in range(rows):
+            builder.Add(tools, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(5 + x * 10, 5 + y * 10, -1), gp_Dir(0, 0, 1)), 2, 6).Shape())
+    body = BRepAlgoAPI_Cut(BRepPrimAPI_MakeBox(columns * 10, rows * 10, 4).Shape(), tools).Shape()
+    writer = STEPControl_Writer()
+    writer.Transfer(body, STEPControl_AsIs)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if writer.Write(str(path)) != IFSelect_RetDone:
+        raise RuntimeError("合成多孔单体 STEP 生成失败")
+    return path
+
+
 def make_stress_step(path, count=100):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
     from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet

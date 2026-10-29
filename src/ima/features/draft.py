@@ -13,9 +13,10 @@ from ima.cad.topology import BodyGeometry
 from ima.domain.models import Body
 
 
-def recommend(body: Body, geometry: BodyGeometry) -> list[dict]:
+def recommend(body: Body, geometry: BodyGeometry, *, remesh=True) -> list[dict]:
     """Return area-ranked positive coordinate axes; do not assign Body settings."""
-    BRepMesh_IncrementalMesh(geometry.shape, 0.05, False, 0.1, False).Perform()
+    if remesh:
+        BRepMesh_IncrementalMesh(geometry.shape, 0.05, False, 0.1, False)
     projection = [0.0, 0.0, 0.0]
     for face in geometry.faces:
         location = TopLoc_Location()

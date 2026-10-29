@@ -1,4 +1,4 @@
-param([string]$Package = 'dist\InjectionPartAnalyzer', [string]$Output = 'artifacts\package-verification')
+param([string]$Package = 'dist\InjectionPartAnalyzer-0.3.1-preview', [string]$Output = 'artifacts\package-verification-0.3.1')
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $taskRoot
