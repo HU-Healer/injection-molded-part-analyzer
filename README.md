@@ -1,12 +1,14 @@
 # 注塑零件分析工具
 
-当前阶段：**首版 B 开发预览，真实 STEP 均衡工作台与 Windows 独立包已进入交付验证**。
+当前阶段：**首版 B 的 Windows 可运行预览已发布，真实 STEP 均衡工作台、保存恢复与报告已接通**。
 
 软件版本：0.3.0-preview。更新日期：2026-10-29。全部时间按 Asia/Shanghai 记录。
 
 ## 启动与验证
 
 Windows 绿色包解压后运行 `InjectionPartAnalyzer/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+
+[下载 0.3.0-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.0-preview/InjectionPartAnalyzer-0.3.0-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.0-preview)（私有仓库，需要已授权账户）。
 
 已接通真实 STEP/XDE 多实体与曲面、原生旋转/缩放/拾取、独立分析范围、材料/载荷/支承、材料内壁厚采样、特征候选与人工覆盖、带来源的规则参考、限定梁/卡扣模板、项目保存恢复及 HTML/JSON 报告。
 
