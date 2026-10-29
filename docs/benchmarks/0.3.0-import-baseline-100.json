@@ -1,0 +1,55 @@
+{
+  "kind": "synthetic fixture, not a user part",
+  "mode": "0.3.0 baseline QThread",
+  "source_bytes": 7803157,
+  "timings_s": {
+    "import_thread": 4.459414,
+    "display_raw_gui": 0.982839,
+    "mesh_thread": 0.635736,
+    "display_premeshed_gui": 0.13518
+  },
+  "import_thread_calls": [
+    {
+      "function": "face_fingerprints",
+      "calls": 100,
+      "self_s": 0.005507,
+      "cumulative_s": 0.322286
+    }
+  ],
+  "objects": 100,
+  "faces": 2800,
+  "display_raw_gui_calls": [],
+  "mesh_thread_calls": [],
+  "display_premeshed_gui_calls": [],
+  "cache_read_s": {
+    "total": 0.5905682000084198,
+    "max_body": 0.009802600005059503
+  },
+  "heartbeat_ms": {
+    "import_thread": {
+      "ticks": 139,
+      "max": 834.741,
+      "p95": 33.712
+    },
+    "display_raw_gui": {
+      "ticks": 5,
+      "max": 992.609,
+      "p95": 992.609
+    },
+    "mesh_thread": {
+      "ticks": 35,
+      "max": 29.656,
+      "p95": 26.036
+    },
+    "display_premeshed_gui": {
+      "ticks": 4,
+      "max": 135.459,
+      "p95": 135.459
+    },
+    "cache_read_probe": {
+      "ticks": 5,
+      "max": 791.1,
+      "p95": 791.1
+    }
+  }
+}
