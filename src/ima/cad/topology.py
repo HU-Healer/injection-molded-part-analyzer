@@ -1,7 +1,8 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 import hashlib
 import io
+import math
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
@@ -13,6 +14,9 @@ from OCP.TopoDS import TopoDS
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Cone
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+from OCP.BRep import BRep_Tool
+from OCP.BRepAdaptor import BRepAdaptor_Curve
+from OCP.GCPnts import GCPnts_AbscissaPoint
 
 
 def explore(shape, kind):
@@ -56,6 +60,85 @@ def center(shape):
 class BodyGeometry:
     shape: Any
     faces: list
+    _exact_root: Any = field(default=None, init=False, repr=False, compare=False)
+    _exact_cache: list = field(default_factory=list, init=False, repr=False, compare=False)
+
+    def invalidate_exact_properties(self):
+        """Call after an in-place edit to shared native topology/geometry.
+
+        Normal imports treat the B-rep as immutable; display triangulation may
+        change freely. Replacing/moving/reversing the root invalidates itself.
+        These runtime fields never enter Project serialization or face hashes.
+        """
+        self._exact_root = None
+        self._exact_cache.clear()
+
+    def _values_for(self, shape):
+        if self._exact_root is None or not self._exact_root.IsEqual(self.shape):
+            self._exact_root = self.shape.Located(self.shape.Location())
+            self._exact_cache.clear()
+        for key, values in self._exact_cache:
+            # IsEqual includes native TShape, Location and Orientation. A
+            # separate shallow wrapper also catches in-place root Move/Reverse.
+            if key.IsEqual(shape):
+                return values
+        values = {}
+        self._exact_cache.append((shape.Located(shape.Location()), values))
+        return values
+
+    def seed_exact_properties(self, *, area_mm2, volume_mm3=None):
+        """Seed only from source CAD integration or a validated worker cache.
+
+        Never infer these numbers from editable Project/Body JSON fields.
+        Material-domain validity is deliberately not cached with the numbers.
+        """
+        def checked(value, label, positive=False):
+            if type(value) not in (int, float):
+                raise ValueError(f"原始 CAD 属性统计{label}必须为有限数值")
+            try:
+                value = float(value)
+            except OverflowError:
+                raise ValueError(f"原始 CAD 属性统计{label}超出有限数值范围") from None
+            if not math.isfinite(value) or (value <= 0 if positive else value < 0):
+                raise ValueError(f"原始 CAD 属性统计{label}不在有效范围")
+            return value
+        exact_area = checked(area_mm2, "面积")
+        exact_volume = checked(volume_mm3, "体积", True) if volume_mm3 is not None else None
+        values = self._values_for(self.shape)
+        values["area"] = exact_area
+        if exact_volume is not None:
+            values["volume"] = exact_volume
+
+    def exact_area(self, shape=None):
+        shape = self.shape if shape is None else shape
+        values = self._values_for(shape)
+        if "area" not in values:
+            value = area(shape)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError("原始 CAD 面积不是有效有限数值")
+            values["area"] = value
+        return values["area"]
+
+    def exact_volume(self):
+        values = self._values_for(self.shape)
+        if "volume" not in values:
+            # Signed native volume; the material-domain gate must reject an
+            # inside-out solid rather than concealing it with abs().
+            value = volume(self.shape)
+            if not math.isfinite(value):
+                raise ValueError("原始 CAD 体积不是有限数值")
+            values["volume"] = value
+        return values["volume"]
+
+    def exact_length(self, edge):
+        values = self._values_for(edge)
+        if "length" not in values:
+            value = (0.0 if BRep_Tool.Degenerated_s(edge) else
+                     GCPnts_AbscissaPoint.Length_s(BRepAdaptor_Curve(edge), 1e-8))
+            if not math.isfinite(value) or value < 0:
+                raise ValueError("原始 CAD 边长不是有效有限数值")
+            values["length"] = value
+        return values["length"]
 
     def face(self, face_id: int):
         if not isinstance(face_id, int) or not 1 <= face_id <= len(self.faces):
@@ -66,7 +149,7 @@ class BodyGeometry:
 def face_info(geometry: BodyGeometry, face_id: int) -> dict:
     face = geometry.face(face_id)
     surf = BRepAdaptor_Surface(face, True)
-    info = {"id": face_id, "area_mm2": area(face), "bbox": bounds(face), "type": "自由曲面"}
+    info = {"id": face_id, "area_mm2": geometry.exact_area(face), "bbox": bounds(face), "type": "自由曲面"}
     if surf.GetType() == GeomAbs_Plane:
         info["type"] = "平面 Plane"
         info["normal"] = list(surf.Plane().Axis().Direction().Coord())

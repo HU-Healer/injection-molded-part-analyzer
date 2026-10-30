@@ -16,6 +16,8 @@ from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepTools import BRepTools
 from OCP.TopAbs import TopAbs_IN, TopAbs_REVERSED
 from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec
+from OCP.Bnd import Bnd_Box
+from OCP.AIS import AIS_SelectionModesConcurrency_Multiple
 
 from ima import __version__
 
@@ -59,17 +61,34 @@ def _verify_picks(window):
                     window.viewport.context.Erase(window.viewport.actors[item.id], False)
             window.select_body(body.id)
             window.begin_pick("load")
+            for item in document.project.bodies:
+                if item.id != body.id:
+                    window.viewport.context.SetSelectionModeActive(window.viewport.actors[item.id], -1, False,
+                                                                    AIS_SelectionModesConcurrency_Multiple, True)
             selected = None
             geometry = document.geometries[body.id]
             for face_id, face in enumerate(geometry.faces, 1):
                 for point, normal in _interior_points(face):
                     window.viewport.view.SetProj(*normal.Coord())
-                    window.viewport.fit()
+                    # These probes erase actors without editing project flags.
+                    # Frame the isolated actor explicitly, rather than asking
+                    # the user-facing Fit action to include all visible flags.
+                    box = Bnd_Box()
+                    box.Update(*body.bbox)
+                    window.viewport.view.FitAll(box, .2, False)
+                    window.viewport.view.ZFitAll()
                     x, y = window.viewport.view.Convert(*point.Coord())
                     ratio = window.viewport.devicePixelRatioF()
+                    target = round(window.viewport.width() * .5 * ratio), round(window.viewport.height() * .47 * ratio)
+                    window.viewport.view.Pan(target[0] - x, y - target[1])
+                    window.viewport.view.Redraw()
+                    x, y = window.viewport.view.Convert(*point.Coord())
+                    position = QPoint(round(x/ratio), round(y/ratio))
+                    if window.viewport.childAt(position) is not None:
+                        continue
                     window.picked_faces.clear()
                     window.viewport.context.ClearSelected(False)
-                    QTest.mouseClick(window.viewport, Qt.LeftButton, pos=QPoint(round(x/ratio), round(y/ratio)))
+                    QTest.mouseClick(window.viewport, Qt.LeftButton, pos=position)
                     if window.picked_faces == [face_id]:
                         selected = face_id
                         break
@@ -136,6 +155,8 @@ def start_import_verification(window, app, source, directory):
             if input_hash != document.project.source_sha256:
                 raise RuntimeError("导入后源文件哈希不一致")
             selections = _verify_picks(window)
+            from ima.viewer_verification import verify_existing_viewer
+            state['viewer_checks'] = verify_existing_viewer(window)
             window.import_progress.grab().save(str(directory/"private-progress-ready.png"))
             if not window.viewport.dump(directory/"private-model.png"):
                 raise RuntimeError("原生模型渲染输出失败")

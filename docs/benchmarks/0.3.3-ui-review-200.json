@@ -1,0 +1,177 @@
+{
+  "scale_environment": "2",
+  "actual_dpr": 2.0,
+  "viewport_sha256": "1fcd4641003926bc10692c2750eb38080122a6db61c5e8daa975f1e1f0ef5328",
+  "engineering_clip_lifecycle": "passed",
+  "squeezed_layout": [
+    {
+      "tool": "measure",
+      "viewport": [
+        440,
+        310
+      ],
+      "card": [
+        12,
+        12,
+        235,
+        213
+      ],
+      "cube_owner_samples": 696,
+      "native_click": "passed"
+    },
+    {
+      "tool": "properties",
+      "viewport": [
+        440,
+        310
+      ],
+      "card": [
+        12,
+        12,
+        235,
+        213
+      ],
+      "cube_owner_samples": 696,
+      "native_click": "passed"
+    },
+    {
+      "tool": "explode",
+      "viewport": [
+        440,
+        310
+      ],
+      "card": [
+        12,
+        12,
+        235,
+        213
+      ],
+      "cube_owner_samples": 696,
+      "native_click": "passed"
+    },
+    {
+      "tool": "section",
+      "viewport": [
+        440,
+        310
+      ],
+      "card": [
+        12,
+        12,
+        235,
+        213
+      ],
+      "cube_owner_samples": 696,
+      "native_click": "passed"
+    }
+  ],
+  "metadata_rollback_camera": {
+    "result": "passed",
+    "before": {
+      "center": [
+        9.631251676887633,
+        4.7937170508488505,
+        1.1624653739612185
+      ],
+      "eye": [
+        13.98437397443824,
+        0.44059475329824244,
+        5.515587671511827
+      ],
+      "up": [
+        -0.4082482904638631,
+        0.4082482904638631,
+        0.8164965809277261
+      ],
+      "direction": [
+        -0.5773502691896258,
+        0.5773502691896258,
+        -0.5773502691896258
+      ],
+      "scale": 6.246198844097103,
+      "projection": 1,
+      "near": 0.005514849771299307,
+      "far": 17.431395461433173,
+      "fov": 45.0
+    },
+    "commit_snapshot": {
+      "center": [
+        9.631251676887633,
+        4.7937170508488505,
+        1.1624653739612185
+      ],
+      "eye": [
+        13.98437397443824,
+        0.44059475329824244,
+        5.515587671511827
+      ],
+      "up": [
+        -0.4082482904638631,
+        0.4082482904638631,
+        0.8164965809277261
+      ],
+      "direction": [
+        -0.5773502691896258,
+        0.5773502691896258,
+        -0.5773502691896258
+      ],
+      "scale": 6.246198844097103,
+      "projection": 1,
+      "near": 0.005514849771299307,
+      "far": 18.241415179034085,
+      "fov": 45.0
+    },
+    "after": {
+      "center": [
+        9.631251676887633,
+        4.7937170508488505,
+        1.1624653739612185
+      ],
+      "eye": [
+        13.98437397443824,
+        0.44059475329824244,
+        5.515587671511827
+      ],
+      "up": [
+        -0.4082482904638631,
+        0.4082482904638631,
+        0.8164965809277261
+      ],
+      "direction": [
+        -0.5773502691896258,
+        0.5773502691896258,
+        -0.5773502691896258
+      ],
+      "scale": 6.246198844097103,
+      "projection": 1,
+      "near": 0.005514849771299307,
+      "far": 18.241415179034085,
+      "fov": 45.0
+    }
+  },
+  "exploded_original_references": [
+    {
+      "located_instances": false,
+      "kind": "face",
+      "picks": 2
+    },
+    {
+      "located_instances": false,
+      "kind": "point",
+      "picks": 2
+    },
+    {
+      "located_instances": true,
+      "kind": "face",
+      "picks": 2
+    },
+    {
+      "located_instances": true,
+      "kind": "point",
+      "picks": 2
+    }
+  ],
+  "engineering_offsets_and_source_identity": "passed",
+  "selection_arbitration": "passed",
+  "native_shutdown": "passed"
+}

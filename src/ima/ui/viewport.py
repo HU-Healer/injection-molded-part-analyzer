@@ -2,25 +2,34 @@
 import ctypes
 import math
 import time
-from PySide6.QtCore import Qt, Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer, QEvent
 from PySide6.QtWidgets import QWidget
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_TOTP_RIGHT_LOWER
 from OCP.OpenGl import OpenGl_GraphicDriver
 from OCP.V3d import V3d_Viewer, V3d_ZBUFFER
 from OCP.WNT import WNT_Window
-from OCP.AIS import AIS_InteractiveContext, AIS_Shape
+from OCP.AIS import AIS_InteractiveContext, AIS_Shape, AIS_SelectionModesConcurrency_Multiple
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB, Quantity_NOC_GRAY50
-from OCP.TopAbs import TopAbs_FACE
+from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX
+from OCP.StdSelect import StdSelect_BRepOwner
+from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.Graphic3d import Graphic3d_Camera
+from OCP.TopLoc import TopLoc_Location
+from OCP.gp import gp_Trsf, gp_Vec
 from OCP.Prs3d import Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected
 from ima.cad.topology import center
 from ima.ui.render_style import configure_view, make_actor, apply_actor_style
 from ima.ui.display_preparation import DisplayPreparation
+from ima.ui.view_cube import ViewCubeController
+from ima.ui.scene_tools import SceneTools
+from ima.ui.cad_picking import original_pick
 
 
 class CadViewport(QWidget):
     selected = Signal(str, int)
+    geometry_selected = Signal(object)
     error = Signal(str)
     initialized = Signal()
 
@@ -30,12 +39,16 @@ class CadViewport(QWidget):
         self.setAttribute(Qt.WA_PaintOnScreen)
         self.setAttribute(Qt.WA_NoSystemBackground)
         self.setMouseTracking(True)
-        self.setMinimumSize(300, 250)
+        # Keep the native cube and the minimum-width tool card disjoint even
+        # when a workbench splitter is dragged to its smallest legal size.
+        self.setMinimumSize(440, 250)
         self.context = None
         self.view = None
         self.document = None
         self.actors = {}
         self.overlays = []
+        self._overlay_owners = {}
+        self._overlay_clips = {}
         self._press = None
         self._last = None
         self._dragged = False
@@ -44,17 +57,23 @@ class CadViewport(QWidget):
         self.preparation = DisplayPreparation(self)
         self._retired = []
         self._rollback = None
+        self.tool_selection = False
+        self._navigation_press = None
+        self.cube = ViewCubeController(self)
+        self.scene = SceneTools(self)
+        self.scene.changed.connect(self.synchronize_overlays)
+        self._shutdown = False
 
     def paintEngine(self):
         return None
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self.context is None:
+        if self.context is None and not self._shutdown:
             QTimer.singleShot(0, self._initialize)
 
     def _initialize(self):
-        if self.context is not None:
+        if self.context is not None or self._shutdown:
             return
         try:
             ctypes.pythonapi.PyCapsule_New.restype = ctypes.py_object
@@ -77,12 +96,59 @@ class CadViewport(QWidget):
             self.view.SetProj(1, -1, 1)
             self.view.TriedronDisplay(Aspect_TOTP_RIGHT_LOWER, Quantity_Color(Quantity_NOC_GRAY50), 0.08, V3d_ZBUFFER)
             self.view.MustBeResized()
+            self.cube.install()
+            handle = self.window().windowHandle()
+            if handle is not None:
+                handle.screenChanged.connect(self._refresh_cube_scale)
             if self.document:
                 self.set_document(self.document)
             self.view.Redraw()
             self.initialized.emit()
         except Exception as error:
             self.error.emit(f"三维显示初始化失败：{error}")
+
+    def shutdown(self):
+        """Release WGL objects while Qt still owns a valid native HWND.
+
+        Qt close/hide alone leaves Python QObject cycles alive until a later
+        GC; native GL destructors must run before their window disappears.
+        """
+        if self._shutdown:
+            return
+        self._shutdown = True
+        self.preparation.cancel()
+        native_view, self.view = self.view, None
+        self._retired.clear()
+        self._rollback = None
+        self.document = None
+        self.actors.clear()
+        self.overlays.clear()
+        self._overlay_owners.clear()
+        self._overlay_clips.clear()
+        self.scene.bind_document(reset=True)
+        if self.context is not None:
+            self.context.RemoveAll(False)
+        if native_view is not None:
+            native_view.Remove()
+        native_view = None
+        self.cube.cube = None
+        self.context = None
+        self.viewer = None
+        self.native_window = None
+        self.driver = None
+
+    def _refresh_cube_scale(self, *_):
+        if self.view and not self._shutdown:
+            self.cube.update_scale()
+
+    def closeEvent(self, event):
+        self.shutdown()
+        super().closeEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.DevicePixelRatioChange and getattr(self, 'view', None):
+            self._refresh_cube_scale()
+        return super().event(event)
 
     def set_document(self, document):
         self.document = document
@@ -91,6 +157,8 @@ class CadViewport(QWidget):
         self.context.RemoveAll(False)
         self.actors.clear()
         self.overlays.clear()
+        self._overlay_owners.clear()
+        self._overlay_clips.clear()
         for body in document.project.bodies:
             actor = make_actor(document.geometries[body.id].shape, body.color, body.kind, self.render_style)
             self.context.Display(actor, False)
@@ -99,6 +167,8 @@ class CadViewport(QWidget):
             if not body.visible:
                 self.context.Erase(actor, False)
         self.set_selection_mode(self.selection_mode)
+        self.cube.ensure_visible()
+        self.scene.bind_document(reset=True)
         self.fit()
 
     def set_render_style(self, style):
@@ -127,20 +197,23 @@ class CadViewport(QWidget):
     def commit_prepared(self, document):
         start = time.perf_counter()
         actors = self.preparation.take()
-        self._rollback = (self.document, self.actors)
+        self._rollback = (self.document, self.actors, self.scene.snapshot(), Graphic3d_Camera(self.view.Camera()))
         try:
             self.clear_overlays()
             for actor in self.actors.values():
                 self.context.Deactivate(actor)
                 self.context.Erase(actor, False)
             self.document, self.actors = document, actors
-            mode = AIS_Shape.SelectionMode_s(TopAbs_FACE) if self.selection_mode == "face" else 0
+            mode = self._selection_number()
             for body in document.project.bodies:
                 actor = actors[body.id]
                 if body.visible:
                     self.context.Display(actor, 1, mode, False)
                 else:
                     self.context.Deactivate(actor)
+            self.cube.ensure_visible()
+            self.scene.bind_document(reset=True)
+            self.set_selection_mode(self.selection_mode)
             self.fit()
             document.timings["commit_display_s"] = time.perf_counter() - start
         except Exception:
@@ -150,17 +223,20 @@ class CadViewport(QWidget):
     def rollback_prepared(self):
         if self._rollback is None:
             return
-        old_document, old_actors = self._rollback
+        old_document, old_actors, old_scene, old_camera = self._rollback
         for actor in self.actors.values():
             self.context.Deactivate(actor)
             self.context.Erase(actor, False)
         self.retire_actors(self.actors.values())
         self.document, self.actors = old_document, old_actors
         if old_document:
-            mode = AIS_Shape.SelectionMode_s(TopAbs_FACE) if self.selection_mode == "face" else 0
+            mode = self._selection_number()
             for body in old_document.project.bodies:
                 if body.visible:
                     self.context.Display(old_actors[body.id], 1, mode, False)
+        self.scene.restore(old_scene)
+        self.view.SetCamera(old_camera)
+        self.cube.activate()
         self._rollback = None
         self.view.Redraw()
 
@@ -174,9 +250,19 @@ class CadViewport(QWidget):
         if not self.context:
             return
         self.context.Deactivate()
-        selection = AIS_Shape.SelectionMode_s(TopAbs_FACE) if mode == "face" else 0
-        for actor in self.actors.values():
-            self.context.Activate(actor, selection, False)
+        selection = self._selection_number()
+        visible = {body.id for body in self.document.project.bodies if body.visible} if self.document else set()
+        for body_id, actor in self.actors.items():
+            if body_id in visible:
+                self.context.Activate(actor, selection, False)
+            else:
+                self.context.SetSelectionModeActive(actor, -1, False, AIS_SelectionModesConcurrency_Multiple, True)
+        self.cube.activate()
+        self.scene.bind_document(reset=False)
+
+    def _selection_number(self):
+        shape_kind = {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE, 'vertex': TopAbs_VERTEX}.get(self.selection_mode)
+        return AIS_Shape.SelectionMode_s(shape_kind) if shape_kind is not None else 0
 
     def set_visible(self, body_id, visible):
         if self.context and body_id in self.actors:
@@ -184,17 +270,22 @@ class CadViewport(QWidget):
                 self.clear_overlays()
             method = self.context.Display if visible else self.context.Erase
             method(self.actors[body_id], False)
+            self.set_selection_mode(self.selection_mode)
             self.view.Redraw()
 
     def fit(self):
         if self.view:
-            self.view.FitAll(0.08, False)
+            values = self.scene.display_bbox()
+            if values is not None:
+                box = Bnd_Box()
+                box.Update(*values)
+                self.view.FitAll(box, 0.08, False)
             self.view.ZFitAll()
             self.view.Redraw()
 
     def standard_view(self, direction=(1, -1, 1)):
         if self.view:
-            self.view.SetProj(*direction)
+            self.cube.standard_view(direction)
             self.fit()
 
     def select_body(self, body_id):
@@ -207,6 +298,40 @@ class CadViewport(QWidget):
             for actor in self.overlays:
                 self.context.Remove(actor, False)
             self.overlays.clear()
+            self._overlay_owners.clear()
+            self._overlay_clips.clear()
+            self.view.Redraw()
+
+    def _register_overlay(self, actor, body_id=None):
+        self.overlays.append(actor)
+        self._overlay_owners[id(actor)] = body_id
+        self._synchronize_overlay(actor)
+
+    def _synchronize_overlay(self, actor):
+        clip = self.scene.clip_plane
+        previous = self._overlay_clips.get(id(actor))
+        if previous is not clip:
+            if previous is not None:
+                actor.RemoveClipPlane(previous)
+            if clip is not None:
+                actor.AddClipPlane(clip)
+            self._overlay_clips[id(actor)] = clip
+        body_id = self._overlay_owners.get(id(actor))
+        offset = self.scene.offset(body_id) if body_id else (0, 0, 0)
+        if any(offset):
+            transform = gp_Trsf()
+            transform.SetTranslation(gp_Vec(*offset))
+            self.context.SetLocation(actor, TopLoc_Location(transform))
+        else:
+            self.context.ResetLocation(actor)
+
+    def synchronize_overlays(self):
+        """Keep engineering marks in their owner's displayed world space."""
+        if not self.context:
+            return
+        for actor in self.overlays:
+            self._synchronize_overlay(actor)
+        if self.view:
             self.view.Redraw()
 
     def highlight_faces(self, body_id, face_ids, color=(1.0, 0.62, 0.16), clear=True):
@@ -220,9 +345,10 @@ class CadViewport(QWidget):
             actor.SetColor(Quantity_Color(*color, Quantity_TOC_RGB))
             actor.SetTransparency(0.0)
             actor.SetWidth(2.0)
+            actor.SetInfiniteState(True)
             self.context.Display(actor, 0, -1, False)
             self.context.Deactivate(actor)
-            self.overlays.append(actor)
+            self._register_overlay(actor, body_id)
         self.view.Redraw()
 
     def show_loads(self, body):
@@ -245,23 +371,24 @@ class CadViewport(QWidget):
         unit = [v / magnitude for v in direction]
         length = max(max(body.dimensions) * 0.3, 1)
         end = [start[i] + unit[i] * length for i in range(3)]
-        self.show_path(start, end)
+        self.show_path(start, end, body_id=body.id)
         # Two world-space legs make the direction explicit without suggesting a
         # force distribution or a finite element load solution.
         cross = [unit[1], -unit[0], 0] if abs(unit[2]) < 0.9 else [unit[2], 0, -unit[0]]
         norm = math.hypot(*cross)
         for sign in (-1, 1):
             leg = [end[i] - unit[i] * length * 0.18 + sign * cross[i] / norm * length * 0.08 for i in range(3)]
-            self.show_path(end, leg)
+            self.show_path(end, leg, body_id=body.id)
 
-    def show_path(self, start, end, color=(0.9, 0.35, 0.06)):
+    def show_path(self, start, end, color=(0.9, 0.35, 0.06), *, body_id=None):
         if self.context and sum((a - b) ** 2 for a, b in zip(start, end)) > 1e-16:
             actor = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*start), gp_Pnt(*end)).Shape())
             actor.SetColor(Quantity_Color(*color, Quantity_TOC_RGB))
             actor.SetWidth(4)
+            actor.SetInfiniteState(True)
             self.context.Display(actor, False)
             self.context.Deactivate(actor)
-            self.overlays.append(actor)
+            self._register_overlay(actor, body_id)
             self.view.Redraw()
 
     def dump(self, path):
@@ -276,6 +403,7 @@ class CadViewport(QWidget):
     def resizeEvent(self, event):
         if self.view:
             self.view.MustBeResized()
+            self._refresh_cube_scale()
             self.view.Redraw()
 
     def _xy(self, event):
@@ -287,6 +415,13 @@ class CadViewport(QWidget):
             return
         self._press = self._last = self._xy(event)
         self._dragged = False
+        if event.button() == Qt.LeftButton:
+            if self.cube.handle_press(*self._press):
+                self._navigation_press = 'cube'
+                return
+            if self.scene.handle_press(*self._press):
+                self._navigation_press = 'scene'
+                return
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:
             self.view.StartRotation(*self._press)
 
@@ -294,6 +429,10 @@ class CadViewport(QWidget):
         if not self.view:
             return
         x, y = self._xy(event)
+        if self._navigation_press:
+            if self._navigation_press == 'scene':
+                self.scene.handle_move(x, y)
+            return
         if self._press and event.buttons():
             if abs(x - self._press[0]) + abs(y - self._press[1]) > 4:
                 self._dragged = True
@@ -306,6 +445,14 @@ class CadViewport(QWidget):
             self.context.MoveTo(x, y, self.view, True)
 
     def mouseReleaseEvent(self, event):
+        if self._navigation_press:
+            if self._navigation_press == 'cube':
+                self.cube.handle_release(*self._xy(event))
+            else:
+                self.scene.handle_release(*self._xy(event))
+            self._navigation_press = None
+            self._press = None
+            return
         if self.context and event.button() == Qt.LeftButton and not self._dragged:
             self.context.MoveTo(*self._xy(event), self.view, True)
             self.context.SelectDetected()
@@ -315,14 +462,17 @@ class CadViewport(QWidget):
                 actor = self.context.SelectedInteractive()
                 for body_id, candidate in self.actors.items():
                     if actor == candidate:
-                        face_id = 0
-                        if self.context.HasSelectedShape():
-                            selected = self.context.SelectedShape()
-                            for i, face in enumerate(self.document.geometries[body_id].faces, 1):
-                                if selected.IsSame(face):
-                                    face_id = i
-                                    break
-                        self.selected.emit(body_id, face_id)
+                        try:
+                            # SelectedShape() bakes in the display transform and
+                            # loses the original TopLoc chain under explosion.
+                            owner = self.context.SelectedOwner()
+                            shape = owner.Shape() if isinstance(owner, StdSelect_BRepOwner) else self.document.geometries[body_id].shape
+                            pick = original_pick(self, body_id, shape, *self._xy(event))
+                            self.geometry_selected.emit(pick)
+                            if not self.tool_selection:
+                                self.selected.emit(body_id, pick.index if pick.kind == 'face' else 0)
+                        except (ValueError, RuntimeError) as error:
+                            self.error.emit(str(error))
                         break
         self._press = None
 

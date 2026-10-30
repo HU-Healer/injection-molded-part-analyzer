@@ -1,0 +1,9 @@
+{
+  "source_commit": "34cec458e2b07f335ce7430757a113840e03e99d",
+  "package_bytes": 493322537.0,
+  "zip_bytes": 155583950,
+  "zip_sha256": "d0cde54d5a2b43f95d5a17295fe0a534ba68969507c2f04908c76a6bb6795d4a",
+  "exe_bytes": 2184330,
+  "exe_sha256": "ea58fd2673c778bfed21de631b89f131e8bd3100356158148064d72f49b03a18",
+  "embedded_geometry_files": 0
+}

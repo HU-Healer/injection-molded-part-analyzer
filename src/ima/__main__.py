@@ -12,6 +12,7 @@ def main(argv=None):
     parser.add_argument("--smoke-dir", type=Path, help="原生窗口/保存恢复/报告交付验证目录")
     parser.add_argument("--verify-import", type=Path, help="对明确指定的本机STEP执行完整导入/拾取验证")
     parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
+    parser.add_argument("--verify-viewer", type=Path, help="合成查看工具与应用图标验证输出目录")
     parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.verify_import and not args.verify_output:
@@ -33,11 +34,14 @@ def main(argv=None):
     from PySide6.QtWidgets import QApplication
     from ima.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
-    app.setOrganizationName("Healer")
-    app.setApplicationName("InjectionPartAnalyzer")
-    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import))
+    from ima.ui.app_identity import configure_application
+    configure_application(app)
+    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer))
     window.show()
-    if args.verify_import:
+    if args.verify_viewer:
+        from ima.viewer_verification import start_viewer_verification
+        start_viewer_verification(window, app, args.verify_viewer)
+    elif args.verify_import:
         from ima.import_verification import start_import_verification
         start_import_verification(window, app, args.verify_import, args.verify_output)
     elif args.smoke_dir:
@@ -52,7 +56,13 @@ def main(argv=None):
                 path = create_demo(cache / "synthetic-teaching.step")
             window.load_path(path)
         QTimer.singleShot(0, load)
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        # Verification modes exit the event loop directly, without closeEvent.
+        # Release WGL resources while the native Qt window still exists.
+        window.view_tools.shutdown()
+        window.viewport.shutdown()
 
 
 if __name__ == "__main__":

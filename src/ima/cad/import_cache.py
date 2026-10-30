@@ -15,6 +15,7 @@ from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS_Shape
 from ima.cad.step_reader import CadDocument
 from ima.cad.topology import BodyGeometry, faces
+from ima.cad.selection import closed_solid_status
 from ima.cad.cache_identity import expected_face_identities, validate_face_identities, CacheIdentityError
 from ima.cad.import_progress import Reporter, ImportProgress
 from ima.domain.models import Project
@@ -60,7 +61,15 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         target = root / name
         if not BinTools.Write_s(document.geometries[body.id].shape, str(target)):
             raise ValueError("写入显示缓存失败")
-        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "face_identities": expected_face_identities(document.geometries[body.id], body.bbox, target, source_valid=body.valid)})
+        geometry = document.geometries[body.id]
+        identities = expected_face_identities(geometry, body.bbox, target, source_valid=body.valid)
+        # Worker CAD values are independent of editable Project scalar fields.
+        # Old format-3 manifests may omit this optional acceleration metadata.
+        exact_volume = geometry.exact_volume() if closed_solid_status(body, geometry)[0] else None
+        statistics = {"area_mm2": geometry.exact_area(),
+                      "volume_mm3": exact_volume if exact_volume is not None and exact_volume > 0 else None}
+        items.append({"body_id": body.id, "file": name, "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+                      "face_identities": identities, "exact_properties": statistics})
     document.timings["cache_write_s"] = time.perf_counter() - start
     data = {"format": "ima-display-cache-3", "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
     temporary = root / "manifest.tmp"
@@ -104,6 +113,13 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None):
             validate_face_identities(geometry, item["face_identities"])
         except CacheIdentityError as error:
             raise ValueError(f"显示缓存对象 {index + 1} / {error}") from error
+        if "exact_properties" in item:
+            statistics = item["exact_properties"]
+            if not isinstance(statistics, dict) or set(statistics) != {"area_mm2", "volume_mm3"}:
+                raise ValueError("显示缓存原始 CAD 属性统计字段无效")
+            # Never seed before strict native identity validation. The method
+            # also checks numeric type, finite range and positive volume.
+            geometry.seed_exact_properties(**statistics)
         geometries[body.id] = geometry
         if progress:
             progress(ImportProgress("load_cache", 88 + int(3 * (index + 1) / len(items)), "显示准备：载入网格与面引用", index + 1, len(items)))
