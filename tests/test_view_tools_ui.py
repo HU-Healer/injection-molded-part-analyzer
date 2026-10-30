@@ -303,6 +303,10 @@ def test_load_arrows_and_owned_paths_follow_continuous_explosion(qt_app, tmp_pat
 def test_minimum_splitter_layout_routes_cube_clicks_with_card_open(qt_app, tmp_path):
     from OCP.AIS import AIS_ViewCubeOwner
     window, document = window_with_plate(qt_app, tmp_path)
+    # widgetAt is an OS desktop query: keep this synthetic test window visible
+    # above other applications, rather than depending on foreground-lock rules.
+    window.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+    window.move(0, 0)
     window.resize(1120, 740)
     window.show()
     window.raise_()

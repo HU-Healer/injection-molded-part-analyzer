@@ -305,29 +305,32 @@ class CadViewport(QWidget):
     def _register_overlay(self, actor, body_id=None):
         self.overlays.append(actor)
         self._overlay_owners[id(actor)] = body_id
-        self.synchronize_overlays()
+        self._synchronize_overlay(actor)
+
+    def _synchronize_overlay(self, actor):
+        clip = self.scene.clip_plane
+        previous = self._overlay_clips.get(id(actor))
+        if previous is not clip:
+            if previous is not None:
+                actor.RemoveClipPlane(previous)
+            if clip is not None:
+                actor.AddClipPlane(clip)
+            self._overlay_clips[id(actor)] = clip
+        body_id = self._overlay_owners.get(id(actor))
+        offset = self.scene.offset(body_id) if body_id else (0, 0, 0)
+        if any(offset):
+            transform = gp_Trsf()
+            transform.SetTranslation(gp_Vec(*offset))
+            self.context.SetLocation(actor, TopLoc_Location(transform))
+        else:
+            self.context.ResetLocation(actor)
 
     def synchronize_overlays(self):
         """Keep engineering marks in their owner's displayed world space."""
         if not self.context:
             return
-        clip = self.scene.clip_plane
         for actor in self.overlays:
-            previous = self._overlay_clips.get(id(actor))
-            if previous is not clip:
-                if previous is not None:
-                    actor.RemoveClipPlane(previous)
-                if clip is not None:
-                    actor.AddClipPlane(clip)
-                self._overlay_clips[id(actor)] = clip
-            body_id = self._overlay_owners.get(id(actor))
-            offset = self.scene.offset(body_id) if body_id else (0, 0, 0)
-            if any(offset):
-                transform = gp_Trsf()
-                transform.SetTranslation(gp_Vec(*offset))
-                self.context.SetLocation(actor, TopLoc_Location(transform))
-            else:
-                self.context.ResetLocation(actor)
+            self._synchronize_overlay(actor)
         if self.view:
             self.view.Redraw()
 

@@ -1,0 +1,41 @@
+{
+  "objects": 50,
+  "area_mm2": 15911.586339807962,
+  "before_refresh_seconds": [
+    0.8921502000011969,
+    0.9377100999990944,
+    0.9888975999783725
+  ],
+  "source_refresh_seconds": [
+    0.0758139000099618,
+    0.07718320001731627,
+    0.07190270000137389
+  ],
+  "receiver_refresh_seconds": [
+    0.07045880000805482,
+    0.07339030000730418,
+    0.0705801000003703
+  ],
+  "native_gprop_calls_by_stage": {
+    "after_source": {
+      "area": 50,
+      "volume": 0
+    },
+    "after_source_refreshes": {
+      "area": 50,
+      "volume": 0
+    },
+    "after_worker_cache": {
+      "area": 50,
+      "volume": 0
+    },
+    "after_receiver_load": {
+      "area": 50,
+      "volume": 0
+    },
+    "after_receiver_refreshes": {
+      "area": 50,
+      "volume": 0
+    }
+  }
+}
