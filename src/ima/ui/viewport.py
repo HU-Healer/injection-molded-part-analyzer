@@ -11,6 +11,7 @@ from OCP.WNT import WNT_Window
 from OCP.AIS import AIS_InteractiveContext, AIS_Shape, AIS_SelectionModesConcurrency_Multiple
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB, Quantity_NOC_GRAY50
 from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX
+from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
@@ -425,7 +426,10 @@ class CadViewport(QWidget):
                 for body_id, candidate in self.actors.items():
                     if actor == candidate:
                         try:
-                            shape = self.context.SelectedShape() if self.context.HasSelectedShape() else self.document.geometries[body_id].shape
+                            # SelectedShape() bakes in the display transform and
+                            # loses the original TopLoc chain under explosion.
+                            owner = self.context.SelectedOwner()
+                            shape = owner.Shape() if isinstance(owner, StdSelect_BRepOwner) else self.document.geometries[body_id].shape
                             pick = original_pick(self, body_id, shape, *self._xy(event))
                             self.geometry_selected.emit(pick)
                             if not self.tool_selection:

@@ -70,6 +70,55 @@ def test_real_mouse_point_measurement_keeps_original_cad_references(qt_app, tmp_
         close_window(window)
 
 
+@pytest.mark.parametrize('assembly', [False, True], ids=['independent-bodies', 'located-instances'])
+@pytest.mark.parametrize('kind', ['face', 'point'])
+def test_exploded_native_face_pick_retains_original_topology_identity(qt_app, tmp_path, assembly, kind):
+    from ima.application.service import ApplicationService
+    from ima.cad.topology import bounds
+    from ima.ui.main_window import MainWindow
+    from tests.cad_fixtures import compound, write_assembly
+    source = tmp_path / 'exploded.step'
+    if assembly:
+        write_assembly(source)
+    else:
+        write_step(compound([plate(), plate(x=40, z=5)]), source)
+    document = ApplicationService().import_step(source)
+    window = MainWindow(automated=True)
+    window.set_document(document)
+    window.show()
+    QTest.qWait(150)
+    viewport = window.viewport
+    picks, errors = [], []
+    viewport.geometry_selected.connect(picks.append)
+    viewport.error.connect(errors.append)
+    before = deepcopy(document.project.to_dict())
+    try:
+        viewport.tool_selection = True
+        viewport.set_selection_mode(kind)
+        viewport.scene.set_explosion(70)
+        # A front view separates the two vertically stacked instances too.
+        viewport.standard_view((0, -1, 0))
+        for body in document.project.bodies:
+            box = body.bbox
+            original = ((box[0] + box[3]) / 2, box[1], (box[2] + box[5]) / 2)
+            expected = next(index for index, face in enumerate(document.geometries[body.id].faces, 1)
+                            if bounds(face)[1] == pytest.approx(box[1])
+                            and bounds(face)[4] == pytest.approx(box[1]))
+            offset = viewport.scene.offset(body.id)
+            x, y = viewport.view.Convert(*(original[i] + offset[i] for i in range(3)))
+            ratio = viewport.devicePixelRatioF()
+            previous = len(picks)
+            QTest.mouseClick(viewport, Qt.LeftButton, pos=QPoint(round(x / ratio), round(y / ratio)))
+            assert len(picks) == previous + 1, errors
+            pick = picks[-1]
+            assert (pick.body_id, pick.kind, pick.index) == (body.id, kind, expected)
+            assert pick.point == pytest.approx(original, abs=.2)
+        viewport.scene.set_explosion(0)
+        assert document.project.to_dict() == before
+    finally:
+        close_window(window)
+
+
 def test_properties_card_and_busy_do_not_edit_model(qt_app, tmp_path):
     window, doc = window_with_plate(qt_app, tmp_path)
     try:

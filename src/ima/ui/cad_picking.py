@@ -1,25 +1,23 @@
 """Bridge AIS display owners back to exact original-space CAD references."""
 import math
 
-from OCP.TopLoc import TopLoc_Location
-from OCP.gp import gp_Trsf, gp_Vec
-
 from ima.cad.selection import subshapes, pick_from_ray
 
 
 def original_pick(viewport, body_id, selected_shape, x, y):
+    """Resolve an untransformed StdSelect_BRepOwner shape into the source CAD.
+
+    AIS_InteractiveContext.SelectedShape applies the actor transformation.
+    Numerically undoing that transform cannot restore TopLoc's identity chain;
+    the owner supplies the original shape, including assembly locations.
+    """
     kind = viewport.selection_mode
     geometry = viewport.document.geometries[body_id]
     offset = viewport.scene.offset(body_id)
     index = 0
     if kind != 'body':
-        candidates = [selected_shape]
-        if any(offset):
-            inverse = gp_Trsf()
-            inverse.SetTranslation(gp_Vec(*(-item for item in offset)))
-            candidates.append(selected_shape.Moved(TopLoc_Location(inverse)))
         for current, shape in enumerate(subshapes(geometry, kind), 1):
-            if any(candidate.IsSame(shape) for candidate in candidates):
+            if selected_shape.IsSame(shape):
                 index = current
                 break
         if not index:
