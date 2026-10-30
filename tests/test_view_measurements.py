@@ -218,3 +218,61 @@ def test_ray_visibility_predicate_selects_first_accepted_exact_cad_hit(tmp_path)
     visible = pick_ray(document, body_id, "point", face_id, (0, 10, 6), (0, -1, 0),
                        accept_point=lambda point: point[1] < 0)
     assert visible.point == pytest.approx((0, -6, 6))
+
+
+@pytest.mark.parametrize("scale", [1e-13, 1e308])
+def test_ray_direction_scale_does_not_change_exact_hit(tmp_path, scale):
+    _, pick_ray, _, _, _ = api()
+    document = parsed_document(tmp_path, plate())
+    body_id, geometry = next(iter(document.geometries.items()))
+    face_id = plane_face(geometry, 2, 2)
+    hit = pick_ray(document, body_id, "point", face_id, (3, 4, 10), (0, 0, -scale))
+    assert hit.point == pytest.approx((3, 4, 2))
+
+
+@pytest.mark.parametrize("origin,direction,expected", [
+    ((-10, 0, 7), (1, 0, 0), (-5, 0, 7)),
+    ((10, 0, 7), (-1, 0, 0), (5, 0, 7)),
+])
+def test_circle_edge_ray_chooses_nearest_depth_among_equal_distance_solutions(tmp_path, origin, direction, expected):
+    _, pick_ray, _, subshapes, _ = api()
+    document = parsed_document(tmp_path, BRepPrimAPI_MakeCylinder(5, 7).Shape())
+    body_id, geometry = next(iter(document.geometries.items()))
+    edge_id = next(i for i, edge in enumerate(subshapes(geometry, "edge"), 1)
+                   if BRepAdaptor_Curve(edge).GetType() == GeomAbs_Circle
+                   and abs(BRepAdaptor_Curve(edge).Circle().Location().Z() - 7) < 1e-6)
+    hit = pick_ray(document, body_id, "edge", edge_id, origin, direction)
+    assert hit.point == pytest.approx(expected)
+
+
+def test_circle_edge_ray_can_choose_later_visible_equal_distance_solution(tmp_path):
+    _, pick_ray, _, subshapes, _ = api()
+    document = parsed_document(tmp_path, BRepPrimAPI_MakeCylinder(5, 7).Shape())
+    body_id, geometry = next(iter(document.geometries.items()))
+    edge_id = next(i for i, edge in enumerate(subshapes(geometry, "edge"), 1)
+                   if BRepAdaptor_Curve(edge).GetType() == GeomAbs_Circle
+                   and abs(BRepAdaptor_Curve(edge).Circle().Location().Z() - 7) < 1e-6)
+    hit = pick_ray(document, body_id, "edge", edge_id, (10, 0, 7), (-1, 0, 0),
+                   accept_point=lambda point: point[0] < 0)
+    assert hit.point == pytest.approx((-5, 0, 7))
+    # A different, non-minimal distance to the ray is not an available exact
+    # closest solution. Clipping must not invent that alternative curve point.
+    with pytest.raises(ValueError, match="可见|命中"):
+        pick_ray(document, body_id, "edge", edge_id, (-10, 6, 7), (1, 0, 0),
+                 accept_point=lambda point: point[1] < 0)
+
+
+@pytest.mark.parametrize("tool", ["volume", "thickness"])
+def test_reversed_solid_is_not_a_finite_material_domain(tmp_path, tool):
+    Pick, _, _, _, measure = api()
+    from ima.cad.topology import faces
+    document = parsed_document(tmp_path, plate())
+    body_id, geometry = next(iter(document.geometries.items()))
+    # STEP transfer commonly corrects orientation. Reverse the actual in-memory
+    # solid after import to preserve the inside-out finite-domain failure.
+    geometry.shape = geometry.shape.Reversed()
+    geometry.faces = faces(geometry.shape)
+    pick = (Pick(body_id, "body") if tool == "volume" else
+            Pick(body_id, "point", plane_face(geometry, 2, 0), (10, 5, 0)))
+    with pytest.raises(ValueError, match="有限材料域|无穷远|方向"):
+        measure(document, tool, [pick])

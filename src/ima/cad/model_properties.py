@@ -37,7 +37,7 @@ def _volume(body, geometry):
     valid, reason = closed_solid_status(body, geometry)
     if not valid:
         return None, reason
-    value = abs(volume(geometry.shape))
+    value = volume(geometry.shape)
     if not math.isfinite(value) or value <= 1e-15:
         return None, "封闭实体体积退化或不是有限值"
     return value, "有效封闭 CAD 实体材料体积，扣除内部空腔"
@@ -48,7 +48,13 @@ def _mass(body, volume_mm3):
         return None, "没有有效封闭实体体积，无法计算质量"
     material = body.settings.material
     density = material.get("density_g_cm3")
-    if type(density) not in (int, float) or not math.isfinite(density) or density <= 0:
+    if type(density) not in (int, float):
+        return None, "材料缺少明确、有限且大于零的 density_g_cm3 密度"
+    try:
+        density = float(density)
+    except OverflowError:
+        return None, "材料 density_g_cm3 密度超出有限数值范围"
+    if not math.isfinite(density) or density <= 0:
         return None, "材料缺少明确、有限且大于零的 density_g_cm3 密度"
     source = material.get("density_source")
     if not isinstance(source, str) or not source.strip():

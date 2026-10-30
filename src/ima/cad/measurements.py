@@ -220,7 +220,7 @@ def measure(document, tool, picks) -> list[Measurement]:
         valid, reason = closed_solid_status(body, geometry)
         if not valid:
             raise ValueError(reason)
-        value = abs(volume(shapes[0]))
+        value = volume(shapes[0])
         if value <= 1e-15:
             raise ValueError("封闭实体体积退化，无法计算")
         return [_result("体积", value, "mm³", "有效封闭 CAD 实体的材料体积，扣除内部空腔", picks)]

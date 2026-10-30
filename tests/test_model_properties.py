@@ -99,3 +99,30 @@ def test_unknown_object_and_mismatched_pick_are_rejected(tmp_path):
         properties(document, "missing")
     with pytest.raises(ValueError, match="对象|一致"):
         properties(document, "missing", GeometryPick(document.project.bodies[0].id, "body"))
+
+
+def test_density_outside_float_range_remains_unknown_without_raising(tmp_path):
+    from ima.cad.model_properties import properties
+    document = parsed_document(tmp_path, plate())
+    body = document.project.bodies[0]
+    body.settings.material = {"density_g_cm3": 10 ** 400, "density_source": "非法数值测试"}
+    assert properties(document, body.id)["mass_g"] is None
+
+
+def test_reversed_solid_cannot_report_positive_volume_or_mass_from_absolute_value(tmp_path):
+    from ima.cad.model_properties import properties
+    from ima.cad.topology import faces
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    document = parsed_document(tmp_path, plate())
+    body = document.project.bodies[0]
+    geometry = document.geometries[body.id]
+    geometry.shape = geometry.shape.Reversed()
+    geometry.faces = faces(geometry.shape)
+    assert BRepCheck_Analyzer(geometry.shape).IsValid()
+    body.settings.material = {"density_g_cm3": 1.2, "density_source": "合成测试材料数据单"}
+    result = properties(document, body.id)
+    assert result["volume_mm3"] is None
+    assert result["mass_g"] is None
+    assert any(term in result["volume_reason"] for term in ("有限材料域", "无穷远", "方向"))
+    overall = properties(document)
+    assert overall["volume_mm3"] is None and overall["mass_g"] is None

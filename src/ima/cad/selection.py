@@ -13,13 +13,14 @@ from OCP.BRep import BRep_Tool
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeVertex
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepClass import BRepClass_FaceClassifier
+from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON, TopAbs_OUT
 from OCP.TopExp import TopExp
 from OCP.TopTools import TopTools_IndexedMapOfShape
 from OCP.TopoDS import TopoDS
-from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+from OCP.gp import gp_Dir, gp_Lin, gp_Pnt, gp_Vec
 
 from ima.cad.topology import bounds
 
@@ -145,15 +146,20 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
     the closest exact point on its trimmed curve to the half ray; vertex picks
     return the native vertex. The caller supplies the target topology index.
     An optional original-coordinate predicate can discard clipped-away points;
-    face/body intersections are tested nearest-first, without display coupling.
+    face/body intersections and equal-minimum edge solutions are tested in
+    increasing ray depth, without display coupling. Other curve points at a
+    greater distance to the ray are never invented to bypass clipping.
     """
     pick = GeometryPick(body_id, kind, index)
     geometry, shape = _pick_shape(document, pick)
     start = gp_Pnt(*_xyz(origin, "射线起点"))
     direction = _xyz(direction, "射线方向")
-    if math.hypot(*direction) < 1e-12:
+    direction_scale = max(abs(item) for item in direction)
+    if direction_scale == 0:
         raise ValueError("射线方向退化，无法拾取")
-    ray = gp_Lin(start, gp_Dir(*direction))
+    # gp_Dir squares its input during normalization: finite large components
+    # can overflow into a zero direction. Rescale before calling native code.
+    ray = gp_Lin(start, gp_Dir(*(item / direction_scale for item in direction)))
     box = bounds(geometry.shape)
     reach = max(start.Distance(gp_Pnt(*box[:3])), start.Distance(gp_Pnt(*box[3:]))) + math.dist(box[:3], box[3:]) + 1.0
     tolerance = _tolerance(geometry)
@@ -165,7 +171,19 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
         distance.Perform()
         if not distance.IsDone() or not distance.NbSolution():
             raise ValueError("射线无法定位所选 CAD 边上的点")
-        exact = distance.PointOnShape1(1)
+        # Native extrema solution order is not camera-depth order. A circle
+        # can meet the same ray twice with equal minimum distance; choose the
+        # nearest accepted native solution rather than the first stored one.
+        ray_vector = gp_Vec(ray.Direction())
+        candidates = [(gp_Vec(start, distance.PointOnShape2(i)).Dot(ray_vector), i)
+                      for i in range(1, distance.NbSolution() + 1)]
+        candidates.sort(key=lambda item: item[0])
+        solution = next((i for depth, i in candidates
+                         if depth >= -tolerance and (accept_point is None
+                            or accept_point(tuple(distance.PointOnShape1(i).Coord())))), None)
+        if solution is None:
+            raise ValueError("所选 CAD 边的最近解在当前剖切下均不可见；请重新选择")
+        exact = distance.PointOnShape1(solution)
     else:
         intersection = IntCurvesFace_ShapeIntersector()
         intersection.Load(shape, tolerance)
@@ -178,7 +196,7 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
         if not hits:
             raise ValueError("射线没有命中所选修剪 CAD 面；请重新选择")
         exact = intersection.Pnt(hits[0])
-    if kind in {"edge", "vertex"} and accept_point is not None and not accept_point(tuple(exact.Coord())):
+    if kind == "vertex" and accept_point is not None and not accept_point(tuple(exact.Coord())):
         raise ValueError("射线定位的 CAD 点在当前剖切下不可见；请重新选择")
     result = GeometryPick(body_id, kind, index, tuple(exact.Coord()))
     resolve_pick(document, result)
@@ -196,4 +214,8 @@ def closed_solid_status(body, geometry):
     shells = _unique_shapes(geometry.shape, TopAbs_SHELL)
     if not shells or any(not BRep_Tool.IsClosed_s(shell) for shell in shells):
         return False, "对象存在开放边界，不是有效封闭实体"
+    classifier = BRepClass3d_SolidClassifier(geometry.shape)
+    classifier.PerformInfinitePoint(_tolerance(geometry))
+    if classifier.State() != TopAbs_OUT:
+        return False, "实体方向未定义有效有限材料域：无穷远点必须位于材料外部；请在源 CAD 中修正实体方向"
     return True, ""
