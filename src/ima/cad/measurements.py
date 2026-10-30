@@ -9,7 +9,6 @@ from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.GCPnts import GCPnts_AbscissaPoint
 from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
 from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line, GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Sphere
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
@@ -18,7 +17,7 @@ from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pnt, gp_Vec, gp_Dir, gp_Lin
 
 from ima.cad.selection import GeometryPick, resolve_pick, point_for_pick, closed_solid_status, _body_geometry, _tolerance
-from ima.cad.topology import area, volume, bounds
+from ima.cad.topology import bounds
 
 
 @dataclass(frozen=True)
@@ -42,9 +41,9 @@ def _count(picks, count):
         raise ValueError(f"此测量需要选择 {count} 项几何")
 
 
-def _edge_length(shape):
+def _edge_length(shape, geometry):
     curve = BRepAdaptor_Curve(TopoDS.Edge_s(shape))
-    length = GCPnts_AbscissaPoint.Length_s(curve, 1e-8)
+    length = geometry.exact_length(TopoDS.Edge_s(shape))
     if not math.isfinite(length) or length <= 1e-10:
         raise ValueError("所选边退化，无法计算长度")
     return curve, length
@@ -165,7 +164,7 @@ def measure(document, tool, picks) -> list[Measurement]:
     if tool == "length":
         if picks[0].kind != "edge":
             raise ValueError("长度需要选择一条 CAD 边")
-        curve, length = _edge_length(shapes[0])
+        curve, length = _edge_length(shapes[0], _body_geometry(document, picks[0].body_id)[1])
         straight = curve.GetType() == GeomAbs_Line
         path = ((tuple(curve.Value(curve.FirstParameter()).Coord()), tuple(curve.Value(curve.LastParameter()).Coord())),) if straight else ()
         return [_result("直线长度" if straight else "曲线弧长", length, "mm", "所选修剪 CAD 边的直线长度" if straight else "所选修剪 CAD 曲线的真实弧长；不是端点弦长", picks, path)]
@@ -180,8 +179,8 @@ def measure(document, tool, picks) -> list[Measurement]:
             curves = [BRepAdaptor_Curve(TopoDS.Edge_s(shape)) for shape in shapes]
             if not all(curve.GetType() == GeomAbs_Line for curve in curves):
                 raise ValueError("两边夹角仅适用于两条非退化直线；曲线切向角不适用")
-            for shape in shapes:
-                _edge_length(shape)
+            for pick, shape in zip(picks, shapes):
+                _edge_length(shape, _body_geometry(document, pick.body_id)[1])
             first, second = (gp_Vec(curve.Line().Direction()) for curve in curves)
             definition, paths = "两条 CAD 直线方向的无向锐夹角，范围 0..90°", ()
         elif all(pick.kind == "face" for pick in picks):
@@ -212,7 +211,8 @@ def measure(document, tool, picks) -> list[Measurement]:
     if tool == "area":
         if picks[0].kind not in {"body", "face"}:
             raise ValueError("面积需要选择一张 CAD 面或一个对象")
-        return [_result("表面积" if picks[0].kind == "body" else "面面积", area(shapes[0]), "mm²", "所选原生 CAD 修剪面的面积之和", picks)]
+        geometry = _body_geometry(document, picks[0].body_id)[1]
+        return [_result("表面积" if picks[0].kind == "body" else "面面积", geometry.exact_area(shapes[0]), "mm²", "所选原生 CAD 修剪面的面积之和", picks)]
     if tool == "volume":
         if picks[0].kind != "body":
             raise ValueError("体积需要选择有效封闭实体对象")
@@ -220,7 +220,7 @@ def measure(document, tool, picks) -> list[Measurement]:
         valid, reason = closed_solid_status(body, geometry)
         if not valid:
             raise ValueError(reason)
-        value = volume(shapes[0])
+        value = geometry.exact_volume()
         if value <= 1e-15:
             raise ValueError("封闭实体体积退化，无法计算")
         return [_result("体积", value, "mm³", "有效封闭 CAD 实体的材料体积，扣除内部空腔", picks)]

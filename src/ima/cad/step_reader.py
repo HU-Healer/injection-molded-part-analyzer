@@ -165,8 +165,12 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
             body_id = "/".join(path_parts) + f"/{kind}:{index}"
             part_faces = faces(part)
             valid = BRepCheck_Analyzer(part).IsValid()
-            body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=bounds(part), area_mm2=area(part), volume_mm3=volume(part) if kind == "solid" and valid else None, face_count=len(part_faces))
+            source_area = area(part)
+            source_volume = volume(part) if kind == "solid" and valid else None
+            body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=bounds(part), area_mm2=source_area, volume_mm3=source_volume, face_count=len(part_faces))
             geometries[body_id] = BodyGeometry(part, part_faces)
+            geometries[body_id].seed_exact_properties(area_mm2=source_area,
+                volume_mm3=source_volume if source_volume is not None and source_volume > 0 else None)
             fingerprint_start = time.perf_counter()
             body.face_fingerprints = face_fingerprints(geometries[body_id])
             timings["fingerprints_s"] += time.perf_counter() - fingerprint_start

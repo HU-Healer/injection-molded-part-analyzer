@@ -5,14 +5,13 @@ import math
 
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-from OCP.GCPnts import GCPnts_AbscissaPoint
 from OCP.GeomAbs import GeomAbs_Line, GeomAbs_Circle, GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Sphere, GeomAbs_Cone
 from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS
 
 from ima.cad.selection import GeometryPick, resolve_pick, point_for_pick, closed_solid_status, _body_geometry, _unique_shapes
-from ima.cad.topology import area, volume, bounds
+from ima.cad.topology import bounds
 
 
 def _topology(shape):
@@ -37,7 +36,7 @@ def _volume(body, geometry):
     valid, reason = closed_solid_status(body, geometry)
     if not valid:
         return None, reason
-    value = volume(geometry.shape)
+    value = geometry.exact_volume()
     if not math.isfinite(value) or value <= 1e-15:
         return None, "封闭实体体积退化或不是有限值"
     return value, "有效封闭 CAD 实体材料体积，扣除内部空腔"
@@ -66,12 +65,17 @@ def _mass(body, volume_mm3):
 
 
 def _pick_details(document, pick, shape):
+    _, geometry = _body_geometry(document, pick.body_id)
     details = {"body_id": pick.body_id, "kind": pick.kind, "index": pick.index}
     if pick.point is not None or pick.kind == "vertex":
         details["point_mm"] = list(point_for_pick(document, pick))
     if pick.kind == "edge":
-        curve = BRepAdaptor_Curve(TopoDS.Edge_s(shape))
-        details["length_mm"] = GCPnts_AbscissaPoint.Length_s(curve, 1e-8)
+        edge = TopoDS.Edge_s(shape)
+        details["length_mm"] = geometry.exact_length(edge)
+        if BRep_Tool.Degenerated_s(edge):
+            details.update(curve_type="退化边", length_reason="此 CAD 拓扑边在三维中退化为点，长度为 0；普通边长与方向测量不适用")
+            return details
+        curve = BRepAdaptor_Curve(edge)
         details["curve_type"] = "直线" if curve.GetType() == GeomAbs_Line else "圆弧" if curve.GetType() == GeomAbs_Circle else "其他 CAD 曲线"
         if curve.GetType() == GeomAbs_Line:
             details["direction"] = list(curve.Line().Direction().Coord())
@@ -82,7 +86,7 @@ def _pick_details(document, pick, shape):
         surface = BRepAdaptor_Surface(TopoDS.Face_s(shape), True)
         kind = surface.GetType()
         details["surface_type"] = "其他 CAD 曲面"
-        details["area_mm2"] = area(shape)
+        details["area_mm2"] = geometry.exact_area(shape)
         if kind == GeomAbs_Plane:
             details.update(surface_type="平面", normal=list(surface.Plane().Axis().Direction().Coord()))
         elif kind == GeomAbs_Cylinder:
@@ -162,7 +166,8 @@ def properties(document, body_id=None, pick=None) -> dict:
     title = "整体装配属性（全部对象）" if body_id is None else bodies[0].name
     if pick is not None and pick.kind != "body":
         title += f" · {pick.kind} {pick.index}"
-    area_mm2 = sum(area(shape) for shape in shapes) if whole_object or pick.kind == "face" else None
+    area_mm2 = (sum(geometry.exact_area() for _, geometry in body_shapes) if whole_object else
+                body_shapes[0][1].exact_area(selected_shape) if pick.kind == "face" else None)
     return {
         "title": title,
         "scope": "all" if body_id is None else pick.kind if pick is not None else "body",
