@@ -60,6 +60,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLE)
         self._build()
         self._connect()
+        from ima.ui.view_tools.controller import ViewToolsController
+        self.view_tools = ViewToolsController(self)
         self.statusBar().showMessage("准备就绪 · 本地几何与工程参考 · 内部 mm / N / MPa")
 
     def _build(self):
@@ -110,10 +112,11 @@ class MainWindow(QMainWindow):
         view_layout.setSpacing(0)
         view_tools = QHBoxLayout()
         view_tools.setContentsMargins(8, 6, 8, 6)
-        for label, command in [("适合窗口", lambda: self.viewport.fit()), ("等轴", lambda: self.viewport.standard_view()), ("顶视", lambda: self.viewport.standard_view((0, 0, 1))), ("隔离当前", self.isolate), ("显示全部", self.show_all)]:
+        for label, command in [("隔离当前", self.isolate), ("显示全部", self.show_all)]:
             button = QPushButton(label)
             button.clicked.connect(command)
             view_tools.addWidget(button)
+        view_tools.addStretch(1)
         self.selection_combo = QComboBox()
         self.selection_combo.addItem("选实体", "body")
         self.selection_combo.addItem("选面 / 孔壁", "face")
@@ -177,7 +180,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         escape = QAction(self)
         escape.setShortcut(QKeySequence("Esc"))
-        escape.triggered.connect(self.end_pick)
+        escape.triggered.connect(self._escape_tools)
         self.addAction(escape)
 
     def _tool_button(self, toolbar, label, command):
@@ -230,6 +233,7 @@ class MainWindow(QMainWindow):
         self.object_tree.set_document(document)
         if not prepared:
             self.viewport.set_document(document)
+        self.view_tools.bind_document(document)
         ids = {b.id for b in document.project.bodies}
         self.select_body(previous if previous in ids else document.project.bodies[0].id)
         self._refresh_issues()
@@ -264,6 +268,7 @@ class MainWindow(QMainWindow):
         if self.panels.currentIndex() == 4:
             self.viewport.show_loads(body)
         self.selection_label.setText(f"   {body.name} · {KIND[body.kind]} · {'需重算' if body.stale else '已分析' if body.thickness else '未分析'}")
+        self.view_tools.current_body_changed()
 
     def select_feature(self, body_id, feature_id):
         self.select_body(body_id)
@@ -328,8 +333,12 @@ class MainWindow(QMainWindow):
         self.analyze_button.setText(f"分析纳入 {count} 个对象")
 
     def begin_pick(self, mode):
-        if not self.current_body or self.runner.busy:
+        if not self.current_body or self.runner.busy or self.importer.busy:
             return
+        if mode == 'measurement':
+            self.view_tools.start_measurement('distance', 'face')
+            return
+        self.view_tools.before_engineering_pick()
         if not self.current_body.visible:
             self.show_error("当前对象已隐藏，请先勾选显示再选面")
             return
@@ -388,9 +397,13 @@ class MainWindow(QMainWindow):
             self.pick_label.setText("左键拖动旋转 · 中/右键平移 · 滚轮缩放 · 单击选择")
             self.viewport.set_selection_mode(self.selection_combo.currentData())
 
+    def _escape_tools(self):
+        self.view_tools.escape()
+
     def locate_minimum(self):
         body = self.current_body
         if body and body.thickness.get("samples") and body.visible:
+            self.view_tools.before_engineering_pick()
             sample = min(body.thickness["samples"], key=lambda s: s["thickness_mm"])
             self.viewport.highlight_faces(body.id, [sample["face_id"]])
             self.viewport.show_path(sample["start"], sample["end"])
@@ -519,6 +532,7 @@ class MainWindow(QMainWindow):
         for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree, self.style_combo, self.selection_combo):
             widget.setEnabled(not busy)
         self.cancel_button.setVisible(busy)
+        self.view_tools.set_busy(busy)
         if not busy:
             self._update_analyze_label()
         self.task_busy_changed.emit(busy)

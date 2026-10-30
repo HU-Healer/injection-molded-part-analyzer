@@ -1,0 +1,102 @@
+"""Unselectable CAD-space measurement marks, excluded from camera fitting."""
+import math
+
+from OCP.AIS import AIS_Shape, AIS_Point, AIS_TextLabel
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.Geom import Geom_CartesianPoint
+from OCP.gp import gp_Pnt
+from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+from OCP.TCollection import TCollection_ExtendedString
+
+from ima.cad.selection import resolve_pick
+
+
+class MeasurementAnnotations:
+    def __init__(self, viewport):
+        self.viewport = viewport
+        self.results = []
+        self.pending = []
+        self._clips = {}
+
+    @property
+    def actors(self):
+        return self.results + self.pending
+
+    def _add(self, actor, pending=False):
+        actor.SetInfiniteState(True)
+        self.viewport.context.Display(actor, 0, -1, False)
+        self.viewport.context.Deactivate(actor)
+        (self.pending if pending else self.results).append(actor)
+
+    def _remove(self, collection):
+        if self.viewport.context:
+            for actor in collection:
+                self.viewport.context.Remove(actor, False)
+                self._clips.pop(id(actor), None)
+        collection.clear()
+
+    def clear_pending(self):
+        self._remove(self.pending)
+
+    def clear(self):
+        self._remove(self.pending)
+        self._remove(self.results)
+        self._redraw()
+
+    def mark_pending(self, document, picks):
+        self.clear_pending()
+        if not self.viewport.context:
+            return
+        for pick in picks:
+            actor = AIS_Shape(resolve_pick(document, pick))
+            actor.SetColor(Quantity_Color(.96, .55, .10, Quantity_TOC_RGB))
+            actor.SetWidth(3.)
+            self._add(actor, pending=True)
+            if pick.point is not None:
+                marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*pick.point)))
+                marker.SetColor(Quantity_Color(.95, .38, .08, Quantity_TOC_RGB))
+                self._add(marker, pending=True)
+        self.synchronize_clip()
+
+    def add_results(self, measurements):
+        if not self.viewport.context:
+            return
+        position = None
+        for result in measurements:
+            for start, end in result.paths:
+                position = tuple((a + b) / 2 for a, b in zip(start, end))
+                if math.dist(start, end) > 1e-9:
+                    actor = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*start), gp_Pnt(*end)).Shape())
+                    actor.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
+                    actor.SetWidth(3.)
+                    self._add(actor)
+            if position is None:
+                position = next((pick.point for pick in result.picks if pick.point is not None), None)
+        if position is not None:
+            marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*position)))
+            marker.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
+            self._add(marker)
+            text = AIS_TextLabel()
+            text.SetText(TCollection_ExtendedString('\n'.join(f'{result.label}: {result.value:.5g} {result.unit}' for result in measurements)))
+            text.SetFont('Microsoft YaHei')
+            text.SetHeight(15. * self.viewport.devicePixelRatioF())
+            text.SetColor(Quantity_Color(.54, .22, .02, Quantity_TOC_RGB))
+            text.SetPosition(gp_Pnt(*position))
+            self._add(text)
+        self.synchronize_clip()
+
+    def synchronize_clip(self):
+        clip = self.viewport.scene.clip_plane
+        for actor in self.actors:
+            previous = self._clips.get(id(actor))
+            if previous is not clip:
+                if previous is not None:
+                    actor.RemoveClipPlane(previous)
+                if clip is not None:
+                    actor.AddClipPlane(clip)
+                self._clips[id(actor)] = clip
+        self._redraw()
+
+    def _redraw(self):
+        if self.viewport.view:
+            self.viewport.view.Redraw()
