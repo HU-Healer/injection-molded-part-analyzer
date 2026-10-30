@@ -379,7 +379,7 @@ class MainWindow(QMainWindow):
                 self.show_error("最短距离需要两张面")
                 return
             measurement = face_distance(self.document.geometries[self.pick_body_id], *self.picked_faces)
-            self.viewport.show_path(measurement["start"], measurement["end"])
+            self.viewport.show_path(measurement["start"], measurement["end"], body_id=self.pick_body_id)
             self.statusBar().showMessage(f"两面最短距离：{measurement['distance_mm']:.4f} mm；不自动等于壁厚")
         elif self.pick_mode == "feature":
             self.panel_widgets[3].add_manual(self.picked_faces)
@@ -406,7 +406,7 @@ class MainWindow(QMainWindow):
             self.view_tools.before_engineering_pick()
             sample = min(body.thickness["samples"], key=lambda s: s["thickness_mm"])
             self.viewport.highlight_faces(body.id, [sample["face_id"]])
-            self.viewport.show_path(sample["start"], sample["end"])
+            self.viewport.show_path(sample["start"], sample["end"], body_id=body.id)
             self.statusBar().showMessage(f"最薄有效法向样本：{sample['thickness_mm']:.4f} mm，F{sample['face_id']}；采样极值不是全局精确极值")
 
     def isolate(self):

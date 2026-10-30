@@ -15,6 +15,9 @@ from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.Graphic3d import Graphic3d_Camera
+from OCP.TopLoc import TopLoc_Location
+from OCP.gp import gp_Trsf, gp_Vec
 from OCP.Prs3d import Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected
 from ima.cad.topology import center
 from ima.ui.render_style import configure_view, make_actor, apply_actor_style
@@ -36,12 +39,16 @@ class CadViewport(QWidget):
         self.setAttribute(Qt.WA_PaintOnScreen)
         self.setAttribute(Qt.WA_NoSystemBackground)
         self.setMouseTracking(True)
-        self.setMinimumSize(300, 250)
+        # Keep the native cube and the minimum-width tool card disjoint even
+        # when a workbench splitter is dragged to its smallest legal size.
+        self.setMinimumSize(440, 250)
         self.context = None
         self.view = None
         self.document = None
         self.actors = {}
         self.overlays = []
+        self._overlay_owners = {}
+        self._overlay_clips = {}
         self._press = None
         self._last = None
         self._dragged = False
@@ -54,6 +61,7 @@ class CadViewport(QWidget):
         self._navigation_press = None
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
+        self.scene.changed.connect(self.synchronize_overlays)
         self._shutdown = False
 
     def paintEngine(self):
@@ -115,6 +123,8 @@ class CadViewport(QWidget):
         self.document = None
         self.actors.clear()
         self.overlays.clear()
+        self._overlay_owners.clear()
+        self._overlay_clips.clear()
         self.scene.bind_document(reset=True)
         if self.context is not None:
             self.context.RemoveAll(False)
@@ -147,6 +157,8 @@ class CadViewport(QWidget):
         self.context.RemoveAll(False)
         self.actors.clear()
         self.overlays.clear()
+        self._overlay_owners.clear()
+        self._overlay_clips.clear()
         for body in document.project.bodies:
             actor = make_actor(document.geometries[body.id].shape, body.color, body.kind, self.render_style)
             self.context.Display(actor, False)
@@ -185,7 +197,7 @@ class CadViewport(QWidget):
     def commit_prepared(self, document):
         start = time.perf_counter()
         actors = self.preparation.take()
-        self._rollback = (self.document, self.actors, self.scene.snapshot())
+        self._rollback = (self.document, self.actors, self.scene.snapshot(), Graphic3d_Camera(self.view.Camera()))
         try:
             self.clear_overlays()
             for actor in self.actors.values():
@@ -211,7 +223,7 @@ class CadViewport(QWidget):
     def rollback_prepared(self):
         if self._rollback is None:
             return
-        old_document, old_actors, old_scene = self._rollback
+        old_document, old_actors, old_scene, old_camera = self._rollback
         for actor in self.actors.values():
             self.context.Deactivate(actor)
             self.context.Erase(actor, False)
@@ -223,6 +235,7 @@ class CadViewport(QWidget):
                 if body.visible:
                     self.context.Display(old_actors[body.id], 1, mode, False)
         self.scene.restore(old_scene)
+        self.view.SetCamera(old_camera)
         self.cube.activate()
         self._rollback = None
         self.view.Redraw()
@@ -285,6 +298,37 @@ class CadViewport(QWidget):
             for actor in self.overlays:
                 self.context.Remove(actor, False)
             self.overlays.clear()
+            self._overlay_owners.clear()
+            self._overlay_clips.clear()
+            self.view.Redraw()
+
+    def _register_overlay(self, actor, body_id=None):
+        self.overlays.append(actor)
+        self._overlay_owners[id(actor)] = body_id
+        self.synchronize_overlays()
+
+    def synchronize_overlays(self):
+        """Keep engineering marks in their owner's displayed world space."""
+        if not self.context:
+            return
+        clip = self.scene.clip_plane
+        for actor in self.overlays:
+            previous = self._overlay_clips.get(id(actor))
+            if previous is not clip:
+                if previous is not None:
+                    actor.RemoveClipPlane(previous)
+                if clip is not None:
+                    actor.AddClipPlane(clip)
+                self._overlay_clips[id(actor)] = clip
+            body_id = self._overlay_owners.get(id(actor))
+            offset = self.scene.offset(body_id) if body_id else (0, 0, 0)
+            if any(offset):
+                transform = gp_Trsf()
+                transform.SetTranslation(gp_Vec(*offset))
+                self.context.SetLocation(actor, TopLoc_Location(transform))
+            else:
+                self.context.ResetLocation(actor)
+        if self.view:
             self.view.Redraw()
 
     def highlight_faces(self, body_id, face_ids, color=(1.0, 0.62, 0.16), clear=True):
@@ -298,18 +342,10 @@ class CadViewport(QWidget):
             actor.SetColor(Quantity_Color(*color, Quantity_TOC_RGB))
             actor.SetTransparency(0.0)
             actor.SetWidth(2.0)
-            offset = self.scene.offset(body_id)
-            if any(offset):
-                from OCP.gp import gp_Trsf, gp_Vec
-                transform = gp_Trsf()
-                transform.SetTranslation(gp_Vec(*offset))
-                actor.SetLocalTransformation(transform)
-            if self.scene.clip_plane:
-                actor.AddClipPlane(self.scene.clip_plane)
             actor.SetInfiniteState(True)
             self.context.Display(actor, 0, -1, False)
             self.context.Deactivate(actor)
-            self.overlays.append(actor)
+            self._register_overlay(actor, body_id)
         self.view.Redraw()
 
     def show_loads(self, body):
@@ -332,26 +368,24 @@ class CadViewport(QWidget):
         unit = [v / magnitude for v in direction]
         length = max(max(body.dimensions) * 0.3, 1)
         end = [start[i] + unit[i] * length for i in range(3)]
-        self.show_path(start, end)
+        self.show_path(start, end, body_id=body.id)
         # Two world-space legs make the direction explicit without suggesting a
         # force distribution or a finite element load solution.
         cross = [unit[1], -unit[0], 0] if abs(unit[2]) < 0.9 else [unit[2], 0, -unit[0]]
         norm = math.hypot(*cross)
         for sign in (-1, 1):
             leg = [end[i] - unit[i] * length * 0.18 + sign * cross[i] / norm * length * 0.08 for i in range(3)]
-            self.show_path(end, leg)
+            self.show_path(end, leg, body_id=body.id)
 
-    def show_path(self, start, end, color=(0.9, 0.35, 0.06)):
+    def show_path(self, start, end, color=(0.9, 0.35, 0.06), *, body_id=None):
         if self.context and sum((a - b) ** 2 for a, b in zip(start, end)) > 1e-16:
             actor = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*start), gp_Pnt(*end)).Shape())
             actor.SetColor(Quantity_Color(*color, Quantity_TOC_RGB))
             actor.SetWidth(4)
             actor.SetInfiniteState(True)
-            if self.scene.clip_plane:
-                actor.AddClipPlane(self.scene.clip_plane)
             self.context.Display(actor, False)
             self.context.Deactivate(actor)
-            self.overlays.append(actor)
+            self._register_overlay(actor, body_id)
             self.view.Redraw()
 
     def dump(self, path):

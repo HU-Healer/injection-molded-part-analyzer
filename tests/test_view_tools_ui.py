@@ -216,6 +216,13 @@ def test_failed_metadata_commit_restores_viewer_measurements_and_scene(qt_app, t
         window.view_tools.cancel_selection()
         window.viewport.scene.configure_section(enabled=True, normal=(0, 1, 0), fraction=.3, show_plane=False, show_gizmo=False)
         before = window.viewport.scene.snapshot()
+        window.viewport.view.SetScale(window.viewport.view.Scale() * 2.4)
+        window.viewport.view.Pan(47, -23)
+        def camera_state():
+            camera = window.viewport.view.Camera()
+            return (camera.Center().Coord(), camera.Eye().Coord(), camera.Up().Coord(),
+                    camera.Scale(), camera.ProjectionType())
+        before_camera = camera_state()
         window.project_path = str(tmp_path / 'kept.ima-project')
         window.dirty = False
         new_source = write_step(compound([plate(x=30), plate(z=5)]), tmp_path / 'new.step')
@@ -229,8 +236,101 @@ def test_failed_metadata_commit_restores_viewer_measurements_and_scene(qt_app, t
         assert window.import_progress.property('state') == 'failed'
         assert window.document is original and window.viewport.document is original
         assert window.viewport.scene.snapshot() == before
+        assert camera_state() == before_camera
         assert window.view_tools.measurements == [result]
         assert window.project_path == str(tmp_path / 'kept.ima-project') and not window.dirty
+    finally:
+        close_window(window)
+
+
+def test_engineering_overlays_follow_section_enable_and_exit(qt_app, tmp_path):
+    window, document = window_with_plate(qt_app, tmp_path)
+    window.show()
+    QTest.qWait(150)
+    try:
+        viewport = window.viewport
+        body = document.project.bodies[0]
+        viewport.highlight_faces(body.id, [6])
+        viewport.show_path((5, 5, 2), (15, 5, 2))
+        def clips():
+            return [actor.ClipPlanes().Size() if actor.ClipPlanes() is not None else 0
+                    for actor in viewport.overlays]
+        assert clips() == [0, 0]
+        viewport.scene.configure_section(enabled=True, normal=(1, 0, 0), fraction=.5,
+                                         show_plane=False, show_gizmo=False)
+        assert clips() == [1, 1]
+        viewport.scene.disable_section()
+        assert clips() == [0, 0]
+        viewport.scene.configure_section(enabled=True)
+        viewport.highlight_faces(body.id, [6])
+        viewport.scene.disable_section()
+        assert clips() == [0]
+    finally:
+        close_window(window)
+
+
+def test_load_arrows_and_owned_paths_follow_continuous_explosion(qt_app, tmp_path):
+    from ima.application.service import ApplicationService
+    from ima.ui.main_window import MainWindow
+    from tests.cad_fixtures import compound
+    document = ApplicationService().import_step(write_step(compound([plate(), plate(x=40, z=5)]), tmp_path / 'loads.step'))
+    window = MainWindow(automated=True)
+    window.set_document(document)
+    window.show()
+    QTest.qWait(150)
+    try:
+        body = document.project.bodies[0]
+        body.settings.load = {'face_ids': [6], 'direction': [0, 0, 1]}
+        before = deepcopy(document.project.to_dict())
+        viewport = window.viewport
+        viewport.show_loads(body)
+        assert len(viewport.overlays) == 4
+        for percent in (23, 70, 0):
+            viewport.scene.set_explosion(percent)
+            offset = viewport.scene.offset(body.id)
+            assert all(actor.LocalTransformation().TranslationPart().Coord() == pytest.approx(offset)
+                       for actor in viewport.overlays)
+            viewport.show_loads(body)
+            viewport.show_path((5, 5, 0), (5, 5, 2), body_id=body.id)
+            assert len(viewport.overlays) == 5
+            assert all(actor.LocalTransformation().TranslationPart().Coord() == pytest.approx(offset)
+                       for actor in viewport.overlays)
+        assert document.project.to_dict() == before
+    finally:
+        close_window(window)
+
+
+def test_minimum_splitter_layout_routes_cube_clicks_with_card_open(qt_app, tmp_path):
+    from OCP.AIS import AIS_ViewCubeOwner
+    window, document = window_with_plate(qt_app, tmp_path)
+    window.resize(1120, 740)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    QTest.qWait(150)
+    try:
+        window.main_split.setSizes([500, 1, 500])
+        window.view_tools.open_tool('measure')
+        qt_app.processEvents()
+        viewport = window.viewport
+        ratio = viewport.devicePixelRatioF()
+        owners = {}
+        for y in range(8, 200, 4):
+            for x in range(max(0, viewport.width() - 200), viewport.width(), 4):
+                viewport.context.MoveTo(round(x * ratio), round(y * ratio), viewport.view, False)
+                owner = viewport.context.DetectedOwner()
+                if isinstance(owner, AIS_ViewCubeOwner):
+                    point = QPoint(x, y)
+                    assert qt_app.widgetAt(viewport.mapToGlobal(point)) is viewport
+                    owners.setdefault(owner.MainOrientation().name, []).append(point)
+        assert owners
+        points = owners['V3d_Zpos']
+        cx, cy = sum(p.x() for p in points) / len(points), sum(p.y() for p in points) / len(points)
+        point = min(points, key=lambda p: (p.x() - cx)**2 + (p.y() - cy)**2)
+        before = viewport.view.Camera().Direction().Coord()
+        QTest.mouseClick(qt_app.widgetAt(viewport.mapToGlobal(point)), Qt.LeftButton, pos=point)
+        assert viewport.view.Camera().Direction().Coord() != before
+        assert viewport.view.Camera().Direction().Coord() == pytest.approx((0, 0, -1))
     finally:
         close_window(window)
 
