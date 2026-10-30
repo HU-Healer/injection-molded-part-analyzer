@@ -18,6 +18,9 @@ ima = "ima.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+ima = ["resources/icons/*.png", "resources/icons/*.ico", "resources/icons/*.json"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]

@@ -33,8 +33,8 @@ def main(argv=None):
     from PySide6.QtWidgets import QApplication
     from ima.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
-    app.setOrganizationName("Healer")
-    app.setApplicationName("InjectionPartAnalyzer")
+    from ima.ui.app_identity import configure_application
+    configure_application(app)
     window = MainWindow(automated=bool(args.smoke_dir or args.verify_import))
     window.show()
     if args.verify_import:

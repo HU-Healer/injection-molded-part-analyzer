@@ -21,6 +21,7 @@ from ima.ui.panels.load_panel import LoadPanel
 from ima.ui.panels.results_panel import ResultsPanel
 from ima.ui.theme import STYLE
 from ima import __version__
+from ima.ui.app_identity import application_icon
 
 
 class MainWindow(QMainWindow):
@@ -30,6 +31,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, service=None, automated=False, import_cache_root=None):
         super().__init__()
+        self.setWindowIcon(application_icon())
         self.service = service or ApplicationService()
         self.automated = automated
         self.document = None
