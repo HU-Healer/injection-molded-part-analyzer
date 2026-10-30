@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "version": "0.3.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "import_timings_s": {
+    "properties_s": 0.01273729998501949,
+    "fingerprints_s": 0.0033107999770436436,
+    "enumeration_s": 0.0002998000127263367,
+    "source_read_s": 0.01845319999847561,
+    "read_file_s": 0.005509099981281906,
+    "transfer_s": 0.014462699997238815,
+    "reader_total_s": 0.0546815000125207,
+    "mesh_s": 0.008747899992158636,
+    "draft_candidates_s": 0.010997199977282435,
+    "triangles": 1706,
+    "cache_write_s": 0.8065974999917671,
+    "cache_read_s": 0.010321600013412535,
+    "max_body_cache_read_s": 0.0017114999936893582,
+    "display_s": 0.0011575999960768968,
+    "selection_s": 0.00033010003971867263,
+    "max_display_call_s": 0.0008042999834287912,
+    "max_selection_call_s": 0.0002617000136524439,
+    "commit_display_s": 0.06552769997506402,
+    "ui_metadata_s": 0.11724299998604693,
+    "ui_import_total_s": 2.0541460000094958
+  },
+  "import_heartbeat_ms": {
+    "ticks": 93,
+    "max": 99.797,
+    "p95": 25.194
+  },
+  "elapsed_s": 3.996,
+  "objects": 3,
+  "faces": 42,
+  "bodies": [
+    {
+      "name": "壳体（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        20.0
+      ],
+      "features": 6,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "盖板（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        2.0
+      ],
+      "features": 0,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "参考平面（无物理厚度）",
+      "kind": "surface",
+      "dimensions_mm": [
+        90.0,
+        60.0,
+        0.0
+      ],
+      "features": 0,
+      "thickness_status": null,
+      "calculation_status": null
+    }
+  ],
+  "project": "synthetic.ima-project",
+  "report": "report.html",
+  "model_image": "model.png"
+}
