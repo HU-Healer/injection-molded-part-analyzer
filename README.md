@@ -2,13 +2,15 @@
 
 当前阶段：**首版 B 的 Windows 可运行预览已发布，真实 STEP 均衡工作台、保存恢复与报告已接通**。
 
-软件版本：0.3.2-preview。更新日期：2026-10-29。全部时间按 Asia/Shanghai 记录。
+软件版本：0.3.3-preview。更新日期：2026-10-30。全部时间按 Asia/Shanghai 记录。
 
 ## 启动与验证
 
-Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.2-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.3-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
 
-[下载 0.3.2-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.2-preview/InjectionPartAnalyzer-0.3.2-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.2-preview)（私有仓库，需要已授权账户）。
+[下载 0.3.3-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.3-preview/InjectionPartAnalyzer-0.3.3-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.3-preview)（私有仓库，需要已授权账户）。
+
+0.3.3 新增中文视图立方体、精确CAD测量与标注、爆炸滑条、可拖动剖切平面、分层模型属性和A折线M应用图标。显示操作保持原几何、面编号和工程设置；质量需要明确密度与来源，开放曲面不冒充封闭体积或物理壁厚。504项源码回归通过，独立EXE与ZIP实际解压版的工程流程、查看工具和同一本机实际输入复验均通过；服务端附件大小与SHA256已核对。详见[0.3.3交付记录](docs/21-0.3.3预览版交付.md)，[0.3.2恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.2-preview)继续保留。
 
 0.3.2 修复部分模型在88%处因原生位置/解析轴重建而被缓存校验误拒；保留严格的源拓扑、面序、参数、文件哈希和源项目恢复校验。导入区改为有边界的状态卡片与22px进度条，失败显示明确标题、错误色和中止位置，停止计时并支持重试。已用用户提供的同一输入在本机验证完整导入、实际选面和保存恢复；输入及详细记录不公开。见 [缓存与进度修复](docs/16-缓存往返校验与导入状态修复.md)。
 
@@ -16,7 +18,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.2-preview/注塑零�
 
 已接通真实 STEP/XDE 多实体与曲面、原生旋转/缩放/拾取、独立分析范围、材料/载荷/支承、材料内壁厚采样、特征候选与人工覆盖、带来源的规则参考、限定梁/卡扣模板、项目保存恢复及 HTML/JSON 报告。
 
-源代码安装：Python 3.12 x64，运行 `scripts/install.ps1 -Python 'python.exe完整路径'`。全量测试：`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp artifacts/pytest`。构建：`scripts/build.ps1`；独立包实测：`scripts/verify-package.ps1`。
+源代码安装：Python 3.12 x64，运行 `scripts/install.ps1 -Python 'python.exe完整路径'`。全量测试：Windows交互桌面先设`IMA_NATIVE_GUI_TESTS=1`和`IMA_VIEWER_VERIFICATION_TESTS=1`，再运行`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp artifacts/pytest`。构建：`scripts/build.ps1`；独立包实测：`scripts/verify-package.ps1`，`-ViewerChecks`检查合成查看工具，详细命令见使用说明。
 
 详细流程见 [使用说明](docs/11-使用说明.md)，实际验证与限制见 [验证记录](docs/12-验证记录.md)，最新版本与恢复点见 [开发进度](docs/09-开发进度.md)。预览版的法向壁厚是采样估计，自动特征和制造规则需人工复核；工程结论仅限明确的等效模型与匹配条件。真实项目和独立干净 Windows 机器验收仍需进行。
 
@@ -41,6 +43,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.2-preview/注塑零�
 | [开发进度](docs/09-开发进度.md) | 实际命令、提交同步、交付路径与限制 |
 | [使用说明](docs/11-使用说明.md) | 启动、六步骤、保存恢复与能力边界 |
 | [验证记录](docs/12-验证记录.md) | 已执行基准、原生窗口与独立包验证 |
+| [0.3.3交付记录](docs/21-0.3.3预览版交付.md) | 新包、源SHA、验证、哈希、恢复标签和服务端附件回执 |
 
 ## 当前约定
 
