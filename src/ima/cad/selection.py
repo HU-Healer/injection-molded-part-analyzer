@@ -1,0 +1,199 @@
+"""Stable, exact B-rep selections in the original assembly coordinates.
+
+Faces retain BodyGeometry's F1-based order. Edges and vertices use OCCT's
+unique topology maps, also starting at 1; a body uses index 0. Display meshes
+and view/explosion transforms must never be passed into this module.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+from OCP.BRep import BRep_Tool
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeVertex
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.BRepClass import BRepClass_FaceClassifier
+from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON
+from OCP.TopExp import TopExp
+from OCP.TopTools import TopTools_IndexedMapOfShape
+from OCP.TopoDS import TopoDS
+from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
+
+from ima.cad.topology import bounds
+
+
+@dataclass(frozen=True)
+class GeometryPick:
+    body_id: str
+    kind: str
+    index: int = 0
+    point: tuple[float, float, float] | None = None
+
+
+def _xyz(value, label="点坐标") -> tuple[float, float, float]:
+    try:
+        coordinates = tuple(float(item) for item in value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{label}必须是三个有限数值") from None
+    if len(coordinates) != 3 or not all(math.isfinite(item) for item in coordinates):
+        raise ValueError(f"{label}必须是三个有限数值")
+    return coordinates
+
+
+def _body_geometry(document, body_id):
+    body = next((body for body in document.project.bodies if body.id == body_id), None)
+    geometry = document.geometries.get(body_id)
+    if body is None or geometry is None or geometry.shape.IsNull():
+        raise ValueError("对象引用已失效，请重新选择")
+    return body, geometry
+
+
+def _tolerance(geometry):
+    box = bounds(geometry.shape)
+    diagonal = math.dist(box[:3], box[3:])
+    return max(1e-7, diagonal * 1e-9)
+
+
+def _unique_shapes(shape, kind):
+    mapping = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(shape, kind, mapping)
+    return [mapping.FindKey(index) for index in range(1, mapping.Extent() + 1)]
+
+
+def subshapes(geometry, kind):
+    """Return native shapes; list position + 1 is the public subshape index."""
+    if kind == "body":
+        return [geometry.shape]
+    if kind in {"face", "point"}:
+        return list(geometry.faces)
+    if kind == "edge":
+        return [TopoDS.Edge_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_EDGE)]
+    if kind == "vertex":
+        return [TopoDS.Vertex_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_VERTEX)]
+    raise ValueError("不支持的几何选择类型")
+
+
+def _pick_shape(document, pick):
+    if not isinstance(pick, GeometryPick):
+        raise ValueError("需要有效的 CAD 几何选择")
+    _, geometry = _body_geometry(document, pick.body_id)
+    if type(pick.index) is not int:
+        raise ValueError("几何编号必须为整数")
+    shapes = subshapes(geometry, pick.kind)
+    if pick.kind == "body":
+        if pick.index != 0:
+            raise ValueError("对象编号必须为 0")
+        return geometry, geometry.shape
+    if not 1 <= pick.index <= len(shapes):
+        raise ValueError("几何编号或引用已失效，请重新选择")
+    return geometry, shapes[pick.index - 1]
+
+
+def _on_shape_point(shape, xyz, tolerance, *, face=False):
+    point = gp_Pnt(*_xyz(xyz))
+    vertex = BRepBuilderAPI_MakeVertex(point).Vertex()
+    distance = BRepExtrema_DistShapeShape(vertex, shape)
+    distance.Perform()
+    if not distance.IsDone() or not distance.NbSolution() or distance.Value() > tolerance:
+        raise ValueError("点必须位于所选原生几何上；面点必须在修剪面内和 CAD 表面上")
+    exact = distance.PointOnShape2(1)
+    if face and BRepClass_FaceClassifier(TopoDS.Face_s(shape), exact, tolerance).State() not in (TopAbs_IN, TopAbs_ON):
+        raise ValueError("点不在所选修剪面内")
+    return exact
+
+
+def point_for_pick(document, pick):
+    """Return a verified native point, never a face/edge centroid guess."""
+    geometry, shape = _pick_shape(document, pick)
+    tolerance = _tolerance(geometry)
+    if pick.kind == "vertex":
+        exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
+        if pick.point is not None and exact.Distance(gp_Pnt(*_xyz(pick.point))) > tolerance:
+            raise ValueError("点坐标与原生顶点不一致")
+        return tuple(exact.Coord())
+    if pick.point is None:
+        raise ValueError("需要选择确切的 CAD 面点或原生顶点")
+    if pick.kind == "body":
+        # A point inside a solid has zero distance to the solid set; explicitly
+        # require its boundary rather than accepting an arbitrary interior point.
+        for face in geometry.faces:
+            try:
+                return tuple(_on_shape_point(face, pick.point, tolerance, face=True).Coord())
+            except ValueError:
+                continue
+        raise ValueError("点不在对象的 CAD 表面上")
+    return tuple(_on_shape_point(shape, pick.point, tolerance,
+                                face=pick.kind in {"face", "point"}).Coord())
+
+
+def resolve_pick(document, pick):
+    """Resolve a stable pick into a native shape, validating attached points."""
+    _, shape = _pick_shape(document, pick)
+    if pick.kind == "point":
+        return BRepBuilderAPI_MakeVertex(gp_Pnt(*point_for_pick(document, pick))).Vertex()
+    if pick.point is not None:
+        point_for_pick(document, pick)
+    return shape
+
+
+def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_point=None):
+    """Resolve a half ray to exact CAD geometry in original assembly space.
+
+    Face/point/body picks use trimmed B-rep ray intersections. An edge pick is
+    the closest exact point on its trimmed curve to the half ray; vertex picks
+    return the native vertex. The caller supplies the target topology index.
+    An optional original-coordinate predicate can discard clipped-away points;
+    face/body intersections are tested nearest-first, without display coupling.
+    """
+    pick = GeometryPick(body_id, kind, index)
+    geometry, shape = _pick_shape(document, pick)
+    start = gp_Pnt(*_xyz(origin, "射线起点"))
+    direction = _xyz(direction, "射线方向")
+    if math.hypot(*direction) < 1e-12:
+        raise ValueError("射线方向退化，无法拾取")
+    ray = gp_Lin(start, gp_Dir(*direction))
+    box = bounds(geometry.shape)
+    reach = max(start.Distance(gp_Pnt(*box[:3])), start.Distance(gp_Pnt(*box[3:]))) + math.dist(box[:3], box[3:]) + 1.0
+    tolerance = _tolerance(geometry)
+    if kind == "vertex":
+        exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
+    elif kind == "edge":
+        ray_edge = BRepBuilderAPI_MakeEdge(ray, 0.0, reach).Edge()
+        distance = BRepExtrema_DistShapeShape(shape, ray_edge)
+        distance.Perform()
+        if not distance.IsDone() or not distance.NbSolution():
+            raise ValueError("射线无法定位所选 CAD 边上的点")
+        exact = distance.PointOnShape1(1)
+    else:
+        intersection = IntCurvesFace_ShapeIntersector()
+        intersection.Load(shape, tolerance)
+        intersection.Perform(ray, 0.0, reach)
+        hits = [i for i in range(1, intersection.NbPnt() + 1)
+                if intersection.WParameter(i) >= 0] if intersection.IsDone() else []
+        hits.sort(key=intersection.WParameter)
+        if accept_point is not None:
+            hits = [i for i in hits if accept_point(tuple(intersection.Pnt(i).Coord()))]
+        if not hits:
+            raise ValueError("射线没有命中所选修剪 CAD 面；请重新选择")
+        exact = intersection.Pnt(hits[0])
+    if kind in {"edge", "vertex"} and accept_point is not None and not accept_point(tuple(exact.Coord())):
+        raise ValueError("射线定位的 CAD 点在当前剖切下不可见；请重新选择")
+    result = GeometryPick(body_id, kind, index, tuple(exact.Coord()))
+    resolve_pick(document, result)
+    return result
+
+
+def closed_solid_status(body, geometry):
+    """Conservative prerequisite shared by volume, mass and local thickness."""
+    if body.kind != "solid":
+        return False, "开放壳或曲面不是有效封闭实体"
+    if not body.valid or not BRepCheck_Analyzer(geometry.shape).IsValid():
+        return False, "对象 B-rep 无效，不能计算封闭实体体积或物理厚度"
+    if len(_unique_shapes(geometry.shape, TopAbs_SOLID)) != 1:
+        return False, "仅支持单个有效封闭实体"
+    shells = _unique_shapes(geometry.shape, TopAbs_SHELL)
+    if not shells or any(not BRep_Tool.IsClosed_s(shell) for shell in shells):
+        return False, "对象存在开放边界，不是有效封闭实体"
+    return True, ""
