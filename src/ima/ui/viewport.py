@@ -2,7 +2,7 @@
 import ctypes
 import math
 import time
-from PySide6.QtCore import Qt, Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer, QEvent
 from PySide6.QtWidgets import QWidget
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_TOTP_RIGHT_LOWER
 from OCP.OpenGl import OpenGl_GraphicDriver
@@ -53,17 +53,18 @@ class CadViewport(QWidget):
         self._navigation_press = None
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
+        self._shutdown = False
 
     def paintEngine(self):
         return None
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self.context is None:
+        if self.context is None and not self._shutdown:
             QTimer.singleShot(0, self._initialize)
 
     def _initialize(self):
-        if self.context is not None:
+        if self.context is not None or self._shutdown:
             return
         try:
             ctypes.pythonapi.PyCapsule_New.restype = ctypes.py_object
@@ -87,12 +88,56 @@ class CadViewport(QWidget):
             self.view.TriedronDisplay(Aspect_TOTP_RIGHT_LOWER, Quantity_Color(Quantity_NOC_GRAY50), 0.08, V3d_ZBUFFER)
             self.view.MustBeResized()
             self.cube.install()
+            handle = self.window().windowHandle()
+            if handle is not None:
+                handle.screenChanged.connect(self._refresh_cube_scale)
             if self.document:
                 self.set_document(self.document)
             self.view.Redraw()
             self.initialized.emit()
         except Exception as error:
             self.error.emit(f"三维显示初始化失败：{error}")
+
+    def shutdown(self):
+        """Release WGL objects while Qt still owns a valid native HWND.
+
+        Qt close/hide alone leaves Python QObject cycles alive until a later
+        GC; native GL destructors must run before their window disappears.
+        """
+        if self._shutdown:
+            return
+        self._shutdown = True
+        self.preparation.cancel()
+        native_view, self.view = self.view, None
+        self._retired.clear()
+        self._rollback = None
+        self.document = None
+        self.actors.clear()
+        self.overlays.clear()
+        self.scene.bind_document(reset=True)
+        if self.context is not None:
+            self.context.RemoveAll(False)
+        if native_view is not None:
+            native_view.Remove()
+        native_view = None
+        self.cube.cube = None
+        self.context = None
+        self.viewer = None
+        self.native_window = None
+        self.driver = None
+
+    def _refresh_cube_scale(self, *_):
+        if self.view and not self._shutdown:
+            self.cube.update_scale()
+
+    def closeEvent(self, event):
+        self.shutdown()
+        super().closeEvent(event)
+
+    def event(self, event):
+        if event.type() == QEvent.DevicePixelRatioChange and getattr(self, 'view', None):
+            self._refresh_cube_scale()
+        return super().event(event)
 
     def set_document(self, document):
         self.document = document
@@ -320,6 +365,7 @@ class CadViewport(QWidget):
     def resizeEvent(self, event):
         if self.view:
             self.view.MustBeResized()
+            self._refresh_cube_scale()
             self.view.Redraw()
 
     def _xy(self, event):

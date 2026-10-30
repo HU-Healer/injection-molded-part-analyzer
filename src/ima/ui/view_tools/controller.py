@@ -28,6 +28,7 @@ class ViewToolsController(QObject):
         self.measurement_tool = None
         self.pending = []
         self.measurements = []
+        self._batches = []
         self.current_pick = None
         self.busy = False
         panel = self.overlay
@@ -81,6 +82,32 @@ class ViewToolsController(QObject):
             self.cancel_selection()
         self.overlay.toolbar.setEnabled(not busy)
         self.overlay.card.setEnabled(not busy)
+        if not busy and self.active_tool == 'properties':
+            self.configure_property_selection()
+
+    def shutdown(self):
+        self.close_panel()
+        self.clear_measurements()
+        self.overlay.toolbar.hide()
+
+    def snapshot(self):
+        return {'measurements': tuple(self.measurements), 'batches': tuple(self._batches),
+                'pick': self.current_pick, 'active_tool': self.active_tool,
+                'panel_open': self.overlay.card.isVisible()}
+
+    def restore(self, state):
+        self.clear_measurements()
+        self.measurements.extend(state['measurements'])
+        self._batches.extend(state['batches'])
+        for batch in self._batches:
+            self.annotations.add_results(batch)
+        self.current_pick = state['pick']
+        self.render_measurements()
+        if state['panel_open'] and state['active_tool']:
+            self.active_tool = state['active_tool']
+            self.overlay.show_tool(self.active_tool)
+            if self.active_tool == 'properties':
+                self.configure_property_selection()
 
     def open_tool(self, name):
         if self.busy:
@@ -183,6 +210,7 @@ class ViewToolsController(QObject):
     def clear_measurements(self):
         self.pending.clear()
         self.measurements.clear()
+        self._batches.clear()
         self.annotations.clear()
         self.overlay.measurement_text.setPlainText('')
 
@@ -199,6 +227,7 @@ class ViewToolsController(QObject):
                 return
             results = measure(self.document, self.measurement_tool, self.pending)
             self.measurements.extend(results)
+            self._batches.append(tuple(results))
             self.annotations.clear_pending()
             self.annotations.add_results(results)
             self.render_measurements()

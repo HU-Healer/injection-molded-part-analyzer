@@ -11,7 +11,7 @@ import os
 import sys
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
@@ -110,9 +110,16 @@ def native_cube(qt_app):
     yield host
     host.context.RemoveAll(False)
     host.view.Remove()
+    # Release the complete OCCT chain before Qt destroys its HWND; the
+    # controller <-> viewport cycle must not defer WGL teardown until later GC.
     host.view = None
+    host.context = None
+    host.viewer = None
+    host.native_window = None
+    host.driver = None
     host.close()
     host.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     qt_app.processEvents()
 
 
@@ -365,3 +372,48 @@ def test_top_and_bottom_labels_are_upright_and_keep_up_on_projection_change(nati
     for perspective in (True, False):
         host.cube.set_projection(perspective)
         assert camera.Up().Coord() == pytest.approx(expected_up)
+
+
+def test_existing_cube_tracks_changed_dpr_without_replacement_or_camera_change(native_cube, monkeypatch):
+    host = native_cube
+    install_cube(host)
+    host.cube.standard_view((0, -1, 0))
+    cube = host.cube.cube
+    camera = host.view.Camera()
+    before = camera.Center().Coord(), camera.Scale(), camera.Direction().Coord(), camera.Up().Coord()
+    initial_ratio = host.devicePixelRatioF()
+    # Qt has no API for moving a real test window to a synthetic second
+    # monitor. Only the reported DPI boundary is substituted; OCCT's actor,
+    # presentation, selection, camera and native window remain real.
+    for ratio in (initial_ratio * 2, initial_ratio):
+        monkeypatch.setattr(host, "devicePixelRatioF", lambda: ratio)
+        host.cube.update_scale()
+        assert host.cube.cube is cube
+        assert cube.Size() == pytest.approx(68 * ratio)
+        assert cube.FontHeight() == pytest.approx(17 * ratio)
+        assert cube.BoxEdgeMinSize() == pytest.approx(6 * ratio)
+        assert cube.BoxCornerMinSize() == pytest.approx(8 * ratio)
+        offset = cube.TransformPersistence().Offset2d()
+        assert (offset.x(), offset.y()) == (round(98 * ratio), round(98 * ratio))
+        width, height = host.native_window.Size()
+        host.context.MoveTo(width - offset.x() + round(20 * ratio), offset.y(), host.view, False)
+        owner = host.context.DetectedOwner()
+        assert isinstance(owner, AIS_ViewCubeOwner)
+        assert orientation_direction(owner.MainOrientation()) == (0, -1, 0)
+        after = camera.Center().Coord(), camera.Scale(), camera.Direction().Coord(), camera.Up().Coord()
+        for actual, expected in zip(after, before):
+            assert actual == pytest.approx(expected)
+
+
+def test_cube_click_tolerance_is_eight_logical_pixels_after_dpr_change(native_cube, monkeypatch):
+    host = native_cube
+    install_cube(host)
+    host.cube.standard_view((0, -1, 0.1))
+    initial_ratio = host.devicePixelRatioF()
+    monkeypatch.setattr(host, "devicePixelRatioF", lambda: initial_ratio * 2)
+    offset = host.cube.cube.TransformPersistence().Offset2d()
+    width, height = host.native_window.Size()
+    x, y = width - offset.x(), offset.y()
+    assert host.cube.handle_press(x, y)
+    assert host.cube.handle_release(x + round(6 * host.devicePixelRatioF()), y)
+    assert host.view.Camera().Direction().Coord() == pytest.approx((0, 1, 0))

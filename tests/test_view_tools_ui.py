@@ -5,6 +5,7 @@ import math
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtGui import QImage
 
 from tests.cad_fixtures import plate, write_step
 
@@ -82,5 +83,126 @@ def test_properties_card_and_busy_do_not_edit_model(qt_app, tmp_path):
         tools.set_busy(False)
         assert tools.overlay.toolbar.isEnabled()
         assert doc.project.to_dict() == before
+    finally:
+        close_window(window)
+
+
+def test_close_releases_native_resources_before_qt_window_is_destroyed(qt_app, tmp_path):
+    window, doc = window_with_plate(qt_app, tmp_path)
+    window.show()
+    QTest.qWait(150)
+    assert window.viewport.view is not None
+    close_window(window)
+    assert window.viewport.view is None
+    assert window.viewport.context is None
+    assert not window.viewport.actors and not window.viewport._retired
+    # Queued initialization/retirement must not recreate a renderer after close.
+    qt_app.processEvents()
+    assert window.viewport.view is None
+
+
+def test_standalone_viewport_close_also_releases_native_context(qt_app):
+    from ima.ui.viewport import CadViewport
+    viewport = CadViewport()
+    viewport.resize(500, 350)
+    viewport.show()
+    QTest.qWait(120)
+    assert viewport.view is not None
+    viewport.close()
+    assert viewport.view is None and viewport.context is None
+
+
+def measured_top(window):
+    window.viewport.standard_view((0, 0, 1))
+    window.view_tools.start_measurement('point_distance')
+    for point in ((5., 5., 2.), (15., 5., 2.)):
+        x, y = window.viewport.view.Convert(*point)
+        ratio = window.viewport.devicePixelRatioF()
+        QTest.mouseClick(window.viewport, Qt.LeftButton, pos=QPoint(round(x / ratio), round(y / ratio)))
+    assert len(window.view_tools.measurements) == 1
+    return window.view_tools.measurements[0]
+
+
+def orange_pixels(path):
+    image = QImage(str(path)).convertToFormat(QImage.Format_RGBA8888)
+    assert not image.isNull()
+    raw = bytes(image.constBits())
+    return sum(r > 100 and 20 < g < 130 and b < 70 for r, g, b in zip(raw[0::4], raw[1::4], raw[2::4]))
+
+
+def test_measurement_marks_follow_object_visibility_and_clip(qt_app, tmp_path):
+    window, doc = window_with_plate(qt_app, tmp_path)
+    window.show()
+    QTest.qWait(150)
+    try:
+        result = measured_top(window)
+        before = tmp_path / 'annotation-visible.png'
+        window.viewport.dump(before)
+        assert orange_pixels(before) > 20
+        window._visible(doc.project.bodies[0].id, False)
+        hidden = tmp_path / 'annotation-hidden.png'
+        window.viewport.dump(hidden)
+        assert orange_pixels(hidden) == 0
+        assert window.view_tools.measurements == [result]
+        window._visible(doc.project.bodies[0].id, True)
+        visible = tmp_path / 'annotation-restored.png'
+        window.viewport.dump(visible)
+        assert orange_pixels(visible) > 20
+        window.viewport.scene.configure_section(enabled=True, normal=(1, 0, 0), fraction=.8, show_plane=False, show_gizmo=False)
+        clipped = tmp_path / 'annotation-clipped.png'
+        window.viewport.dump(clipped)
+        assert orange_pixels(clipped) == 0
+    finally:
+        close_window(window)
+
+
+def test_failed_metadata_commit_restores_viewer_measurements_and_scene(qt_app, tmp_path, monkeypatch):
+    from tests.test_import_ui_progress import wait_import
+    from tests.cad_fixtures import compound
+    window, original = window_with_plate(qt_app, tmp_path)
+    window.show()
+    QTest.qWait(150)
+    try:
+        result = measured_top(window)
+        window.view_tools.cancel_selection()
+        window.viewport.scene.configure_section(enabled=True, normal=(0, 1, 0), fraction=.3, show_plane=False, show_gizmo=False)
+        before = window.viewport.scene.snapshot()
+        window.project_path = str(tmp_path / 'kept.ima-project')
+        window.dirty = False
+        new_source = write_step(compound([plate(x=30), plate(z=5)]), tmp_path / 'new.step')
+        update = window._update_analyze_label
+        def fail_new_metadata():
+            if window.document is not original:
+                raise ValueError('合成元数据提交失败')
+            update()
+        monkeypatch.setattr(window, '_update_analyze_label', fail_new_metadata)
+        wait_import(window, lambda: window.load_path(new_source))
+        assert window.import_progress.property('state') == 'failed'
+        assert window.document is original and window.viewport.document is original
+        assert window.viewport.scene.snapshot() == before
+        assert window.view_tools.measurements == [result]
+        assert window.project_path == str(tmp_path / 'kept.ima-project') and not window.dirty
+    finally:
+        close_window(window)
+
+
+def test_material_density_requires_explicit_source_and_enables_mass(qt_app, tmp_path):
+    from ima.cad.model_properties import properties
+    window, doc = window_with_plate(qt_app, tmp_path)
+    try:
+        panel = window.panel_widgets[1]
+        assert 'density_g_cm3' in panel.fields and 'density_source' in panel.fields
+        assert properties(doc, window.current_body_id)['mass_g'] is None
+        panel.fields['density_g_cm3'].setText('.9')
+        panel.fields['density_source'].setText('合成验证密度，不是材料推荐值')
+        panel.apply()
+        assert properties(doc, window.current_body_id)['mass_g'] == pytest.approx(.36)
+        panel.set_body(window.current_body)
+        assert float(panel.fields['density_g_cm3'].text()) == .9
+        before = deepcopy(window.current_body.settings.material)
+        panel.fields['density_source'].clear()
+        with pytest.raises(ValueError, match='密度来源'):
+            panel.apply()
+        assert window.current_body.settings.material == before
     finally:
         close_window(window)

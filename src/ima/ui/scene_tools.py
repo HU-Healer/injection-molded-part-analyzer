@@ -97,7 +97,15 @@ class SceneTools(QObject):
 
     def bind_document(self, reset=True):
         """Rebuild against the viewport's current document; never own geometry."""
-        self._remove_section_display()
+        if reset:
+            self._remove_section_display()
+        else:
+            self._remove_section_helpers()
+            current_actors = tuple(self.viewport.actors.values())
+            for actor in self._clipped[:]:
+                if actor not in current_actors:
+                    actor.RemoveClipPlane(self._clip)
+                    self._clipped.remove(actor)
         self._prepare_explosion()
         if reset:
             self.explosion_percent = 0.0
@@ -106,8 +114,8 @@ class SceneTools(QObject):
         elif len(self._directions) < 2:
             self.explosion_percent = 0.0
         self._apply_explosion()
-        if self.section.enabled:
-            self._position_from_fraction(preserve_tangent=not reset)
+        if self.section.enabled and self._plane_origin is None:
+            self._position_from_fraction()
         self._sync_section()
         self._redraw()
         self.changed.emit()
@@ -182,14 +190,20 @@ class SceneTools(QObject):
 
     def display_bbox(self):
         """Bounds for FitAll include only visible source models plus AIS offsets."""
-        bodies = [body for body in self._bodies() if body.visible and self._valid_box(body.bbox)]
+        return self._model_bbox(visible_only=True)
+
+    def _model_bbox(self, *, visible_only=False):
+        bodies = [body for body in self._bodies()
+                  if (body.visible or not visible_only) and self._valid_box(body.bbox)]
         if not bodies:
             return None
         box = [min(body.bbox[i] + self.offset(body.id)[i] for body in bodies) for i in range(3)]
         return box + [max(body.bbox[i + 3] + self.offset(body.id)[i] for body in bodies) for i in range(3)]
 
     def _projection(self, normal):
-        box = self.display_bbox()
+        # Section controls use the complete assembly in display coordinates.
+        # Visibility belongs to fitting/rendering and cannot move a world plane.
+        box = self._model_bbox()
         if box is None:
             return None
         low = sum(normal[i] * box[i if normal[i] >= 0 else i + 3] for i in range(3))
@@ -197,23 +211,26 @@ class SceneTools(QObject):
         centre = tuple((box[i] + box[i + 3]) / 2 for i in range(3))
         return low, high, centre
 
-    def _position_from_fraction(self, preserve_tangent=False):
+    def _position_from_fraction(self):
         projection = self._projection(self.section.normal)
         if projection is None:
             self._plane_origin = None
             return
         low, high, centre = projection
-        reference = self._plane_origin if preserve_tangent and self._plane_origin is not None else centre
         target = low + self.section.fraction * (high - low)
-        distance = sum(reference[i] * self.section.normal[i] for i in range(3))
+        distance = sum(centre[i] * self.section.normal[i] for i in range(3))
         delta = target - distance
         if abs(delta) <= max(abs(target), abs(distance), 1.0) * 1e-14:
-            self._plane_origin = reference
+            self._plane_origin = centre
         else:
-            self._plane_origin = tuple(reference[i] + delta * self.section.normal[i] for i in range(3))
+            self._plane_origin = tuple(centre[i] + delta * self.section.normal[i] for i in range(3))
 
     def configure_section(self, **kwargs):
-        """Atomically validate numerical controls, then update the native plane."""
+        """Position inputs use all model bounds, including hidden objects.
+
+        Display and selection changes preserve the existing world origin;
+        explicit normal/fraction inputs or reset deliberately reposition it.
+        """
         state = replace(self.section, **kwargs)
         self.section = state
         if self._plane_origin is None or "normal" in kwargs or "fraction" in kwargs:
@@ -280,6 +297,9 @@ class SceneTools(QObject):
             if actor not in self._clipped:
                 actor.AddClipPlane(self._clip)
                 self._clipped.append(actor)
+        if self.display_bbox() is None:
+            self._remove_section_helpers()
+            return
         display_plane = gp_Pln(gp_Pnt(*self._plane_origin), gp_Dir(*self.section.normal))
         if self.plane_actor is None:
             # AIS_Plane.SetSize/SetColor are unsafe before a linked drawer in
@@ -322,7 +342,8 @@ class SceneTools(QObject):
         half_size = max(self._amplitude * 0.75, 0.5)
         return BRepBuilderAPI_MakeFace(plane, -half_size, half_size, -half_size, half_size).Shape()
 
-    def _remove_section_display(self):
+    def _remove_section_helpers(self):
+        """Hide controls while retaining the world plane and its native clip."""
         self._dragging = False
         if self.manipulator is not None:
             self.manipulator.Detach()
@@ -331,6 +352,9 @@ class SceneTools(QObject):
         if self.plane_actor is not None and context is not None:
             context.Remove(self.plane_actor, False)
         self.plane_actor = None
+
+    def _remove_section_display(self):
+        self._remove_section_helpers()
         if self._clip is not None:
             for actor in self._clipped:
                 actor.RemoveClipPlane(self._clip)

@@ -6,7 +6,7 @@ import importlib.util
 import math
 
 import pytest
-from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, Signal
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 from OCP.AIS import AIS_InteractiveContext, AIS_Shape
@@ -127,8 +127,18 @@ def native_view(qt_app):
     finally:
         viewport.context.RemoveAll(False)
         viewport.view.Remove()
+        # Dispose OCCT references while the native HWND is still alive. Leaving
+        # the SceneTools <-> viewport cycle to a later GC pass can release an
+        # old WGL context while the next test's driver is drawing.
+        viewport.view = None
+        viewport.context = None
+        viewport.viewer = None
+        viewport.native_window = None
+        viewport.driver = None
         viewport.close()
-        QTest.qWait(10)
+        viewport.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+        qt_app.processEvents()
 
 
 def scene(viewport):
@@ -281,10 +291,14 @@ def test_native_clip_excludes_hidden_half_from_selector_and_keeps_visible_half(n
 def _handle_point(viewport, tools, mode, axis):
     origin = tools.manipulator.Position().Location().Coord()
     cx, cy = viewport.view.Convert(*origin)
+    ratio = viewport.devicePixelRatioF()
     for radius in range(10, 125, 3):
         for angle_step in range(72):
             angle = 2 * math.pi * angle_step / 72
             x, y = round(cx + radius * math.cos(angle)), round(cy + radius * math.sin(angle))
+            # Probe the exact physical point that a QTest logical position can
+            # deliver. An unrounded boundary hit may move off the handle at 2x.
+            x, y = (round(round(value / ratio) * ratio) for value in (x, y))
             viewport.context.MoveTo(x, y, viewport.view, False)
             if (viewport.context.HasDetected() and viewport.context.DetectedInteractive() == tools.manipulator
                     and tools.manipulator.HasActiveMode() and tools.manipulator.ActiveMode() == mode

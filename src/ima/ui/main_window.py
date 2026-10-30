@@ -449,7 +449,7 @@ class MainWindow(QMainWindow):
         if not self.importer.busy:
             self.viewport.preparation.cancel()
             return
-        old = (self.document, self.current_body_id, self.project_path, self.dirty)
+        old = (self.document, self.current_body_id, self.project_path, self.dirty, self.view_tools.snapshot())
         try:
             self.viewport.commit_prepared(document)
             start = time.perf_counter()
@@ -467,6 +467,7 @@ class MainWindow(QMainWindow):
             if old[0]:
                 self.set_document(old[0], prepared=True)
                 self.select_body(old[1])
+                self.view_tools.restore(old[4])
             else:
                 self.document = None
                 self.current_body_id = None
@@ -562,4 +563,6 @@ class MainWindow(QMainWindow):
             if response != QMessageBox.Yes:
                 event.ignore()
                 return
+        self.view_tools.shutdown()
+        self.viewport.shutdown()
         event.accept()

@@ -26,17 +26,13 @@ class ViewCubeController:
         self.viewport = viewport
         self.cube = None
         self._pressed = None
+        self._pixel_ratio = None
 
     def install(self):
         if self.cube is None:
             cube = self.cube = AIS_ViewCube()
-            ratio = self.viewport.devicePixelRatioF()
             cube.SetDrawAxes(False)
-            cube.SetSize(68 * ratio)
-            cube.SetBoxEdgeMinSize(6 * ratio)
-            cube.SetBoxCornerMinSize(8 * ratio)
             cube.SetFont(TCollection_AsciiString("Microsoft YaHei"))
-            cube.SetFontHeight(17 * ratio)
             cube.SetBoxColor(Quantity_Color(0.67, 0.75, 0.82, Quantity_TOC_RGB))
             cube.SetInnerColor(Quantity_Color(0.23, 0.32, 0.41, Quantity_TOC_RGB))
             cube.SetTextColor(Quantity_Color(0.08, 0.14, 0.20, Quantity_TOC_RGB))
@@ -50,22 +46,42 @@ class ViewCubeController:
                 (V3d.V3d_Zpos, "顶"), (V3d.V3d_Zneg, "底"),
             ):
                 cube.SetBoxSideLabel(orientation, TCollection_AsciiString(label))
-            cube.SetTransformPersistence(Graphic3d_TransformPers(
-                Graphic3d_TMF_TriedronPers, Aspect_TOTP_RIGHT_UPPER,
-                Graphic3d_Vec2i(round(98 * ratio), round(98 * ratio)),
-            ))
             cube.SetInfiniteState(True)
             cube.SetAutoStartAnimation(False)
             cube.SetFixedAnimationLoop(False)
+        self.update_scale()
         self.viewport.context.Display(self.cube, 0, 0, False)
         self.viewport.view.Redraw()
+
+    def update_scale(self):
+        """Refresh physical sizes after a host resize or screen/DPI change."""
+        if self.cube is None:
+            return
+        ratio = self.viewport.devicePixelRatioF()
+        if ratio == self._pixel_ratio:
+            return
+        self._pixel_ratio = ratio
+        self.cube.SetSize(68 * ratio)
+        self.cube.SetBoxEdgeMinSize(6 * ratio)
+        self.cube.SetBoxCornerMinSize(8 * ratio)
+        self.cube.SetFontHeight(17 * ratio)
+        self.cube.SetTransformPersistence(Graphic3d_TransformPers(
+            Graphic3d_TMF_TriedronPers, Aspect_TOTP_RIGHT_UPPER,
+            Graphic3d_Vec2i(round(98 * ratio), round(98 * ratio)),
+        ))
+        if self.viewport.context.IsDisplayed(self.cube):
+            self.viewport.context.Redisplay(self.cube, False)
+            self.viewport.context.RecomputeSelectionOnly(self.cube)
+            self.viewport.view.Redraw()
 
     def ensure_visible(self):
         """Restore navigation after the host replaces all document actors."""
         if self.cube is None:
             self.install()
-        elif not self.viewport.context.IsDisplayed(self.cube):
-            self.viewport.context.Display(self.cube, 0, 0, False)
+        else:
+            self.update_scale()
+            if not self.viewport.context.IsDisplayed(self.cube):
+                self.viewport.context.Display(self.cube, 0, 0, False)
 
     def activate(self):
         """Restore native cube owners after a global selection-mode reset."""
@@ -92,7 +108,7 @@ class ViewCubeController:
         previous, px, py = pressed
         if (owner is not None
                 and owner.MainOrientation() == previous.MainOrientation()
-                and math.hypot(x - px, y - py) <= 8):
+                and math.hypot(x - px, y - py) <= 8 * self.viewport.devicePixelRatioF()):
             values = {"X": 0, "Y": 0, "Z": 0}
             for axis, sign in re.findall(r"([XYZ])(pos|neg)", owner.MainOrientation().name):
                 values[axis] = 1 if sign == "pos" else -1
