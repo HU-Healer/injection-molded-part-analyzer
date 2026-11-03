@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "selected_source_sha256": "03aecadef6c3ecb7ba2258a7b2b3cffe32ffacaed409458ebf52476a0056e470",
+  "pe_icon_sizes": [
+    {
+      "size": 16,
+      "resource_id": 1,
+      "sha256": "0238682f27988b7e83fad137a19c0d79fb632c5cc87f58ab0c382f2a70040a6b"
+    },
+    {
+      "size": 24,
+      "resource_id": 2,
+      "sha256": "e7568ac1a976301bd7ccaa5e66f724e558026c5da1a05df1b6cdc5c652428dd0"
+    },
+    {
+      "size": 32,
+      "resource_id": 3,
+      "sha256": "f3f4b4413ce9f1f4c01d90c130d36a3338da98cf5892c366a23a6b45e4ab3d35"
+    },
+    {
+      "size": 48,
+      "resource_id": 4,
+      "sha256": "ec1f529e07c7b51174a55119a06cf940b7d9d22e9d0ff79d7bbf1eadbb2c3b2a"
+    },
+    {
+      "size": 64,
+      "resource_id": 5,
+      "sha256": "245c8510c6ad47900e27258d6dc7ffdf136015216d693061e2ba93c32b58fc9b"
+    },
+    {
+      "size": 128,
+      "resource_id": 6,
+      "sha256": "a882b6f02c6aaa37da7c4c6fdafee9872362e7193a0a8379a665e05c2c185557"
+    },
+    {
+      "size": 256,
+      "resource_id": 7,
+      "sha256": "45602c4d0094a9a402c2816b06865eff98e774ed66962385c648ca58a0be8d58"
+    }
+  ],
+  "bundled_icons_match_source_manifest": true
+}

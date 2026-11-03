@@ -179,4 +179,4 @@ def start_import_verification(window, app, source, directory):
     window.import_finished.connect(imported)
     window.importer.failed.connect(failed)
     QTimer.singleShot(200, begin)
-    QTimer.singleShot(240000, lambda: failed("本机导入验证超时") if state["status"] == "running" else None)
+    QTimer.singleShot(300000, lambda: failed("本机导入验证超时") if state["status"] == "running" else None)

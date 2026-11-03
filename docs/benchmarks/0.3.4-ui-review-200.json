@@ -1,0 +1,83 @@
+{
+  "ratio": 2.0,
+  "checks": [
+    {
+      "check": "minimum viewport",
+      "passed": true,
+      "viewport": [
+        0,
+        64,
+        440,
+        310
+      ],
+      "screen": [
+        1280,
+        696
+      ]
+    },
+    {
+      "check": "fixed back/clear and scrolling",
+      "passed": true,
+      "scrollbar_maximum": 741,
+      "fixed_buttons": [
+        [
+          7,
+          15,
+          60,
+          32
+        ],
+        [
+          349,
+          15,
+          60,
+          32
+        ]
+      ]
+    },
+    {
+      "check": "native cube routing with card/nav",
+      "passed": true,
+      "owners": 13,
+      "detected_samples": 685,
+      "blocked_samples": 0
+    },
+    {
+      "check": "scrollable card confirm and stable list delete",
+      "passed": true,
+      "card_scroll_maximum": 282,
+      "remaining_record": 2
+    },
+    {
+      "check": "Chinese text, current DPI, refresh and viewport close",
+      "passed": true,
+      "label": "点到点距离: 9.99 mm",
+      "physical_text_height": 30.0,
+      "logical_close_size": [
+        18,
+        18
+      ]
+    },
+    {
+      "check": "bbox XYZ DPI",
+      "passed": true,
+      "text_heights": [
+        28.0,
+        28.0,
+        28.0
+      ],
+      "title": "原装配AABB"
+    }
+  ],
+  "stage": "bbox text",
+  "viewport": [
+    0,
+    64,
+    440,
+    310
+  ],
+  "screen": [
+    1280,
+    696
+  ],
+  "status": "passed"
+}

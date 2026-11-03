@@ -21,6 +21,27 @@ def test_cli_viewer_entry_point_is_available():
     assert callable(getattr(api(), 'start_viewer_verification', None)), 'CLI viewer QA entry point is missing'
 
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows hidden-startup native visibility')
+def test_viewer_qa_shows_its_own_hidden_native_window_for_desktop_routing(qt_app):
+    import ctypes
+    from PySide6.QtTest import QTest
+    from ima.ui.main_window import MainWindow
+    window = MainWindow(automated=True)
+    window.show()
+    QTest.qWait(100)
+    try:
+        handle = int(window.winId())
+        ctypes.windll.user32.ShowWindow(handle, 0)
+        assert window.isVisible() and not ctypes.windll.user32.IsWindowVisible(handle)
+        api().prepare_verification_window(window)
+        assert ctypes.windll.user32.IsWindowVisible(handle)
+        viewport = window.viewport
+        assert qt_app.widgetAt(viewport.mapToGlobal(viewport.rect().center())) is viewport
+    finally:
+        window.dirty = False
+        window.close()
+
+
 class ImportSignals(QObject):
     failed = Signal(str)
 
@@ -67,7 +88,7 @@ def test_cli_entry_defers_import_and_reports_the_real_launch_failure(qt_app, tmp
     assert exits == [1]
     assert window.paths == [tmp_path / 'synthetic-viewer-assembly.step']
     result = json.loads((tmp_path / 'viewer-verification.json').read_text(encoding='utf-8'))
-    assert result['status'] == 'failed' and result['version'] == '0.3.3'
+    assert result['status'] == 'failed' and result['version'] == '0.3.4'
     assert result['error'] == 'intentional import launch failure'
     assert result['workers_released_before_exit'] is True
     assert verifier.state == result
@@ -167,12 +188,12 @@ raise SystemExit(code)
     assert completed.returncode == 0, completed.stdout + '\n' + completed.stderr
     result = json.loads((tmp_path / 'viewer-verification.json').read_text(encoding='utf-8'))
     assert result['status'] == 'passed' and result['workers_released_before_exit'] is True
-    assert result['version'] == '0.3.3' and result['synthetic'] is True
+    assert result['version'] == '0.3.4' and result['synthetic'] is True
     assert len(result['screenshots']) >= 4
     assert all((tmp_path / name).stat().st_size > 1000 for name in result['screenshots'])
     assert (tmp_path / result['saved_project']).is_file()
     coverage = result['coverage']
-    assert [item['kind'] for item in coverage['worker_imports']] == ['assembly', 'restore', 'single_object']
+    assert [item['kind'] for item in coverage['worker_imports']] == ['assembly', 'restore', 'single_object', 'extended_measurement']
     assert all(item['main_window_load_path'] and item['workers_released'] for item in coverage['worker_imports'])
     assert coverage['existing_viewer']['native_face_pick'] is True
     assert coverage['existing_viewer']['source_faces_unchanged'] is True
@@ -197,3 +218,10 @@ raise SystemExit(code)
                for pick in coverage['clipped_selection']['returned_picks'])
     assert coverage['restore']['project_equal'] is True
     assert coverage['restore']['source_faces_equal'] is True
+    extended = coverage['extended_measurement']
+    assert extended['status'] == 'passed' and extended['source_faces_unchanged']
+    assert all(item['preview_then_confirm'] and item['continuous_ready'] for item in extended['operations'])
+    assert extended['records']['list_and_viewport_delete_one']
+    assert extended['smart_candidates']['explicit_choice'] == 'axis_axis'
+    assert len(extended['appearance']['four_native_combinations']) == 4
+    assert all(item['changed_pixels'] > 50 for item in extended['appearance']['pixel_differences'])

@@ -14,6 +14,7 @@ from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line, GeomAbs_Plane, GeomAbs_Cyl
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
 from OCP.TopAbs import TopAbs_IN, TopAbs_OUT
 from OCP.TopoDS import TopoDS
+from OCP.Precision import Precision
 from OCP.gp import gp_Pnt, gp_Vec, gp_Dir, gp_Lin
 
 from ima.cad.selection import GeometryPick, resolve_pick, point_for_pick, closed_solid_status, _body_geometry, _tolerance
@@ -43,6 +44,9 @@ def _count(picks, count):
 
 def _edge_length(shape, geometry):
     curve = BRepAdaptor_Curve(TopoDS.Edge_s(shape))
+    if any(not math.isfinite(value) or Precision.IsInfinite_s(value)
+           for value in (curve.FirstParameter(), curve.LastParameter())):
+        raise ValueError('所选CAD边没有有限修剪范围，不能作为有限边长或方向参考')
     length = geometry.exact_length(TopoDS.Edge_s(shape))
     if not math.isfinite(length) or length <= 1e-10:
         raise ValueError("所选边退化，无法计算长度")
@@ -140,9 +144,28 @@ def _local_thickness(document, pick):
     raise ValueError("无法确认所选点的实体内法向与首次材料出口，局部壁厚不适用")
 
 
-def measure(document, tool, picks) -> list[Measurement]:
+def measure(document, tool, picks, *, reference='finite') -> list[Measurement]:
     """Calculate one tool operation using native CAD shapes and coordinates."""
     picks = tuple(picks)
+    if tool in {'point_line', 'point_face', 'line_line', 'line_face', 'face_face', 'center_distance',
+                'axis_point', 'axis_line', 'axis_face', 'axis_axis', 'line_angle', 'face_angle', 'line_plane_angle'}:
+        from ima.cad.reference_measurements import measure_references
+        return measure_references(document, tool, picks, reference=reference)
+    if tool in {'edge_length', 'wire_perimeter', 'face_outer_perimeter', 'face_perimeter'}:
+        from ima.cad.length_measurements import measure_length
+        return measure_length(document, tool, picks)
+    if tool == 'perimeter':
+        _count(picks, 1)
+        if picks[0].kind == 'wire':
+            if reference == 'outer':
+                raise ValueError('仅外环口径需要选择CAD面；wire选择表示该轮廓的唯一边总长')
+            return measure(document, 'wire_perimeter', picks)
+        if picks[0].kind == 'face':
+            return measure(document, 'face_outer_perimeter' if reference == 'outer' else 'face_perimeter', picks)
+        raise ValueError('周长需要选择CAD轮廓wire或面，实体没有唯一周长')
+    if tool == 'point_angle':
+        _count(picks, 3)
+        return measure(document, 'angle', picks)
     if tool == "angle":
         if len(picks) not in (2, 3):
             raise ValueError("角度需要选择两条直线、两个平面，或三个确切点")

@@ -1,0 +1,76 @@
+{
+  "status": "passed",
+  "version": "0.3.4",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "import_timings_s": {
+    "properties_s": 0.013340599994990043,
+    "fingerprints_s": 0.004139399992709514,
+    "enumeration_s": 0.0005480999971041456,
+    "source_read_s": 0.0012532000037026592,
+    "read_file_s": 0.006109999994805548,
+    "transfer_s": 0.012420500002917834,
+    "reader_total_s": 0.037870600004680455,
+    "mesh_s": 0.009106199991947506,
+    "draft_candidates_s": 0.010386599991761614,
+    "triangles": 1706,
+    "cache_write_s": 0.7797153999999864,
+    "cache_read_s": 0.010728300003393088,
+    "max_body_cache_read_s": 0.0018519000004744157,
+    "display_s": 0.00125859999388922,
+    "selection_s": 0.0004045000023324974,
+    "max_display_call_s": 0.0009619999982533045,
+    "max_selection_call_s": 0.0003404000017326325,
+    "commit_display_s": 0.0788207000005059,
+    "ui_metadata_s": 0.10711630000150762,
+    "ui_import_total_s": 1.8978372999990825
+  },
+  "import_heartbeat_ms": {
+    "ticks": 86,
+    "max": 296.439,
+    "p95": 21.191
+  },
+  "elapsed_s": 3.948,
+  "objects": 3,
+  "faces": 42,
+  "bodies": [
+    {
+      "name": "壳体（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        20.0
+      ],
+      "features": 6,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "盖板（合成教学样件）",
+      "kind": "solid",
+      "dimensions_mm": [
+        80.0,
+        50.0,
+        2.0
+      ],
+      "features": 0,
+      "thickness_status": "sampled",
+      "calculation_status": "incomplete"
+    },
+    {
+      "name": "参考平面（无物理厚度）",
+      "kind": "surface",
+      "dimensions_mm": [
+        90.0,
+        60.0,
+        0.0
+      ],
+      "features": 0,
+      "thickness_status": null,
+      "calculation_status": null
+    }
+  ],
+  "project": "E:\\注塑件分析工具\\artifacts\\0.3.4-final-zip-smoke\\synthetic.ima-project",
+  "report": "E:\\注塑件分析工具\\artifacts\\0.3.4-final-zip-smoke\\report.html",
+  "model_image": "E:\\注塑件分析工具\\artifacts\\0.3.4-final-zip-smoke\\model.png"
+}

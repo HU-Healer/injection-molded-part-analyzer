@@ -2,20 +2,11 @@
 from PySide6.QtCore import QObject, QSignalBlocker
 from PySide6.QtWidgets import QApplication
 
-from ima.cad.measurements import measure
 from ima.cad.model_properties import properties
-from ima.ui.view_tools.annotations import MeasurementAnnotations
-from ima.ui.view_tools.overlay import ViewerToolsOverlay, KINDS
+from ima.ui.view_tools.overlay import ViewerToolsOverlay
 from ima.ui.view_tools.property_text import property_text
-
-ALLOWED = {
-    'point_distance': ('point', 'vertex'), 'distance': ('face', 'edge', 'body', 'vertex', 'point'),
-    'length': ('edge',), 'angle': ('edge', 'face', 'point', 'vertex'),
-    'radius': ('face', 'edge'), 'diameter': ('face', 'edge'),
-    'quick': ('face', 'edge', 'body', 'point', 'vertex'), 'thickness': ('point',),
-    'area': ('face', 'body'), 'volume': ('body',),
-}
-
+from ima.ui.view_tools.measurement_controller import MeasurementToolController
+from ima.ui.view_tools.auxiliary_controller import AuxiliaryViewController
 
 class ViewToolsController(QObject):
     def __init__(self, window):
@@ -23,22 +14,15 @@ class ViewToolsController(QObject):
         self.window = window
         self.viewport = window.viewport
         self.overlay = ViewerToolsOverlay(self.viewport)
-        self.annotations = MeasurementAnnotations(self.viewport)
         self.active_tool = None
-        self.measurement_tool = None
-        self.pending = []
-        self.measurements = []
-        self._batches = []
         self.current_pick = None
         self.busy = False
+        self._busy_measurement = None
+        self.measurement = MeasurementToolController(self)
+        self.auxiliary = AuxiliaryViewController(self)
         panel = self.overlay
         panel.tool_requested.connect(self.open_tool)
         panel.closed.connect(self.close_panel)
-        panel.measure_button.clicked.connect(lambda: self.start_measurement(panel.measure_tool_combo.currentData(), panel.selection_kind_combo.currentData()))
-        panel.cancel_measure_button.clicked.connect(self.cancel_selection)
-        panel.clear_measure_button.clicked.connect(self.clear_measurements)
-        panel.measure_tool_combo.currentIndexChanged.connect(self.configure_measurement_kinds)
-        panel.selection_kind_combo.currentIndexChanged.connect(self.cancel_selection)
         panel.property_scope.currentIndexChanged.connect(self.configure_property_selection)
         panel.property_kind.currentIndexChanged.connect(self.configure_property_selection)
         panel.copy_properties.clicked.connect(lambda: QApplication.clipboard().setText(panel.property_text.toPlainText()))
@@ -55,52 +39,94 @@ class ViewToolsController(QObject):
         self.viewport.geometry_selected.connect(self.on_pick)
         self.viewport.scene.changed.connect(self.scene_changed)
         self.window.selection_combo.currentIndexChanged.connect(self.normal_selection_changed)
-        self.configure_measurement_kinds()
 
     @property
     def document(self):
         return self.window.document
+
+    @property
+    def workflow(self):
+        return self.measurement.workflow
+
+    @property
+    def measurement_tool(self):
+        return self.workflow.tool
+
+    @property
+    def pending(self):
+        return self.workflow.pending
+
+    @property
+    def measurements(self):
+        return self.measurement.measurements
+
+    @property
+    def _batches(self):
+        return self.measurement.batches
+
+    @property
+    def record_ids(self):
+        return self.measurement.record_ids
+
+    @property
+    def annotations(self):
+        return self.measurement.annotations
+
+    @property
+    def annotation_controls(self):
+        return self.measurement.controls
 
     def notify(self, message):
         self.window.statusBar().showMessage(message)
         self.overlay.instruction.setText(message)
 
     def bind_document(self, document):
-        self.cancel_selection()
-        self.clear_measurements()
+        self._busy_measurement = None
+        self.measurement.bind_document()
         self.current_pick = None
         self.close_panel()
         self.scene_changed()
 
     def current_body_changed(self):
+        self.auxiliary.current_body_changed()
         if self.active_tool == 'properties' and self.overlay.property_scope.currentData() == 'body':
             self.refresh_properties()
 
     def set_busy(self, busy):
+        if busy and not self.busy:
+            self._busy_measurement = (self.document, self.measurement.snapshot())
         self.busy = busy
+        self.viewport.selection_enabled = not busy
+        self.annotation_controls.set_enabled(not busy)
         if busy:
             self.cancel_selection()
         self.overlay.toolbar.setEnabled(not busy)
+        self.overlay.measure_nav.setEnabled(not busy)
         self.overlay.card.setEnabled(not busy)
+        if not busy:
+            saved, self._busy_measurement = self._busy_measurement, None
+            if saved is not None and saved[0] is self.document:
+                self.measurement.restore(saved[1])
+            self.measurement.update_mode()
         if not busy and self.active_tool == 'properties':
             self.configure_property_selection()
 
     def shutdown(self):
         self.close_panel()
-        self.clear_measurements()
+        self.measurement.shutdown()
         self.overlay.toolbar.hide()
+        self.overlay.measure_nav.hide()
 
     def snapshot(self):
+        saved = self._busy_measurement
         return {'measurements': tuple(self.measurements), 'batches': tuple(self._batches),
                 'pick': self.current_pick, 'active_tool': self.active_tool,
-                'panel_open': self.overlay.card.isVisible()}
+                'panel_open': self.overlay.card.isVisible(),
+                'measurement_state': saved[1] if saved is not None and saved[0] is self.document else self.measurement.snapshot()}
 
     def restore(self, state):
-        self.clear_measurements()
-        self.measurements.extend(state['measurements'])
-        self._batches.extend(state['batches'])
-        for batch in self._batches:
-            self.annotations.add_results(batch)
+        self._busy_measurement = None
+        self.measurement.restore(state['measurement_state'])
         self.current_pick = state['pick']
         self.render_measurements()
         if state['panel_open'] and state['active_tool']:
@@ -108,6 +134,7 @@ class ViewToolsController(QObject):
             self.overlay.show_tool(self.active_tool)
             if self.active_tool == 'properties':
                 self.configure_property_selection()
+        self.auxiliary.refresh()
 
     def open_tool(self, name):
         if self.busy:
@@ -128,6 +155,11 @@ class ViewToolsController(QObject):
             self.overlay.buttons[name].setChecked(False)
             self.notify('请先导入STEP模型')
             return
+        if name == 'bbox' and self.viewport.bounding_box.enabled:
+            self.auxiliary.toggle_bbox()
+            if self.active_tool == 'bbox':
+                self.close_panel()
+            return
         if self.active_tool == name and self.overlay.card.isVisible():
             self.close_panel()
             return
@@ -139,62 +171,37 @@ class ViewToolsController(QObject):
             self.configure_property_selection()
         elif name == 'section':
             self.configure_section(enabled=True)
+        elif name == 'bbox':
+            self.auxiliary.toggle_bbox()
+        elif name == 'appearance':
+            self.auxiliary.current_body_changed()
 
     def close_panel(self):
         self.cancel_selection()
         self.active_tool = None
         self.overlay.hide_card()
+        self.auxiliary.refresh()
 
     def configure_measurement_kinds(self, *_):
-        self.cancel_selection()
-        panel = self.overlay
-        kinds = ALLOWED[panel.measure_tool_combo.currentData()]
-        blocker = QSignalBlocker(panel.selection_kind_combo)
-        panel.selection_kind_combo.clear()
-        for kind in kinds:
-            panel.selection_kind_combo.addItem(KINDS[kind], kind)
-        del blocker
+        self.measurement.configure_kinds()
 
     def normal_selection_changed(self, *_):
         self.cancel_selection()
         if self.active_tool == 'properties':
             self.close_panel()
 
-    def start_measurement(self, tool, selection_kind=None):
-        if not self.document or self.busy:
-            return
-        if tool not in ALLOWED:
-            raise ValueError('不支持的测量工具')
-        self.window.end_pick()
-        self.cancel_selection()
-        if self.viewport.scene.explosion_percent:
-            self.viewport.scene.set_explosion(0)
-            self.notify('已复位爆炸，测量采用原装配坐标')
-        panel = self.overlay
-        index = panel.measure_tool_combo.findData(tool)
-        panel.measure_tool_combo.setCurrentIndex(index)
-        kind = selection_kind or ALLOWED[tool][0]
-        if kind not in ALLOWED[tool]:
-            raise ValueError('该工具不支持此选择类型')
-        panel.selection_kind_combo.setCurrentIndex(panel.selection_kind_combo.findData(kind))
-        self.active_tool = 'measure'
-        panel.show_tool('measure')
-        self.measurement_tool = tool
-        self.viewport.tool_selection = True
-        self.viewport.set_selection_mode(kind)
-        self._selection_instruction()
+    def start_measurement(self, tool, selection_kind=None, *, require_confirmation=False, reference=None):
+        self.measurement.start(tool, selection_kind, require_confirmation=require_confirmation, reference=reference)
+
+    def select_measurement_tool(self, tool):
+        self.measurement.select_tool(tool)
 
     def _selection_instruction(self):
-        count = 2 if self.measurement_tool in {'point_distance', 'distance'} else 3 if self.measurement_tool == 'angle' and self.viewport.selection_mode in {'point', 'vertex'} else 2 if self.measurement_tool == 'angle' else 1
-        self.overlay.instruction.setText(f'选择{count}个{KINDS[self.viewport.selection_mode]} · 已选{len(self.pending)}个；原装配坐标，Esc停止。')
-        return count
+        self.overlay.instruction.setText(self.workflow.instruction)
+        return self.workflow.required_count
 
     def cancel_selection(self, *_):
-        self.measurement_tool = None
-        self.pending.clear()
-        self.annotations.clear_pending()
-        self.viewport.tool_selection = False
-        self.viewport.set_selection_mode(self.window.selection_combo.currentData())
+        self.measurement.cancel()
 
     def before_engineering_pick(self):
         self.close_panel()
@@ -208,54 +215,23 @@ class ViewToolsController(QObject):
         self.window.end_pick()
 
     def clear_measurements(self):
-        self.pending.clear()
-        self.measurements.clear()
-        self._batches.clear()
-        self.annotations.clear()
-        self.overlay.measurement_text.setPlainText('')
+        self.measurement.clear()
 
     def on_pick(self, pick):
         self.current_pick = pick
-        if not self.measurement_tool:
-            if self.active_tool == 'properties':
-                self.refresh_properties()
-            return
-        self.pending.append(pick)
-        try:
-            self.annotations.mark_pending(self.document, self.pending)
-            if len(self.pending) < self._selection_instruction():
-                return
-            results = measure(self.document, self.measurement_tool, self.pending)
-            self.measurements.extend(results)
-            self._batches.append(tuple(results))
-            self.annotations.clear_pending()
-            self.annotations.add_results(results)
-            self.render_measurements()
-            self.notify('测量完成，可继续选择下一组；结果与面引用均采用原装配坐标')
-        except (ValueError, RuntimeError) as error:
-            self.notify(str(error))
-        finally:
-            if len(self.pending) >= self._required_count():
-                self.pending.clear()
-                self.annotations.clear_pending()
+        if self.measurement_tool:
+            self.measurement.on_pick(pick)
+        elif self.active_tool == 'properties':
+            self.refresh_properties()
 
     def _required_count(self):
-        if self.measurement_tool in {'point_distance', 'distance'}:
-            return 2
-        if self.measurement_tool == 'angle':
-            return 3 if self.viewport.selection_mode in {'point', 'vertex'} else 2
-        return 1
+        return self.workflow.required_count
 
     def render_measurements(self):
-        lines = []
-        for index, result in enumerate(self.measurements, 1):
-            refs = []
-            for pick in result.picks:
-                body = next(body for body in self.document.project.bodies if body.id == pick.body_id)
-                ref = {'face': 'F', 'edge': 'E', 'vertex': 'V', 'point': '面上点F', 'body': '对象'}[pick.kind]
-                refs.append(f'{body.name} / {ref}{pick.index if pick.index else ""}')
-            lines += [f'{index}. {result.label}：{result.value:.6g} {result.unit}', '；'.join(refs), result.definition, '']
-        self.overlay.measurement_text.setPlainText('\n'.join(lines))
+        self.measurement.render()
+
+    def delete_measurement(self, record_id):
+        self.measurement.delete(record_id)
 
     def configure_property_selection(self, *_):
         if self.active_tool != 'properties':
@@ -286,6 +262,9 @@ class ViewToolsController(QObject):
         self.cancel_selection()
         self.clear_measurements()
         self.window.end_pick()
+        if percent and self.viewport.bounding_box.enabled:
+            self.viewport.bounding_box.configure(False, self.overlay.bbox_scope.currentData(), self.window.current_body_id)
+            self.notify('已关闭原装配包围盒；爆炸仅改变显示，原CAD尺寸不变')
         try:
             self.viewport.scene.set_explosion(percent)
         except ValueError as error:
@@ -327,3 +306,4 @@ class ViewToolsController(QObject):
             spin.setValue(value)
         del blockers
         self.annotations.synchronize_clip()
+        self.annotation_controls.update_positions()

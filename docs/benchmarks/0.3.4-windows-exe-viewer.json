@@ -1,0 +1,1815 @@
+{
+  "status": "passed",
+  "version": "0.3.4",
+  "synthetic": true,
+  "stage": "complete",
+  "coverage": {
+    "application_resources": {
+      "platform": "win32",
+      "qt_icon_null": false,
+      "qt_icon_sizes": [
+        16,
+        24,
+        32,
+        48,
+        64,
+        128,
+        256
+      ],
+      "resource_sha256": {
+        "app-16.png": "0238682f27988b7e83fad137a19c0d79fb632c5cc87f58ab0c382f2a70040a6b",
+        "app-24.png": "e7568ac1a976301bd7ccaa5e66f724e558026c5da1a05df1b6cdc5c652428dd0",
+        "app-32.png": "f3f4b4413ce9f1f4c01d90c130d36a3338da98cf5892c366a23a6b45e4ab3d35",
+        "app-48.png": "ec1f529e07c7b51174a55119a06cf940b7d9d22e9d0ff79d7bbf1eadbb2c3b2a",
+        "app-64.png": "245c8510c6ad47900e27258d6dc7ffdf136015216d693061e2ba93c32b58fc9b",
+        "app-128.png": "a882b6f02c6aaa37da7c4c6fdafee9872362e7193a0a8379a665e05c2c185557",
+        "app-256.png": "45602c4d0094a9a402c2816b06865eff98e774ed66962385c648ca58a0be8d58",
+        "app.ico": "a6b832d735f92e630a379134de273a0b6f3d8cf98bef0ef162d62e96c05d53e3"
+      },
+      "windows_app_user_model_id": "HU-Healer.InjectionPartAnalyzer"
+    },
+    "worker_imports": [
+      {
+        "kind": "assembly",
+        "main_window_load_path": true,
+        "workers_released": true,
+        "objects": 3,
+        "faces": 10,
+        "source_sha256": "69f1be45e779c01f4ae053b2eb9a76ff7b17f86203fa7cb193283cf7ac4e67dd",
+        "timings_s": {
+          "properties_s": 0.0033471999995526858,
+          "fingerprints_s": 0.001102299997000955,
+          "enumeration_s": 0.0003966000003856607,
+          "source_read_s": 0.001159799998276867,
+          "read_file_s": 0.0020105000003241003,
+          "transfer_s": 0.0035605000011855736,
+          "reader_total_s": 0.014721400002599694,
+          "mesh_s": 0.002771500003291294,
+          "draft_candidates_s": 0.0014534000001731329,
+          "triangles": 214,
+          "cache_write_s": 0.16357389999757288,
+          "cache_read_s": 0.005877100003999658,
+          "max_body_cache_read_s": 0.0010385999994468875,
+          "display_s": 0.0006140000041341409,
+          "selection_s": 0.0002423999976599589,
+          "max_display_call_s": 0.0003071000028285198,
+          "max_selection_call_s": 0.0001233000002685003,
+          "commit_display_s": 0.07546399999409914,
+          "ui_metadata_s": 0.10727670000051148,
+          "ui_import_total_s": 1.4071361999958754
+        }
+      },
+      {
+        "kind": "restore",
+        "main_window_load_path": true,
+        "workers_released": true,
+        "objects": 3,
+        "faces": 10,
+        "source_sha256": "69f1be45e779c01f4ae053b2eb9a76ff7b17f86203fa7cb193283cf7ac4e67dd",
+        "timings_s": {
+          "properties_s": 0.0031535000016447157,
+          "fingerprints_s": 0.001167000002169516,
+          "enumeration_s": 0.0004621999978553504,
+          "source_read_s": 0.013204900002165232,
+          "read_file_s": 0.002228999997896608,
+          "transfer_s": 0.003448499999649357,
+          "reader_total_s": 0.026165600000240374,
+          "mesh_s": 0.002989400010847021,
+          "draft_candidates_s": 0.0015275000041583553,
+          "triangles": 214,
+          "cache_write_s": 0.16676469999947585,
+          "cache_read_s": 0.005659099995682482,
+          "max_body_cache_read_s": 0.0007599000018672086,
+          "display_s": 0.0005462999906740151,
+          "selection_s": 0.00014169999485602602,
+          "max_display_call_s": 0.0002460999967297539,
+          "max_selection_call_s": 7.699999696342275e-05,
+          "commit_display_s": 0.07284480000089388,
+          "ui_metadata_s": 0.10133569999743486,
+          "ui_import_total_s": 1.2605429000032018
+        }
+      },
+      {
+        "kind": "single_object",
+        "main_window_load_path": true,
+        "workers_released": true,
+        "objects": 1,
+        "faces": 6,
+        "source_sha256": "22b03adaa6e7f0491c54ff0623c0bff814e12f3362bae7b96857ca4401ca3969",
+        "timings_s": {
+          "properties_s": 0.002663599996594712,
+          "fingerprints_s": 0.0011334000009810552,
+          "enumeration_s": 0.00037399999564513564,
+          "source_read_s": 0.001396500003465917,
+          "read_file_s": 0.001538000004075002,
+          "transfer_s": 0.003044899996893946,
+          "reader_total_s": 0.012575200002174824,
+          "mesh_s": 0.001732199998514261,
+          "draft_candidates_s": 0.00028059999749530107,
+          "triangles": 12,
+          "cache_write_s": 0.1245100000014645,
+          "cache_read_s": 0.002376399999775458,
+          "max_body_cache_read_s": 0.0007503000015276484,
+          "display_s": 0.0002573000019765459,
+          "selection_s": 7.139999797800556e-05,
+          "max_display_call_s": 0.0002573000019765459,
+          "max_selection_call_s": 7.139999797800556e-05,
+          "commit_display_s": 0.07214730000123382,
+          "ui_metadata_s": 0.10762680000334512,
+          "ui_import_total_s": 1.3912713999961852
+        }
+      },
+      {
+        "kind": "extended_measurement",
+        "main_window_load_path": true,
+        "workers_released": true,
+        "objects": 2,
+        "faces": 11,
+        "source_sha256": "663e882fee77bc567eb3eb98f0c2e484c452b80519abe244934ad1e303802209",
+        "timings_s": {
+          "properties_s": 0.003934200001822319,
+          "fingerprints_s": 0.0013414999993983656,
+          "enumeration_s": 0.000414699999964796,
+          "source_read_s": 0.001013199995213654,
+          "read_file_s": 0.0020626999976229854,
+          "transfer_s": 0.004052900003443938,
+          "reader_total_s": 0.015545800000836607,
+          "mesh_s": 0.00404290000005858,
+          "draft_candidates_s": 0.004614800003764685,
+          "triangles": 628,
+          "cache_write_s": 0.20976660000451375,
+          "cache_read_s": 0.005283500002406072,
+          "max_body_cache_read_s": 0.0009570999973220751,
+          "display_s": 0.0007324999969569035,
+          "selection_s": 0.0001388000018778257,
+          "max_display_call_s": 0.0005405999982031062,
+          "max_selection_call_s": 9.370000043418258e-05,
+          "commit_display_s": 0.07238170000346145,
+          "ui_metadata_s": 0.10212239999964368,
+          "ui_import_total_s": 1.3377615999997943
+        }
+      }
+    ],
+    "existing_viewer": {
+      "status": "passed",
+      "navigation": {
+        "representatives": [
+          {
+            "owner": "V3d_Zpos",
+            "part": "face",
+            "direction": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "up": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "native_mouse_click": true
+          },
+          {
+            "owner": "V3d_YnegZpos",
+            "part": "edge",
+            "direction": [
+              0.0,
+              0.7071067811865475,
+              -0.7071067811865475
+            ],
+            "up": [
+              0.0,
+              0.7071067811865476,
+              0.7071067811865476
+            ],
+            "native_mouse_click": true
+          },
+          {
+            "owner": "V3d_XnegYposZpos",
+            "part": "corner",
+            "direction": [
+              0.5773502691896258,
+              -0.5773502691896258,
+              -0.5773502691896258
+            ],
+            "up": [
+              0.4082482904638631,
+              -0.4082482904638631,
+              0.8164965809277261
+            ],
+            "native_mouse_click": true
+          }
+        ],
+        "top_and_bottom": [
+          {
+            "owner": "V3d_Zpos",
+            "up": [
+              0.0,
+              1.0,
+              0.0
+            ]
+          },
+          {
+            "owner": "V3d_Zneg",
+            "up": [
+              0.0,
+              -1.0,
+              0.0
+            ]
+          }
+        ],
+        "camera_up": true,
+        "orthographic_and_perspective": true,
+        "native_model_rotation_followed": true,
+        "fit_button": true
+      },
+      "explosion": {
+        "native_qt_slider": true,
+        "steps": [
+          {
+            "requested_percent": 0,
+            "actual_percent": 0.0,
+            "ais_offsets_mm": {
+              "0:1:1:1/0:1:1:1:1/solid:1": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:2/solid:1": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:3/surface:1": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          },
+          {
+            "requested_percent": 50,
+            "actual_percent": 50.0,
+            "ais_offsets_mm": {
+              "0:1:1:1/0:1:1:1:1/solid:1": [
+                -17.67351025512768,
+                -23.944755829527825,
+                -7.981585276509274
+              ],
+              "0:1:1:1/0:1:1:1:2/solid:1": [
+                25.101875212425295,
+                -17.869131507150207,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:3/surface:1": [
+                -18.409687324500023,
+                23.34887172863418,
+                -8.082301752219523
+              ]
+            }
+          },
+          {
+            "requested_percent": 100,
+            "actual_percent": 100.0,
+            "ais_offsets_mm": {
+              "0:1:1:1/0:1:1:1:1/solid:1": [
+                -35.34702051025536,
+                -47.88951165905565,
+                -15.963170553018548
+              ],
+              "0:1:1:1/0:1:1:1:2/solid:1": [
+                50.20375042485059,
+                -35.738263014300415,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:3/surface:1": [
+                -36.819374649000046,
+                46.69774345726836,
+                -16.164603504439047
+              ]
+            }
+          },
+          {
+            "requested_percent": 0,
+            "actual_percent": 0.0,
+            "ais_offsets_mm": {
+              "0:1:1:1/0:1:1:1:1/solid:1": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:2/solid:1": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "0:1:1:1/0:1:1:1:3/surface:1": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            }
+          }
+        ],
+        "no_face_explosion": false,
+        "exploded_native_face_references": [
+          {
+            "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+            "kind": "face",
+            "index": 1,
+            "point": [
+              0.0,
+              15.000000000000004,
+              2.0253759398496225
+            ]
+          }
+        ]
+      },
+      "section": {
+        "native_qt_controls": true,
+        "axes": [
+          {
+            "version": 1,
+            "explosion_percent": 0.0,
+            "section": {
+              "enabled": true,
+              "normal": [
+                1.0,
+                0.0,
+                0.0
+              ],
+              "fraction": 0.35,
+              "reversed": false,
+              "show_plane": true,
+              "show_gizmo": true
+            },
+            "plane_origin": [
+              24.849999999999998,
+              36.0,
+              9.0
+            ]
+          },
+          {
+            "version": 1,
+            "explosion_percent": 0.0,
+            "section": {
+              "enabled": true,
+              "normal": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "fraction": 0.35,
+              "reversed": false,
+              "show_plane": true,
+              "show_gizmo": true
+            },
+            "plane_origin": [
+              35.5,
+              25.2,
+              9.0
+            ]
+          },
+          {
+            "version": 1,
+            "explosion_percent": 0.0,
+            "section": {
+              "enabled": true,
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "fraction": 0.35,
+              "reversed": false,
+              "show_plane": true,
+              "show_gizmo": true
+            },
+            "plane_origin": [
+              35.5,
+              36.0,
+              6.3
+            ]
+          }
+        ],
+        "arbitrary_normal": [
+          0.2672612419124244,
+          0.5345224838248488,
+          0.8017837257372732
+        ],
+        "reverse": true,
+        "plane_and_gizmo_visibility": true,
+        "reset_and_exit": true,
+        "manipulator": {
+          "qt_native_translation_drag": {
+            "version": 1,
+            "explosion_percent": 0.0,
+            "section": {
+              "enabled": true,
+              "normal": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "fraction": 0.8781690140845081,
+              "reversed": false,
+              "show_plane": true,
+              "show_gizmo": true
+            },
+            "plane_origin": [
+              35.5,
+              36.0,
+              15.807042253521146
+            ]
+          },
+          "qt_native_rotation_drag": {
+            "version": 1,
+            "explosion_percent": 0.0,
+            "section": {
+              "enabled": true,
+              "normal": [
+                0.0,
+                -0.2083225048771556,
+                0.9780601893348423
+              ],
+              "fraction": 0.5,
+              "reversed": false,
+              "show_plane": true,
+              "show_gizmo": true
+            },
+            "plane_origin": [
+              35.5,
+              36.0,
+              9.0
+            ]
+          },
+          "model_pick_not_emitted": true,
+          "carrier_normal_matches_clip": true
+        }
+      },
+      "all_body_and_pick": true,
+      "copy": true,
+      "native_face_pick": true,
+      "native_face_area": true,
+      "engineering_selection_exclusive": true,
+      "open_surface_rejections": [
+        {
+          "body_id": "0:1:1:1/0:1:1:1:3/surface:1",
+          "volume_rejected": true,
+          "reason": "开放壳或曲面不是有效封闭实体"
+        }
+      ],
+      "overall_objects": {
+        "total": 3,
+        "solids": 2,
+        "surfaces": 1,
+        "valid": 3,
+        "invalid": 0,
+        "visible": 3,
+        "included": 2
+      },
+      "overall_volume_known": false,
+      "overall_mass_known": false,
+      "auxiliary_display": {
+        "current_and_all_world_aabb": true,
+        "camera_independent": true,
+        "logical_edges": 12,
+        "helpers_separate": true,
+        "transparency_endpoints": [
+          0,
+          100
+        ],
+        "toggle_memory": true,
+        "cad_edges_independent": true,
+        "source_color_style": true,
+        "defaults_restored": true,
+        "source_unchanged": true
+      },
+      "project_unchanged": true,
+      "source_faces_unchanged": true
+    },
+    "measurements": {
+      "native_mouse_tools": [
+        "angle",
+        "area",
+        "diameter",
+        "distance",
+        "length",
+        "point_distance",
+        "quick",
+        "radius",
+        "thickness",
+        "volume"
+      ],
+      "native_pick_kinds": [
+        "body",
+        "edge",
+        "face",
+        "point",
+        "vertex"
+      ],
+      "operations": [
+        {
+          "tool": "point_distance",
+          "selection_kind": "point",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "point",
+              "index": 6,
+              "point": [
+                20.000000000000004,
+                15.033370540244347,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "point",
+              "index": 6,
+              "point": [
+                9.962536023054756,
+                15.033370540244347,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "点到点距离",
+              "value": 10.037463976945247,
+              "unit": "mm",
+              "definition": "两个确切 CAD 点在原装配坐标中的欧氏距离",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "point",
+                  "index": 6,
+                  "point": [
+                    20.000000000000004,
+                    15.033370540244347,
+                    4.0
+                  ]
+                },
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "point",
+                  "index": 6,
+                  "point": [
+                    9.962536023054756,
+                    15.033370540244347,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    20.000000000000004,
+                    15.033370540244347,
+                    4.0
+                  ],
+                  [
+                    9.962536023054756,
+                    15.033370540244347,
+                    4.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            10.0
+          ]
+        },
+        {
+          "tool": "point_distance",
+          "selection_kind": "vertex",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "vertex",
+              "index": 2,
+              "point": [
+                0.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "vertex",
+              "index": 6,
+              "point": [
+                40.0,
+                0.0,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "点到点距离",
+              "value": 40.0,
+              "unit": "mm",
+              "definition": "两个确切 CAD 点在原装配坐标中的欧氏距离",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "vertex",
+                  "index": 2,
+                  "point": [
+                    0.0,
+                    0.0,
+                    4.0
+                  ]
+                },
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "vertex",
+                  "index": 6,
+                  "point": [
+                    40.0,
+                    0.0,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    0.0,
+                    0.0,
+                    4.0
+                  ],
+                  [
+                    40.0,
+                    0.0,
+                    4.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            40.0
+          ]
+        },
+        {
+          "tool": "distance",
+          "selection_kind": "face",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 6,
+              "point": [
+                20.000000000000004,
+                15.033370540244347,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 5,
+              "point": [
+                19.999999999999996,
+                15.033370540244347,
+                0.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "最短距离",
+              "value": 4.0,
+              "unit": "mm",
+              "definition": "两个 CAD 形状集合的最短距离；允许跨对象，不代表物理壁厚",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "face",
+                  "index": 6,
+                  "point": [
+                    20.000000000000004,
+                    15.033370540244347,
+                    4.0
+                  ]
+                },
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "face",
+                  "index": 5,
+                  "point": [
+                    19.999999999999996,
+                    15.033370540244347,
+                    0.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    0.0,
+                    0.0,
+                    4.0
+                  ],
+                  [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            4.0
+          ]
+        },
+        {
+          "tool": "length",
+          "selection_kind": "edge",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "直线长度",
+              "value": 40.0,
+              "unit": "mm",
+              "definition": "所选修剪 CAD 边的直线长度",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "edge",
+                  "index": 10,
+                  "point": [
+                    20.0,
+                    0.0,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    0.0,
+                    0.0,
+                    4.0
+                  ],
+                  [
+                    40.0,
+                    0.0,
+                    4.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            40.0
+          ]
+        },
+        {
+          "tool": "angle",
+          "selection_kind": "edge",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 4,
+              "point": [
+                0.0,
+                15.000000000000004,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "夹角",
+              "value": 90.0,
+              "unit": "deg",
+              "definition": "两条 CAD 直线方向的无向锐夹角，范围 0..90°",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "edge",
+                  "index": 10,
+                  "point": [
+                    20.0,
+                    0.0,
+                    4.0
+                  ]
+                },
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "edge",
+                  "index": 4,
+                  "point": [
+                    0.0,
+                    15.000000000000004,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": []
+            }
+          ],
+          "analytic_expected": [
+            90.0
+          ]
+        },
+        {
+          "tool": "radius",
+          "selection_kind": "face",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "face",
+              "index": 1,
+              "point": [
+                71.0,
+                14.999999999999998,
+                9.020022324146607
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "半径",
+              "value": 6.0,
+              "unit": "mm",
+              "definition": "所选 CAD 圆柱面所在圆柱的半径",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+                  "kind": "face",
+                  "index": 1,
+                  "point": [
+                    71.0,
+                    14.999999999999998,
+                    9.020022324146607
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    65.0,
+                    15.0,
+                    9.020022324146607
+                  ],
+                  [
+                    71.0,
+                    15.0,
+                    9.020022324146607
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            6.0
+          ]
+        },
+        {
+          "tool": "diameter",
+          "selection_kind": "edge",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "edge",
+              "index": 1,
+              "point": [
+                65.0,
+                21.0,
+                18.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "直径",
+              "value": 12.0,
+              "unit": "mm",
+              "definition": "所选圆弧所在 CAD 圆的直径",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+                  "kind": "edge",
+                  "index": 1,
+                  "point": [
+                    65.0,
+                    21.0,
+                    18.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    59.0,
+                    15.0,
+                    18.0
+                  ],
+                  [
+                    71.0,
+                    15.0,
+                    18.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            12.0
+          ]
+        },
+        {
+          "tool": "quick",
+          "selection_kind": "edge",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "edge",
+              "index": 1,
+              "point": [
+                65.0,
+                21.0,
+                18.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "曲线弧长",
+              "value": 37.69911184307752,
+              "unit": "mm",
+              "definition": "所选修剪 CAD 曲线的真实弧长；不是端点弦长",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+                  "kind": "edge",
+                  "index": 1,
+                  "point": [
+                    65.0,
+                    21.0,
+                    18.0
+                  ]
+                }
+              ],
+              "paths": []
+            },
+            {
+              "label": "半径",
+              "value": 6.0,
+              "unit": "mm",
+              "definition": "所选圆弧所在 CAD 圆的半径",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+                  "kind": "edge",
+                  "index": 1,
+                  "point": [
+                    65.0,
+                    21.0,
+                    18.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    65.0,
+                    15.0,
+                    18.0
+                  ],
+                  [
+                    71.0,
+                    15.0,
+                    18.0
+                  ]
+                ]
+              ]
+            },
+            {
+              "label": "直径",
+              "value": 12.0,
+              "unit": "mm",
+              "definition": "所选圆弧所在 CAD 圆的直径",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+                  "kind": "edge",
+                  "index": 1,
+                  "point": [
+                    65.0,
+                    21.0,
+                    18.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    59.0,
+                    15.0,
+                    18.0
+                  ],
+                  [
+                    71.0,
+                    15.0,
+                    18.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            37.69911184307752,
+            6.0,
+            12.0
+          ]
+        },
+        {
+          "tool": "thickness",
+          "selection_kind": "point",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "point",
+              "index": 6,
+              "point": [
+                20.0,
+                15.033370540244347,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "局部壁厚",
+              "value": 4.0,
+              "unit": "mm",
+              "definition": "所选 CAD 面点沿同一封闭实体内法向到首次确认材料出口的连续材料段；局部单点采样，不是全局最小壁厚",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "point",
+                  "index": 6,
+                  "point": [
+                    20.0,
+                    15.033370540244347,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": [
+                [
+                  [
+                    20.0,
+                    15.033370540244347,
+                    4.0
+                  ],
+                  [
+                    20.0,
+                    15.033370540244347,
+                    0.0
+                  ]
+                ]
+              ]
+            }
+          ],
+          "analytic_expected": [
+            4.0
+          ]
+        },
+        {
+          "tool": "area",
+          "selection_kind": "face",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 6,
+              "point": [
+                20.0,
+                15.033370540244347,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "面面积",
+              "value": 1199.9999999999998,
+              "unit": "mm²",
+              "definition": "所选原生 CAD 修剪面的面积之和",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "face",
+                  "index": 6,
+                  "point": [
+                    20.0,
+                    15.033370540244347,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": []
+            }
+          ],
+          "analytic_expected": [
+            1200.0
+          ]
+        },
+        {
+          "tool": "volume",
+          "selection_kind": "body",
+          "native_mouse_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "body",
+              "index": 0,
+              "point": [
+                20.0,
+                15.033370540244347,
+                4.0
+              ]
+            }
+          ],
+          "results": [
+            {
+              "label": "体积",
+              "value": 4800.0,
+              "unit": "mm³",
+              "definition": "有效封闭 CAD 实体的材料体积，扣除内部空腔",
+              "picks": [
+                {
+                  "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+                  "kind": "body",
+                  "index": 0,
+                  "point": [
+                    20.0,
+                    15.033370540244347,
+                    4.0
+                  ]
+                }
+              ],
+              "paths": []
+            }
+          ],
+          "analytic_expected": [
+            4800.0
+          ]
+        }
+      ],
+      "open_surface_volume": {
+        "status": "not_applicable",
+        "value_mm3": null,
+        "native_pick_rejected": true,
+        "reason": "开放壳或曲面不是有效封闭实体"
+      },
+      "stop_and_clear_buttons": true,
+      "project_unchanged": true,
+      "source_faces_unchanged": true
+    },
+    "clipped_selection": {
+      "native_qt_mouse_click": true,
+      "same_screen_position": [
+        559,
+        167
+      ],
+      "visible_top_pick": {
+        "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+        "kind": "face",
+        "index": 6,
+        "point": [
+          20.000000000000004,
+          15.033370540244347,
+          4.0
+        ]
+      },
+      "hidden_top_point_mm": [
+        20.0,
+        15.0,
+        4.0
+      ],
+      "hidden_top_reference": 6,
+      "hidden_top_not_visible": true,
+      "reversed_section": {
+        "version": 1,
+        "explosion_percent": 0.0,
+        "section": {
+          "enabled": true,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "fraction": 0.1,
+          "reversed": true,
+          "show_plane": false,
+          "show_gizmo": false
+        },
+        "plane_origin": [
+          35.5,
+          36.0,
+          1.7999999999999998
+        ]
+      },
+      "returned_picks": [
+        {
+          "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+          "kind": "face",
+          "index": 5,
+          "point": [
+            20.000000000000004,
+            15.033370540244347,
+            0.0
+          ]
+        }
+      ],
+      "outcome": "visible_deeper_face_only",
+      "hidden_face_not_returned": true,
+      "returned_points_visible": true
+    },
+    "restore": {
+      "project_equal": true,
+      "source_faces_equal": true,
+      "main_window_load_path": true,
+      "native_face_reference": {
+        "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+        "kind": "face",
+        "index": 1,
+        "point": [
+          0.0,
+          15.000000000000002,
+          2.0253759398496234
+        ]
+      }
+    },
+    "single_object": {
+      "native_qt_slider": true,
+      "steps": [
+        {
+          "requested_percent": 50,
+          "actual_percent": 0.0,
+          "ais_offsets_mm": {
+            "0:1:1:1/0:1:1:1:1/solid:1": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "requested_percent": 100,
+          "actual_percent": 0.0,
+          "ais_offsets_mm": {
+            "0:1:1:1/0:1:1:1:1/solid:1": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "requested_percent": 0,
+          "actual_percent": 0.0,
+          "ais_offsets_mm": {
+            "0:1:1:1/0:1:1:1:1/solid:1": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "no_face_explosion": true,
+      "exploded_native_face_references": []
+    },
+    "extended_measurement": {
+      "status": "passed",
+      "synthetic": true,
+      "wire": {
+        "native_pick": {
+          "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+          "kind": "wire",
+          "index": 2,
+          "point": [
+            20.0,
+            0.0,
+            4.0
+          ]
+        },
+        "value_mm": 88.0,
+        "valid_rectangle_perimeters": [
+          140,
+          88
+        ]
+      },
+      "smart_candidates": {
+        "count": 6,
+        "explicit_choice": "axis_axis",
+        "axis_distance_mm": 55.226805085936306
+      },
+      "records": {
+        "list_and_viewport_delete_one": true,
+        "stable_ids": true,
+        "clear_and_back": true
+      },
+      "operations": [
+        {
+          "tool": "point_line",
+          "reference": "finite",
+          "value": 32.35251192184686,
+          "expected": 32.341923257592455,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "point",
+              "index": 2,
+              "point": [
+                65.0,
+                15.02281690140845,
+                18.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 6,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "point_line",
+          "reference": "support",
+          "value": 20.534970846174666,
+          "expected": 20.518284528683193,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "point",
+              "index": 2,
+              "point": [
+                65.0,
+                15.02281690140845,
+                18.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 6,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "center_distance",
+          "reference": null,
+          "value": 56.97367813297646,
+          "expected": 56.97367813297646,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                9.960613008148146,
+                12.999741433002661,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:2/solid:1",
+              "kind": "edge",
+              "index": 1,
+              "point": [
+                65.0,
+                21.0,
+                18.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "axis_face",
+          "reference": "finite",
+          "value": 3.0,
+          "expected": 3,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                9.960613008148146,
+                12.999741433002661,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "axis_face",
+          "reference": "support",
+          "value": 0.0,
+          "expected": 0,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                9.960613008148146,
+                12.999741433002661,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "line_plane_angle",
+          "reference": null,
+          "value": 0.0,
+          "expected": 0,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 6,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "line_angle",
+          "reference": null,
+          "value": 90.0,
+          "expected": 90,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 6,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 4,
+              "point": [
+                0.0,
+                20.08758349438501,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "face_angle",
+          "reference": null,
+          "value": 90.0,
+          "expected": 90,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 2,
+              "point": [
+                19.999999999999996,
+                0.0,
+                2.0338345864661647
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "length",
+          "reference": null,
+          "value": 18.84955592153876,
+          "expected": 18.84955592153876,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 10,
+              "point": [
+                9.960613008148146,
+                12.999741433002661,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "perimeter",
+          "reference": "outer",
+          "value": 140.0,
+          "expected": 140,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "perimeter",
+          "reference": "all",
+          "value": 177.6991118430775,
+          "expected": 177.6991118430775,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "face",
+              "index": 3,
+              "point": [
+                19.999999999999996,
+                20.07676056338028,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "smart_angle",
+          "reference": null,
+          "value": 90.0,
+          "expected": 90,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "vertex",
+              "index": 6,
+              "point": [
+                40.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "vertex",
+              "index": 2,
+              "point": [
+                0.0,
+                0.0,
+                4.0
+              ]
+            },
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "vertex",
+              "index": 4,
+              "point": [
+                0.0,
+                30.0,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        },
+        {
+          "tool": "smart_length",
+          "reference": null,
+          "value": 40.0,
+          "expected": 40,
+          "native_picks": [
+            {
+              "body_id": "0:1:1:1/0:1:1:1:1/solid:1",
+              "kind": "edge",
+              "index": 6,
+              "point": [
+                20.0,
+                0.0,
+                4.0
+              ]
+            }
+          ],
+          "preview_then_confirm": true,
+          "continuous_ready": true
+        }
+      ],
+      "auxiliary_display": {
+        "current_and_all_world_aabb": true,
+        "camera_independent": true,
+        "logical_edges": 12,
+        "helpers_separate": true,
+        "transparency_endpoints": [
+          0,
+          100
+        ],
+        "toggle_memory": true,
+        "cad_edges_independent": true,
+        "source_color_style": true,
+        "defaults_restored": true,
+        "source_unchanged": true
+      },
+      "appearance": {
+        "four_native_combinations": [
+          {
+            "transparent": false,
+            "edges": true,
+            "image": "synthetic-appearance-0-1.png",
+            "pixel_sha256": "b52a2a6f3f6649726c71fcc6634387ed4fe12932a7de004506c6ab8c698b6490"
+          },
+          {
+            "transparent": false,
+            "edges": false,
+            "image": "synthetic-appearance-0-0.png",
+            "pixel_sha256": "5f29d572c34c634f2713101c7c816a800f69bc983b5d445c4de84eeb71e438f0"
+          },
+          {
+            "transparent": true,
+            "edges": false,
+            "image": "synthetic-appearance-1-0.png",
+            "pixel_sha256": "aed57d51e94869153ca224688e0a72efd86421487301360818d77d1b6fda74f3"
+          },
+          {
+            "transparent": true,
+            "edges": true,
+            "image": "synthetic-appearance-1-1.png",
+            "pixel_sha256": "95fcff31c01f12c4e814d77b9e09221fd057ae07e34ffb3bdf9dfc867d70e847"
+          }
+        ],
+        "pixel_differences": [
+          {
+            "first": [
+              false,
+              true
+            ],
+            "second": [
+              false,
+              false
+            ],
+            "changed_pixels": 1362
+          },
+          {
+            "first": [
+              true,
+              true
+            ],
+            "second": [
+              true,
+              false
+            ],
+            "changed_pixels": 1880
+          },
+          {
+            "first": [
+              false,
+              true
+            ],
+            "second": [
+              true,
+              true
+            ],
+            "changed_pixels": 36930
+          },
+          {
+            "first": [
+              false,
+              false
+            ],
+            "second": [
+              true,
+              false
+            ],
+            "changed_pixels": 37887
+          }
+        ]
+      },
+      "project_unchanged": true,
+      "source_faces_unchanged": true
+    }
+  },
+  "inputs": {
+    "assembly": "synthetic-viewer-assembly.step",
+    "single": "synthetic-viewer-single-box.step",
+    "manifest": "synthetic-viewer-inputs.json"
+  },
+  "screenshots": [
+    "synthetic-viewer-assembly.png",
+    "synthetic-viewer-properties.png",
+    "synthetic-viewer-restored.png",
+    "synthetic-viewer-single-object.png",
+    "synthetic-viewer-extended.png"
+  ],
+  "saved_project": "synthetic-viewer-restored.ima-project",
+  "elapsed_s": 27.191,
+  "workers_released_before_exit": true
+}

@@ -10,7 +10,7 @@ from OCP.V3d import V3d_Viewer, V3d_ZBUFFER
 from OCP.WNT import WNT_Window
 from OCP.AIS import AIS_InteractiveContext, AIS_Shape, AIS_SelectionModesConcurrency_Multiple
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB, Quantity_NOC_GRAY50
-from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
 from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
@@ -25,6 +25,8 @@ from ima.ui.display_preparation import DisplayPreparation
 from ima.ui.view_cube import ViewCubeController
 from ima.ui.scene_tools import SceneTools
 from ima.ui.cad_picking import original_pick
+from ima.ui.bounding_box import BoundingBoxOverlay
+from ima.ui.model_appearance import ModelAppearance
 
 
 class CadViewport(QWidget):
@@ -32,6 +34,7 @@ class CadViewport(QWidget):
     geometry_selected = Signal(object)
     error = Signal(str)
     initialized = Signal()
+    display_scale_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -58,10 +61,14 @@ class CadViewport(QWidget):
         self._retired = []
         self._rollback = None
         self.tool_selection = False
+        self.selection_enabled = True
         self._navigation_press = None
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
+        self.appearance = ModelAppearance(self)
+        self.bounding_box = BoundingBoxOverlay(self)
         self.scene.changed.connect(self.synchronize_overlays)
+        self.scene.changed.connect(self.bounding_box.synchronize)
         self._shutdown = False
 
     def paintEngine(self):
@@ -118,10 +125,12 @@ class CadViewport(QWidget):
         self._shutdown = True
         self.preparation.cancel()
         native_view, self.view = self.view, None
+        self.bounding_box.clear()
         self._retired.clear()
         self._rollback = None
         self.document = None
         self.actors.clear()
+        self.appearance.bind_document(reset=True)
         self.overlays.clear()
         self._overlay_owners.clear()
         self._overlay_clips.clear()
@@ -140,6 +149,8 @@ class CadViewport(QWidget):
     def _refresh_cube_scale(self, *_):
         if self.view and not self._shutdown:
             self.cube.update_scale()
+            self.bounding_box.synchronize()
+            self.display_scale_changed.emit()
 
     def closeEvent(self, event):
         self.shutdown()
@@ -151,8 +162,10 @@ class CadViewport(QWidget):
         return super().event(event)
 
     def set_document(self, document):
+        self.bounding_box.clear()
         self.document = document
         if not self.context:
+            self.appearance.bind_document(reset=True)
             return
         self.context.RemoveAll(False)
         self.actors.clear()
@@ -169,6 +182,8 @@ class CadViewport(QWidget):
         self.set_selection_mode(self.selection_mode)
         self.cube.ensure_visible()
         self.scene.bind_document(reset=True)
+        self.appearance.bind_document(reset=True)
+        self.bounding_box.bind_document(reset=True)
         self.fit()
 
     def set_render_style(self, style):
@@ -180,6 +195,7 @@ class CadViewport(QWidget):
                     actor = self.actors[body.id]
                     apply_actor_style(actor, body.color, body.kind, style)
                     self.context.Redisplay(actor, False)
+            self.appearance.apply_all()
             self.view.Redraw()
 
     def retire_actors(self, actors):
@@ -197,8 +213,10 @@ class CadViewport(QWidget):
     def commit_prepared(self, document):
         start = time.perf_counter()
         actors = self.preparation.take()
-        self._rollback = (self.document, self.actors, self.scene.snapshot(), Graphic3d_Camera(self.view.Camera()))
+        self._rollback = (self.document, self.actors, self.scene.snapshot(), Graphic3d_Camera(self.view.Camera()),
+                          self.appearance.snapshot(), self.bounding_box.snapshot())
         try:
+            self.bounding_box.clear()
             self.clear_overlays()
             for actor in self.actors.values():
                 self.context.Deactivate(actor)
@@ -213,6 +231,8 @@ class CadViewport(QWidget):
                     self.context.Deactivate(actor)
             self.cube.ensure_visible()
             self.scene.bind_document(reset=True)
+            self.appearance.bind_document(reset=True)
+            self.bounding_box.bind_document(reset=True)
             self.set_selection_mode(self.selection_mode)
             self.fit()
             document.timings["commit_display_s"] = time.perf_counter() - start
@@ -223,7 +243,8 @@ class CadViewport(QWidget):
     def rollback_prepared(self):
         if self._rollback is None:
             return
-        old_document, old_actors, old_scene, old_camera = self._rollback
+        old_document, old_actors, old_scene, old_camera, old_appearance, old_box = self._rollback
+        self.bounding_box.clear()
         for actor in self.actors.values():
             self.context.Deactivate(actor)
             self.context.Erase(actor, False)
@@ -235,6 +256,8 @@ class CadViewport(QWidget):
                 if body.visible:
                     self.context.Display(old_actors[body.id], 1, mode, False)
         self.scene.restore(old_scene)
+        self.appearance.restore(old_appearance)
+        self.bounding_box.restore(old_box)
         self.view.SetCamera(old_camera)
         self.cube.activate()
         self._rollback = None
@@ -254,14 +277,17 @@ class CadViewport(QWidget):
         visible = {body.id for body in self.document.project.bodies if body.visible} if self.document else set()
         for body_id, actor in self.actors.items():
             if body_id in visible:
-                self.context.Activate(actor, selection, False)
+                modes = [AIS_Shape.SelectionMode_s(kind) for kind in (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE)] if mode == 'auto' else [selection]
+                for number in modes:
+                    self.context.Activate(actor, number, False)
             else:
                 self.context.SetSelectionModeActive(actor, -1, False, AIS_SelectionModesConcurrency_Multiple, True)
         self.cube.activate()
         self.scene.bind_document(reset=False)
 
     def _selection_number(self):
-        shape_kind = {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE, 'vertex': TopAbs_VERTEX}.get(self.selection_mode)
+        shape_kind = {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE, 'vertex': TopAbs_VERTEX,
+                      'wire': TopAbs_WIRE, 'auto': TopAbs_FACE}.get(self.selection_mode)
         return AIS_Shape.SelectionMode_s(shape_kind) if shape_kind is not None else 0
 
     def set_visible(self, body_id, visible):
@@ -419,7 +445,7 @@ class CadViewport(QWidget):
             if self.cube.handle_press(*self._press):
                 self._navigation_press = 'cube'
                 return
-            if self.scene.handle_press(*self._press):
+            if self.selection_enabled and self.scene.handle_press(*self._press):
                 self._navigation_press = 'scene'
                 return
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:
@@ -453,7 +479,7 @@ class CadViewport(QWidget):
             self._navigation_press = None
             self._press = None
             return
-        if self.context and event.button() == Qt.LeftButton and not self._dragged:
+        if self.context and self.selection_enabled and event.button() == Qt.LeftButton and not self._dragged:
             self.context.MoveTo(*self._xy(event), self.view, True)
             self.context.SelectDetected()
             self.view.Redraw()

@@ -73,8 +73,20 @@ def _close(actual, expected, label, *, tolerance=1e-7):
                  f'{label}: expected {expected}, got {actual}')
 
 
+def _expose(widget):
+    """Scroll the actual card/nav before sending user input to its control."""
+    from PySide6.QtWidgets import QApplication, QScrollArea
+    ancestor = widget.parentWidget()
+    while ancestor is not None:
+        if isinstance(ancestor, QScrollArea):
+            ancestor.ensureWidgetVisible(widget, 4, 4)
+        ancestor = ancestor.parentWidget()
+    QApplication.processEvents()
+
+
 def _click(widget):
     from PySide6.QtWidgets import QCheckBox
+    _expose(widget)
     _require(widget.isVisible() and widget.isEnabled(), 'QA tried to click an unavailable Qt control')
     # A stretched QCheckBox can have empty space at its widget center; Qt only
     # accepts clicks on its indicator/label, just as a user's mouse does.
@@ -86,6 +98,7 @@ def _combo(widget, value):
     """Exercise the real Qt combobox through its keyboard navigation."""
     index = widget.findData(value)
     _require(index >= 0, f'Combobox does not contain {value}')
+    _expose(widget)
     _require(widget.isVisible() and widget.isEnabled(), 'QA combobox is unavailable')
     widget.setFocus()
     QTest.keyClick(widget, Qt.Key_Home)
@@ -95,6 +108,7 @@ def _combo(widget, value):
 
 
 def _slider(widget, value, *, expected=None):
+    _expose(widget)
     _require(widget.isVisible() and widget.isEnabled(), 'QA slider is unavailable')
     widget.setFocus()
     QTest.keyClick(widget, Qt.Key_Home)
@@ -154,6 +168,9 @@ class _ViewerChecks:
         self.original_scene = self.scene.snapshot()
         self.original_camera = Graphic3d_Camera(self.viewport.view.Camera())
         self.original_tools = self.tools.snapshot()
+        self.original_appearance = self.viewport.appearance.snapshot()
+        self.original_box = self.viewport.bounding_box.snapshot()
+        self.original_style = window.style_combo.currentData()
         self.original_visibility = {key: self.viewport.context.IsDisplayed(actor)
                                     for key, actor in self.viewport.actors.items()}
         self.picks = []
@@ -165,8 +182,15 @@ class _ViewerChecks:
         _require(self.tools.active_tool == name and self.panel.card.isVisible(), f'{name} panel did not open')
 
     def start_measurement(self, tool, kind):
+        from ima.ui.view_tools.measurement_catalog import TOOLS
         self.open_tool('measure')
-        _combo(self.panel.measure_tool_combo, tool)
+        navigation = self.panel.measure_nav
+        group = TOOLS[tool].group
+        if navigation.current_group != group:
+            if navigation.current_group is not None:
+                _click(navigation.back_button)
+            _click(navigation.group_buttons[group])
+        _click(navigation.tool_buttons[tool])
         _combo(self.panel.selection_kind_combo, kind)
         _click(self.panel.measure_button)
         _require(self.tools.measurement_tool == tool and self.viewport.tool_selection,
@@ -389,23 +413,27 @@ class _ViewerChecks:
 
     def _isolate_actor(self, body_id):
         from OCP.AIS import AIS_Shape
-        from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX
+        from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
         context = self.viewport.context
         for key, actor in self.viewport.actors.items():
+            context.Deactivate(actor)
             if key == body_id:
                 context.Display(actor, False)
             else:
                 context.Erase(actor, False)
-        mode = {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE, 'vertex': TopAbs_VERTEX}.get(self.viewport.selection_mode)
-        context.Activate(self.viewport.actors[body_id], AIS_Shape.SelectionMode_s(mode) if mode is not None else 0, False)
+        modes = (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE) if self.viewport.selection_mode == 'auto' else (
+            {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE,
+             'vertex': TopAbs_VERTEX, 'wire': TopAbs_WIRE}.get(self.viewport.selection_mode),)
+        for mode in modes:
+            context.Activate(self.viewport.actors[body_id], AIS_Shape.SelectionMode_s(mode) if mode is not None else 0, False)
 
-    def mouse_pick(self, body_id, kind, point, direction, index=None):
+    def mouse_pick(self, body_id, kind, point, direction, index=None, *, confirm_measurement=True):
         """Native AIS/Qt event, followed by original CAD reference validation."""
         from OCP.Bnd import Bnd_Box
         from ima.cad.selection import resolve_pick, point_for_pick
 
         viewport = self.viewport
-        _require(viewport.selection_mode == kind, f'Native pick mode is not {kind}')
+        _require(viewport.selection_mode in (kind, 'auto'), f'Native pick mode is not {kind}')
         self._isolate_actor(body_id)
         viewport.view.SetProj(*direction)
         offset = self.scene.offset(body_id)
@@ -438,11 +466,15 @@ class _ViewerChecks:
         QTest.mouseClick(viewport, Qt.LeftButton, pos=position)
         _require(len(self.picks) == before + 1, f'Qt mouse click did not emit exactly one {kind} pick')
         pick = self.picks[-1]
-        _require(pick.body_id == body_id and pick.kind == kind, 'Mouse pick belongs to a different CAD object or kind')
+        _require(pick.body_id == body_id and pick.kind == kind,
+                 f'Mouse pick belongs to a different CAD object or kind (expected {kind}, actual {pick.kind})')
         if index is not None:
             _require(pick.index == index, f'Native face/edge reference differs: expected {index}, got {pick.index}')
         resolve_pick(self.document, pick)
         point_for_pick(self.document, pick)
+        workflow = self.tools.workflow
+        if confirm_measurement and workflow.preview and workflow.requires_confirmation:
+            _click(self.panel.confirm_measure_button)
         return pick
 
     def mouse_face(self, body_id, kind='face'):
@@ -526,6 +558,9 @@ class _ViewerChecks:
         self.panel.buttons['projection'].setChecked(perspective)
         self.panel.buttons['projection'].setText('透视' if perspective else '正交')
         self.tools.restore(self.original_tools)
+        _combo(self.window.style_combo, self.original_style)
+        self.viewport.appearance.restore(self.original_appearance)
+        self.viewport.bounding_box.restore(self.original_box)
         self.viewport.view.Redraw()
         self.viewport.geometry_selected.disconnect(self.picks.append)
 
@@ -546,6 +581,9 @@ def verify_existing_viewer(window):
             result[stage] = function()
         stage = 'properties_and_area'
         result.update(checks.properties_and_area())
+        stage = 'auxiliary_display'
+        from ima.viewer_verification_034 import verify_auxiliary_display
+        result[stage] = verify_auxiliary_display(checks)
         stage = 'source_invariants'
         checks.unchanged()
         result.update(status='passed', project_unchanged=True, source_faces_unchanged=True)
@@ -839,6 +877,14 @@ class ViewerVerification(QObject):
             checks.cleanup()
         self.window.viewport.standard_view()
         self._capture('synthetic-viewer-single-object')
+        from ima.examples_viewer_034 import create_extended_input
+        self._load('extended_measurement', create_extended_input(self.directory), self._extended_ready)
+
+    def _extended_ready(self):
+        from ima.viewer_verification_034 import verify_extended_viewer
+        self.state['coverage']['extended_measurement'] = verify_extended_viewer(self.window, self.directory)
+        self.window.viewport.standard_view()
+        self._capture('synthetic-viewer-extended')
         self.state.update(status='passed', stage='complete')
         self.finish(0)
 
@@ -880,6 +926,38 @@ class ViewerVerification(QObject):
         self.app.exit(self._exit_code)
 
 
+def prepare_verification_window(window):
+    """Show only the QA-owned window for real desktop widget routing.
+
+    Windows STARTUPINFO(SW_HIDE), used by background launchers, suppresses
+    Qt's first native ShowWindow even though QWidget.isVisible() is true.
+    A second explicit show and temporary topmost position make widgetAt proof
+    independent of the caller's window; neither changes/recreates the HWND.
+    The ordinary application and private-input verifier do not use this path.
+    """
+    from PySide6.QtWidgets import QWidget
+    if not isinstance(window, QWidget):
+        return
+    if sys.platform == 'win32':
+        from ctypes import wintypes
+        native = ctypes.windll.user32
+        native.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        native.ShowWindow.restype = wintypes.BOOL
+        native.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
+                                       ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        native.SetWindowPos.restype = wintypes.BOOL
+        native.IsWindowVisible.argtypes = [wintypes.HWND]
+        native.IsWindowVisible.restype = wintypes.BOOL
+        handle = wintypes.HWND(int(window.winId()))
+        native.ShowWindow(handle, 1)
+        _require(native.SetWindowPos(handle, wintypes.HWND(-1), 0, 0, 0, 0, 0x13),
+                 'Cannot position the native viewer QA window')
+        _require(native.IsWindowVisible(handle), 'Native viewer QA window is hidden')
+    else:
+        window.raise_()
+        window.activateWindow()
+
+
 def start_viewer_verification(window, app, directory):
     """Schedule redistributable native QA on synthetic inputs and return its owner.
 
@@ -888,6 +966,7 @@ def start_viewer_verification(window, app, directory):
     generated fixtures, project evidence, screenshots and viewer-verification.json;
     the ordinary import worker also manages its normal application caches.
     """
+    prepare_verification_window(window)
     verifier = ViewerVerification(window, app, directory)
     window._viewer_verification = verifier
     verifier.start()

@@ -1,6 +1,6 @@
 """Stable, exact B-rep selections in the original assembly coordinates.
 
-Faces retain BodyGeometry's F1-based order. Edges and vertices use OCCT's
+Faces retain BodyGeometry's F1-based order. Wires, edges and vertices use OCCT's
 unique topology maps, also starting at 1; a body uses index 0. Display meshes
 and view/explosion transforms must never be passed into this module.
 """
@@ -16,7 +16,7 @@ from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON, TopAbs_OUT
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_WIRE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON, TopAbs_OUT
 from OCP.TopExp import TopExp
 from OCP.TopTools import TopTools_IndexedMapOfShape
 from OCP.TopoDS import TopoDS
@@ -71,6 +71,8 @@ def subshapes(geometry, kind):
         return list(geometry.faces)
     if kind == "edge":
         return [TopoDS.Edge_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_EDGE)]
+    if kind == "wire":
+        return [TopoDS.Wire_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_WIRE)]
     if kind == "vertex":
         return [TopoDS.Vertex_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_VERTEX)]
     raise ValueError("不支持的几何选择类型")
@@ -97,9 +99,10 @@ def _on_shape_point(shape, xyz, tolerance, *, face=False):
     vertex = BRepBuilderAPI_MakeVertex(point).Vertex()
     distance = BRepExtrema_DistShapeShape(vertex, shape)
     distance.Perform()
-    if not distance.IsDone() or not distance.NbSolution() or distance.Value() > tolerance:
+    if not distance.IsDone() or not distance.NbSolution() or not math.isfinite(distance.Value()) or distance.Value() > tolerance:
         raise ValueError("点必须位于所选原生几何上；面点必须在修剪面内和 CAD 表面上")
     exact = distance.PointOnShape2(1)
+    _xyz(exact.Coord(), '原生CAD投影点坐标')
     if face and BRepClass_FaceClassifier(TopoDS.Face_s(shape), exact, tolerance).State() not in (TopAbs_IN, TopAbs_ON):
         raise ValueError("点不在所选修剪面内")
     return exact
@@ -111,6 +114,7 @@ def point_for_pick(document, pick):
     tolerance = _tolerance(geometry)
     if pick.kind == "vertex":
         exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
+        _xyz(exact.Coord(), '原生CAD顶点坐标')
         if pick.point is not None and exact.Distance(gp_Pnt(*_xyz(pick.point))) > tolerance:
             raise ValueError("点坐标与原生顶点不一致")
         return tuple(exact.Coord())
@@ -142,11 +146,11 @@ def resolve_pick(document, pick):
 def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_point=None):
     """Resolve a half ray to exact CAD geometry in original assembly space.
 
-    Face/point/body picks use trimmed B-rep ray intersections. An edge pick is
-    the closest exact point on its trimmed curve to the half ray; vertex picks
-    return the native vertex. The caller supplies the target topology index.
+    Face/point/body picks use trimmed B-rep ray intersections. Edge/wire picks
+    are closest exact points on their trimmed curves to the finite half ray;
+    vertex picks return the native vertex. The caller supplies the topology index.
     An optional original-coordinate predicate can discard clipped-away points;
-    face/body intersections and equal-minimum edge solutions are tested in
+    face/body intersections and equal-minimum edge/wire solutions are tested in
     increasing ray depth, without display coupling. Other curve points at a
     greater distance to the ray are never invented to bypass clipping.
     """
@@ -184,6 +188,31 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
         if solution is None:
             raise ValueError("所选 CAD 边的最近解在当前剖切下均不可见；请重新选择")
         exact = distance.PointOnShape1(solution)
+    elif kind == "wire":
+        ray_edge = BRepBuilderAPI_MakeEdge(ray, 0.0, reach).Edge()
+        ray_vector = gp_Vec(ray.Direction())
+        candidates = []
+        # Whole-wire extrema may omit equally close solutions or repeat a
+        # shared/seam edge. Compare every unique native edge, then retain only
+        # global minimum solutions before applying depth and clipping rules.
+        for edge in _unique_shapes(shape, TopAbs_EDGE):
+            distance = BRepExtrema_DistShapeShape(edge, ray_edge)
+            distance.Perform()
+            if not distance.IsDone() or not distance.NbSolution() or not math.isfinite(distance.Value()):
+                raise ValueError("射线无法可靠定位所选 CAD wire 的最近点")
+            for i in range(1, distance.NbSolution() + 1):
+                depth = gp_Vec(start, distance.PointOnShape2(i)).Dot(ray_vector)
+                candidates.append((distance.Value(), depth, distance.PointOnShape1(i)))
+        if not candidates:
+            raise ValueError("所选 CAD wire 没有可拾取的原生边")
+        minimum = min(item[0] for item in candidates)
+        equal_tolerance = max(1e-8, minimum * 1e-12)
+        candidates.sort(key=lambda item: item[1])
+        exact = next((point for value, depth, point in candidates
+                      if value <= minimum + equal_tolerance and -tolerance <= depth <= reach + tolerance
+                      and (accept_point is None or accept_point(tuple(point.Coord())))), None)
+        if exact is None:
+            raise ValueError("所选 CAD wire 的最近解在当前剖切下均不可见；请重新选择")
     else:
         intersection = IntCurvesFace_ShapeIntersector()
         intersection.Load(shape, tolerance)
