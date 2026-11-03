@@ -1,0 +1,36 @@
+{
+  "version": "0.3.4",
+  "status": "passed",
+  "same_local_input": true,
+  "source_file_unchanged": true,
+  "private_model_data_included": false,
+  "runs": [
+    {
+      "kind": "source",
+      "status": "passed",
+      "elapsed_s": 240.782,
+      "native_selection_each_object": true,
+      "viewer_and_auxiliary_display": true,
+      "project_and_source_faces_unchanged": true,
+      "save_restore": true
+    },
+    {
+      "kind": "exe",
+      "status": "passed",
+      "elapsed_s": 236.887,
+      "native_selection_each_object": true,
+      "viewer_and_auxiliary_display": true,
+      "project_and_source_faces_unchanged": true,
+      "save_restore": true
+    },
+    {
+      "kind": "zip",
+      "status": "passed",
+      "elapsed_s": 239.678,
+      "native_selection_each_object": true,
+      "viewer_and_auxiliary_display": true,
+      "project_and_source_faces_unchanged": true,
+      "save_restore": true
+    }
+  ]
+}
