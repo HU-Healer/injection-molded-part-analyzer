@@ -21,6 +21,27 @@ def test_cli_viewer_entry_point_is_available():
     assert callable(getattr(api(), 'start_viewer_verification', None)), 'CLI viewer QA entry point is missing'
 
 
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows hidden-startup native visibility')
+def test_viewer_qa_shows_its_own_hidden_native_window_for_desktop_routing(qt_app):
+    import ctypes
+    from PySide6.QtTest import QTest
+    from ima.ui.main_window import MainWindow
+    window = MainWindow(automated=True)
+    window.show()
+    QTest.qWait(100)
+    try:
+        handle = int(window.winId())
+        ctypes.windll.user32.ShowWindow(handle, 0)
+        assert window.isVisible() and not ctypes.windll.user32.IsWindowVisible(handle)
+        api().prepare_verification_window(window)
+        assert ctypes.windll.user32.IsWindowVisible(handle)
+        viewport = window.viewport
+        assert qt_app.widgetAt(viewport.mapToGlobal(viewport.rect().center())) is viewport
+    finally:
+        window.dirty = False
+        window.close()
+
+
 class ImportSignals(QObject):
     failed = Signal(str)
 

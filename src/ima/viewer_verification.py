@@ -926,6 +926,38 @@ class ViewerVerification(QObject):
         self.app.exit(self._exit_code)
 
 
+def prepare_verification_window(window):
+    """Show only the QA-owned window for real desktop widget routing.
+
+    Windows STARTUPINFO(SW_HIDE), used by background launchers, suppresses
+    Qt's first native ShowWindow even though QWidget.isVisible() is true.
+    A second explicit show and temporary topmost position make widgetAt proof
+    independent of the caller's window; neither changes/recreates the HWND.
+    The ordinary application and private-input verifier do not use this path.
+    """
+    from PySide6.QtWidgets import QWidget
+    if not isinstance(window, QWidget):
+        return
+    if sys.platform == 'win32':
+        from ctypes import wintypes
+        native = ctypes.windll.user32
+        native.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        native.ShowWindow.restype = wintypes.BOOL
+        native.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
+                                       ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        native.SetWindowPos.restype = wintypes.BOOL
+        native.IsWindowVisible.argtypes = [wintypes.HWND]
+        native.IsWindowVisible.restype = wintypes.BOOL
+        handle = wintypes.HWND(int(window.winId()))
+        native.ShowWindow(handle, 1)
+        _require(native.SetWindowPos(handle, wintypes.HWND(-1), 0, 0, 0, 0, 0x13),
+                 'Cannot position the native viewer QA window')
+        _require(native.IsWindowVisible(handle), 'Native viewer QA window is hidden')
+    else:
+        window.raise_()
+        window.activateWindow()
+
+
 def start_viewer_verification(window, app, directory):
     """Schedule redistributable native QA on synthetic inputs and return its owner.
 
@@ -934,6 +966,7 @@ def start_viewer_verification(window, app, directory):
     generated fixtures, project evidence, screenshots and viewer-verification.json;
     the ordinary import worker also manages its normal application caches.
     """
+    prepare_verification_window(window)
     verifier = ViewerVerification(window, app, directory)
     window._viewer_verification = verifier
     verifier.start()
