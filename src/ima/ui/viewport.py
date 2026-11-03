@@ -60,6 +60,7 @@ class CadViewport(QWidget):
         self._retired = []
         self._rollback = None
         self.tool_selection = False
+        self.selection_enabled = True
         self._navigation_press = None
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
@@ -147,6 +148,7 @@ class CadViewport(QWidget):
     def _refresh_cube_scale(self, *_):
         if self.view and not self._shutdown:
             self.cube.update_scale()
+            self.bounding_box.synchronize()
 
     def closeEvent(self, event):
         self.shutdown()
@@ -441,7 +443,7 @@ class CadViewport(QWidget):
             if self.cube.handle_press(*self._press):
                 self._navigation_press = 'cube'
                 return
-            if self.scene.handle_press(*self._press):
+            if self.selection_enabled and self.scene.handle_press(*self._press):
                 self._navigation_press = 'scene'
                 return
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:
@@ -475,7 +477,7 @@ class CadViewport(QWidget):
             self._navigation_press = None
             self._press = None
             return
-        if self.context and event.button() == Qt.LeftButton and not self._dragged:
+        if self.context and self.selection_enabled and event.button() == Qt.LeftButton and not self._dragged:
             self.context.MoveTo(*self._xy(event), self.view, True)
             self.context.SelectDetected()
             self.view.Redraw()

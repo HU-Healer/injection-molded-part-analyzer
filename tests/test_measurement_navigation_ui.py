@@ -10,8 +10,14 @@ from ima.ui.main_window import MainWindow
 from tests.cad_fixtures import compound, plate, write_step
 
 
-def create_window(tmp_path, multiple=False):
+def create_window(tmp_path, multiple=False, hole=False):
     shape = compound([plate(), plate(x=40)]) if multiple else plate()
+    if hole:
+        from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+        from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+        cutter = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(10, 5, -1), gp_Dir(0, 0, 1)), 2, 4).Shape()
+        shape = BRepAlgoAPI_Cut(shape, cutter).Shape()
     document = ApplicationService().import_step(write_step(shape, tmp_path / 'grouped.step'))
     window = MainWindow(automated=True)
     window.set_document(document)
@@ -124,6 +130,118 @@ def test_bbox_and_appearance_scope_controls_preserve_cad_and_shading(qt_app, tmp
         assert actor.Transparency() == 0 and actor.Attributes().FaceBoundaryDraw()
         window.view_tools.explode_changed(50)
         assert not window.viewport.bounding_box.enabled
+    finally:
+        window.dirty = False
+        window.close()
+
+
+@pytest.mark.parametrize('entry', ['navigation', 'start_button'])
+def test_restarting_mixed_tool_returns_to_first_pick_kind(qt_app, tmp_path, entry):
+    window, document = create_window(tmp_path)
+    window.show()
+    QTest.qWait(150)
+    try:
+        tools = window.view_tools
+        tools.start_measurement('point_line', require_confirmation=True)
+        native_click(window, (5., 5., 2.))
+        assert window.viewport.selection_mode == 'edge' and len(tools.pending) == 1
+        button = (tools.overlay.measure_nav.tool_buttons['point_line'] if entry == 'navigation'
+                  else tools.overlay.measure_button)
+        QTest.mouseClick(button, Qt.LeftButton)
+        assert tools.measurement_tool == 'point_line' and not tools.pending
+        assert window.viewport.selection_mode == 'point'
+    finally:
+        window.dirty = False
+        window.close()
+
+
+@pytest.mark.parametrize('tool,reference,kind', [('point_line', 'support', 'point'), ('perimeter', 'outer', 'face')])
+def test_busy_cancel_restores_reference_control_and_next_result(qt_app, tmp_path, tool, reference, kind):
+    window, document = create_window(tmp_path, multiple=tool == 'point_line', hole=tool == 'perimeter')
+    window.show()
+    QTest.qWait(150)
+    try:
+        tools = window.view_tools
+        tools.start_measurement(tool, kind, reference=reference, require_confirmation=True)
+        tools.set_busy(True)
+        tools.set_busy(False)
+        assert tools.workflow.reference == reference
+        assert tools.overlay.reference_combo.currentData() == reference
+        if tool == 'point_line':
+            native_click(window, (15., 5., 2.))
+            native_click(window, (50., 0., 2.), (0, -1, 1))
+            assert tools.workflow.preview[0].value == pytest.approx(5, abs=.2)
+        else:
+            native_click(window, (5., 5., 2.))
+            assert tools.workflow.preview[0].value == pytest.approx(60)
+        QTest.mouseClick(tools.overlay.confirm_measure_button, Qt.LeftButton)
+        assert tools.measurements
+    finally:
+        window.dirty = False
+        window.close()
+
+
+def test_viewport_annotation_close_is_disabled_during_task_and_deletes_one_record(qt_app, tmp_path):
+    window, document = create_window(tmp_path)
+    window.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+    window.move(0, 0)
+    window.show()
+    QTest.qWait(150)
+    try:
+        tools = window.view_tools
+        before = deepcopy(document.project.to_dict())
+        tools.start_measurement('point_distance')
+        native_click(window, (5., 5., 2.))
+        native_click(window, (15., 5., 2.))
+        record = tools.record_ids[0]
+        tools.set_busy(True)
+        assert not tools.annotation_controls.buttons[record].isEnabled()
+        tools.delete_measurement(record)
+        assert tools.record_ids == [record]
+        tools.set_busy(False)
+        tools.annotation_controls.update_positions()
+        button = tools.annotation_controls.buttons[record]
+        assert button.isVisible()
+        assert qt_app.widgetAt(button.mapToGlobal(button.rect().center())) is button
+        QTest.mouseClick(button, Qt.LeftButton)
+        assert not tools.measurements and not tools.annotations.actors
+        assert not window.picked_faces and window.pick_mode is None
+        assert document.project.to_dict() == before
+    finally:
+        window.dirty = False
+        window.close()
+
+
+def test_failed_import_restores_appearance_bbox_and_pending_support_reference(qt_app, tmp_path, monkeypatch):
+    from tests.test_import_ui_progress import wait_import
+    window, original = create_window(tmp_path)
+    window.show()
+    QTest.qWait(150)
+    try:
+        body_id = window.current_body_id
+        window.viewport.appearance.configure('current', body_id, transparent=True, transparency=.65, edges=False)
+        window.viewport.bounding_box.configure(True, 'all', body_id)
+        expected_appearance = window.viewport.appearance.snapshot()
+        expected_box = window.viewport.bounding_box.snapshot()
+        tools = window.view_tools
+        tools.start_measurement('point_line', 'point', reference='support', require_confirmation=True)
+        native_click(window, (5., 5., 2.))
+        pending = list(tools.pending)
+        update = window._update_analyze_label
+        def fail_new_metadata():
+            if window.document is not original:
+                raise ValueError('合成0.3.4元数据失败')
+            update()
+        monkeypatch.setattr(window, '_update_analyze_label', fail_new_metadata)
+        source = write_step(plate(x=1000), tmp_path / 'failed-new.step')
+        wait_import(window, lambda: window.load_path(source))
+        assert window.import_progress.property('state') == 'failed'
+        assert window.document is original
+        assert window.viewport.appearance.snapshot() == expected_appearance
+        assert window.viewport.bounding_box.snapshot() == expected_box
+        assert tools.pending == pending and tools.workflow.reference == 'support'
+        assert tools.overlay.reference_combo.currentData() == 'support'
+        assert window.viewport.selection_mode == 'edge'
     finally:
         window.dirty = False
         window.close()

@@ -105,6 +105,8 @@ class ViewToolsController(QObject):
         if busy and not self.busy:
             self._busy_measurement = (self.document, self.measurement.snapshot())
         self.busy = busy
+        self.viewport.selection_enabled = not busy
+        self.annotation_controls.set_enabled(not busy)
         if busy:
             self.cancel_selection()
         self.overlay.toolbar.setEnabled(not busy)

@@ -34,7 +34,7 @@ class MeasurementWorkflow:
         if not self.tool:
             return 0
         if self.tool in {'angle', 'smart_angle'}:
-            kind = self.kind or (self.pending[0].kind if self.pending else None)
+            kind = self.kind if self.kind not in {None, 'auto'} else (self.pending[0].kind if self.pending else None)
             if kind in {'point', 'vertex'}:
                 return 3
         return len(TOOLS[self.tool].steps)
@@ -45,12 +45,10 @@ class MeasurementWorkflow:
             return ()
         entry = TOOLS[self.tool]
         if self.tool in {'angle', 'smart_angle'} and self.required_count == 3:
-            return (self.kind,) if self.kind in {'point', 'vertex'} else ('point', 'vertex')
+            return ('point', 'vertex')
         step = min(len(self.pending), len(entry.steps) - 1)
         allowed = entry.steps[step]
-        if self.kind and all(options == entry.steps[0] for options in entry.steps):
-            return (self.kind,)
-        if step == 0 and self.kind:
+        if self.tool == 'angle' and self.kind in {'edge', 'face'}:
             return (self.kind,)
         return allowed
 

@@ -20,9 +20,7 @@ class MeasurementToolController(QObject):
         self.next_id = 1
         self.group = None
         panel = self.panel
-        panel.measure_button.clicked.connect(lambda: self.start(
-            panel.measure_tool_combo.currentData(), panel.selection_kind_combo.currentData(),
-            reference=panel.reference_combo.currentData(), require_confirmation=True))
+        panel.measure_button.clicked.connect(self.start_from_panel)
         panel.cancel_measure_button.clicked.connect(self.cancel)
         panel.clear_measure_button.clicked.connect(self.clear)
         panel.confirm_measure_button.clicked.connect(self.confirm)
@@ -38,6 +36,14 @@ class MeasurementToolController(QObject):
         panel.measurement_text.delete_requested.connect(self.delete)
         self.controls.delete_requested.connect(self.delete)
         self.configure_kinds()
+
+    def start_from_panel(self):
+        tool = self.panel.measure_tool_combo.currentData()
+        # During a mixed operation the combo describes the next pick. Restart
+        # with the user's original first-step kind rather than that next kind.
+        kind = (self.workflow.kind if self.workflow.tool == tool and self.workflow.pending
+                else self.panel.selection_kind_combo.currentData())
+        self.start(tool, kind, reference=self.panel.reference_combo.currentData(), require_confirmation=True)
 
     def group_requested(self, group):
         self.cancel()
@@ -127,9 +133,8 @@ class MeasurementToolController(QObject):
             self.owner.notify('已复位爆炸，测量采用原装配坐标')
         old_tool = self.panel.measure_tool_combo.currentData()
         previous_reference = self.panel.reference_combo.currentData() if old_tool == tool else None
-        previous_kind = self.panel.selection_kind_combo.currentData() if old_tool == tool else None
         self.select_tool(tool)
-        kind = selection_kind or previous_kind or TOOLS[tool].steps[0][0]
+        kind = selection_kind or TOOLS[tool].steps[0][0]
         reference = reference or previous_reference or TOOLS[tool].references[0][0]
         self.workflow.document = self.owner.document
         self.workflow.start(tool, kind, reference=reference, require_confirmation=require_confirmation)
@@ -222,7 +227,7 @@ class MeasurementToolController(QObject):
         self.refresh_preview()
 
     def delete(self, record_id):
-        if record_id not in self.record_ids:
+        if self.owner.busy or record_id not in self.record_ids:
             return
         index = self.record_ids.index(record_id)
         self.record_ids.pop(index)
@@ -248,7 +253,10 @@ class MeasurementToolController(QObject):
 
     def snapshot(self):
         return {'batches': tuple(self.batches), 'ids': tuple(self.record_ids), 'next_id': self.next_id,
-                'workflow': self.workflow.snapshot(), 'group': self.group}
+                'workflow': self.workflow.snapshot(), 'group': self.group,
+                'selected_tool': self.panel.measure_tool_combo.currentData(),
+                'selected_kind': self.panel.selection_kind_combo.currentData(),
+                'selected_reference': self.panel.reference_combo.currentData()}
 
     def restore(self, state):
         self.clear()
@@ -261,9 +269,17 @@ class MeasurementToolController(QObject):
             self.annotations.add_results(batch, record_id=key)
         self.group = state['group']
         self.panel.measure_nav.show_group(self.group)
-        self._populate_tools(self.group, state['workflow']['tool'])
+        self._populate_tools(self.group, state.get('selected_tool') or state['workflow']['tool'])
         self.configure_kinds()
         self.workflow.restore(state['workflow'])
+        reference = self.workflow.reference if self.workflow.tool else state.get('selected_reference')
+        for combo, value in ((self.panel.reference_combo, reference),
+                             (self.panel.selection_kind_combo, state.get('selected_kind'))):
+            blocker = QSignalBlocker(combo)
+            index = combo.findData(value)
+            if index >= 0:
+                combo.setCurrentIndex(index)
+            del blocker
         if self.workflow.pending:
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             if self.workflow.preview:

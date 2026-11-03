@@ -11,6 +11,7 @@ class AnnotationControls(QObject):
         self.viewport, self.overlay = viewport, overlay
         self.buttons = {}
         self.records = []
+        self.enabled = True
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self.update_positions)
@@ -36,7 +37,13 @@ class AnnotationControls(QObject):
                 button.setStyleSheet('QToolButton { background:#fff4f2; color:#b53222; border:1px solid #d67063; padding:0; font-size:14px; }')
                 button.clicked.connect(lambda _checked=False, record=key: self.delete_requested.emit(record))
                 self.buttons[key] = button
+            self.buttons[key].setEnabled(self.enabled)
         self.update_positions()
+
+    def set_enabled(self, enabled):
+        self.enabled = bool(enabled)
+        for button in self.buttons.values():
+            button.setEnabled(self.enabled)
 
     @staticmethod
     def anchor(batch):

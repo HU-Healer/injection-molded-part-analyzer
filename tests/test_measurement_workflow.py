@@ -109,3 +109,20 @@ def test_clear_or_cancel_discards_unconfirmed_preview_only(document):
     assert session.tool is None
     with pytest.raises(ValueError, match='预览|确认'):
         session.confirm()
+
+
+def test_smart_angle_auto_locks_three_picks_after_first_native_vertex(document):
+    from OCP.BRep import BRep_Tool
+    from ima.cad.selection import subshapes
+    body = document.project.bodies[0]
+    vertices = subshapes(document.geometries[body.id], 'vertex')
+    targets = ((0., 0., 2.), (20., 0., 2.), (20., 10., 2.))
+    picks = [GeometryPick(body.id, 'vertex', next(index for index, shape in enumerate(vertices, 1)
+              if tuple(BRep_Tool.Pnt_s(shape).Coord()) == xyz)) for xyz in targets]
+    session = workflow(document)
+    session.start('smart_angle', 'auto')
+    assert not session.add(picks[0])
+    assert session.required_count == 3 and session.allowed_kinds == ('point', 'vertex')
+    assert not session.add(picks[1])
+    assert session.add(picks[2])
+    assert session.preview[0].value == pytest.approx(90)

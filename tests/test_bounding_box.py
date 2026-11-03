@@ -188,6 +188,20 @@ def test_aabb_reads_original_cad_and_survives_camera_rotation(native_view):
     assert doc.project.to_dict() == before
 
 
+def test_aabb_labels_follow_current_device_scale_without_changing_geometry(native_view, monkeypatch):
+    native_view.bind(document((0, 0, 0)))
+    box = overlay(native_view)
+    monkeypatch.setattr(native_view, 'devicePixelRatioF', lambda: 1.0)
+    box.configure(True, scope='all')
+    dimensions = box.report()['dimensions_mm']
+    for ratio in (2.0, 1.5, 1.0):
+        monkeypatch.setattr(native_view, 'devicePixelRatioF', lambda: ratio)
+        box.synchronize()
+        assert [actor.Attributes().TextAspect().Height() for actor in box.label_actors] == pytest.approx([14 * ratio] * 3)
+        assert box.title_actor.Attributes().TextAspect().Height() == pytest.approx(12 * ratio)
+        assert box.report()['dimensions_mm'] == dimensions
+
+
 def test_aabb_current_and_all_include_hidden_and_unanalysed_without_drawing_them(native_view):
     doc = document((0, 0, 0), (50, 10, 3))
     hidden = doc.project.bodies[1]

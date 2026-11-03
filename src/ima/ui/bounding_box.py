@@ -163,7 +163,7 @@ class BoundingBoxOverlay(QObject):
         if not report["visible"]:
             self._remove_display()
         else:
-            key = tuple(report["bbox_mm"])
+            key = (*report["bbox_mm"], self.viewport.devicePixelRatioF())
             context = self.viewport.context
             if self._display_key != key or self._display_context is not context or not self.actors:
                 self._remove_display()
@@ -184,7 +184,7 @@ class BoundingBoxOverlay(QObject):
         actor = AIS_TextLabel()
         actor.SetText(TCollection_ExtendedString(text, True))
         actor.SetFont("Microsoft YaHei")
-        actor.SetHeight(height)
+        actor.SetHeight(height * self.viewport.devicePixelRatioF())
         actor.SetPosition(gp_Pnt(*position))
         actor.SetColor(Quantity_Color(*_ORANGE, Quantity_TOC_RGB))
         actor.SetZoomable(False)
