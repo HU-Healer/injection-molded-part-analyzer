@@ -1,0 +1,12 @@
+{
+  "version": "0.3.4-preview",
+  "source_commit": "077ca6778dbab6117e68a398a0f30562d5e60e08",
+  "source_dirty": false,
+  "files": 649,
+  "bytes": 493413203.0,
+  "zip_bytes": 155673755,
+  "zip_sha256": "48dcf388539ba6cb60ce4d7a53c8140a6884c69c5834750c3783fa15dfcf66ff",
+  "exe_bytes": 2273421,
+  "exe_sha256": "88809a694ec02febd62223c155b92eb97a623d12f326df1f8676a7dea2dcf377",
+  "extracted_all_files_match": true
+}
