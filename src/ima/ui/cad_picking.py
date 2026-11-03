@@ -1,5 +1,6 @@
 """Bridge AIS display owners back to exact original-space CAD references."""
 import math
+from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
 
 from ima.cad.selection import subshapes, pick_from_ray
 
@@ -12,6 +13,9 @@ def original_pick(viewport, body_id, selected_shape, x, y):
     the owner supplies the original shape, including assembly locations.
     """
     kind = viewport.selection_mode
+    if kind == 'auto':
+        kind = {TopAbs_FACE: 'face', TopAbs_EDGE: 'edge', TopAbs_VERTEX: 'vertex',
+                TopAbs_WIRE: 'wire'}.get(selected_shape.ShapeType(), 'body')
     geometry = viewport.document.geometries[body_id]
     offset = viewport.scene.offset(body_id)
     index = 0

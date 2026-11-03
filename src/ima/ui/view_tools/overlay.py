@@ -5,14 +5,11 @@ from PySide6.QtWidgets import (QFrame, QVBoxLayout, QHBoxLayout, QFormLayout,
     QScrollArea, QWidget, QSlider, QCheckBox, QDoubleSpinBox)
 
 from ima.ui.view_tools.icons import tool_icon
+from ima.ui.view_tools.measurement_navigation import MeasurementNavigation
+from ima.ui.view_tools.measurement_records import MeasurementRecords
+from ima.ui.view_tools.measurement_catalog import TOOLS as CATALOG, KINDS
 
-TOOLS = (
-    ('point_distance', '两点距离'), ('distance', '两形状最短距离'),
-    ('length', '长度 / 弧长'), ('angle', '角度'), ('radius', '半径'),
-    ('diameter', '直径'), ('quick', '快捷测量'), ('thickness', '局部壁厚'),
-    ('area', '面积'), ('volume', '体积'),
-)
-KINDS = {'point': '面上的点', 'vertex': 'CAD顶点', 'edge': '边', 'face': '面', 'body': '实体 / 对象'}
+TOOLS = tuple((entry.key, entry.label) for entry in CATALOG.values())
 
 STYLE = """
 QFrame#viewerToolbarSurface, QFrame#viewerCardSurface { background:#eeeeee; border:0; }
@@ -63,13 +60,15 @@ class ViewerToolsOverlay(QObject):
         layout.setSpacing(1)
         self.buttons = {}
         for name, title in (('fit', '适合'), ('iso', '等轴'), ('projection', '正交'),
-                            ('measure', '测量'), ('properties', '属性'), ('explode', '爆炸'), ('section', '剖切')):
+                            ('measure', '测量'), ('bbox', '包围盒'), ('appearance', '外观'),
+                            ('properties', '属性'), ('explode', '爆炸'), ('section', '剖切')):
             button = QToolButton()
             button.setText(title)
             button.setIcon(tool_icon(name))
             button.setIconSize(QSize(20, 20))
             button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-            button.setCheckable(name in {'measure', 'properties', 'explode', 'section', 'projection'})
+            button.setCheckable(name in {'measure', 'properties', 'explode', 'section', 'projection', 'bbox', 'appearance'})
+            button.setToolTip(title)
             button.clicked.connect(lambda checked=False, key=name: self.tool_requested.emit(key))
             layout.addWidget(button)
             self.buttons[name] = button
@@ -95,6 +94,7 @@ class ViewerToolsOverlay(QObject):
         header.addWidget(close)
         card_layout.addLayout(header)
         scroll = QScrollArea()
+        self.card_scroll = scroll
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setWidgetResizable(True)
         self.stack = QStackedWidget()
@@ -105,6 +105,10 @@ class ViewerToolsOverlay(QObject):
         self._property_page()
         self._explode_page()
         self._section_page()
+        self._bbox_page()
+        self._appearance_page()
+        self.measure_nav = MeasurementNavigation(viewport)
+        self.measure_nav.hide()
         self.card.hide()
         self.viewport.installEventFilter(self)
         self.toolbar.show()
@@ -123,9 +127,13 @@ class ViewerToolsOverlay(QObject):
         layout = self._page('measure')
         self.measure_tool_combo = combo(TOOLS)
         self.selection_kind_combo = combo(KINDS.items())
+        self.reference_combo = combo((('finite', '有限CAD几何'),))
+        self.candidate_combo = QComboBox()
+        self.candidate_combo.setToolTip('智能识别的解释；可修改，确认后才保存')
         form = QFormLayout()
         form.addRow('测量', self.measure_tool_combo)
         form.addRow('选择', self.selection_kind_combo)
+        form.addRow('参考', self.reference_combo)
         layout.addLayout(form)
         self.instruction = note('选择工具后开始；使用原装配坐标。Esc停止选择。')
         layout.addWidget(self.instruction)
@@ -136,7 +144,22 @@ class ViewerToolsOverlay(QObject):
         for button in (self.measure_button, self.cancel_measure_button, self.clear_measure_button):
             row.addWidget(button)
         layout.addLayout(row)
-        self.measurement_text = QTextBrowser()
+        preview_row = QHBoxLayout()
+        self.confirm_measure_button = QPushButton('确认此测量')
+        self.retry_measure_button = QPushButton('重选')
+        preview_row.addWidget(self.confirm_measure_button)
+        preview_row.addWidget(self.retry_measure_button)
+        layout.addLayout(preview_row)
+        self.confirm_measure_button.hide()
+        self.retry_measure_button.hide()
+        layout.addWidget(self.candidate_combo)
+        self.candidate_combo.hide()
+        self.preview_text = QTextBrowser()
+        self.preview_text.setMinimumHeight(70)
+        self.preview_text.setMaximumHeight(120)
+        self.preview_text.hide()
+        layout.addWidget(self.preview_text)
+        self.measurement_text = MeasurementRecords()
         self.measurement_text.setMinimumHeight(125)
         layout.addWidget(self.measurement_text)
         layout.addWidget(note('局部壁厚为同一封闭实体内的法向采样，不是全局最小壁厚。'))
@@ -144,7 +167,7 @@ class ViewerToolsOverlay(QObject):
     def _property_page(self):
         layout = self._page('properties')
         self.property_scope = combo((('all', '整体（全部对象）'), ('body', '当前对象'), ('pick', '当前拾取几何')))
-        self.property_kind = combo(KINDS.items())
+        self.property_kind = combo((key, label) for key, label in KINDS.items() if key not in {'auto', 'wire'})
         form = QFormLayout()
         form.addRow('范围', self.property_scope)
         form.addRow('拾取', self.property_kind)
@@ -211,28 +234,68 @@ class ViewerToolsOverlay(QObject):
 
     def show_tool(self, name):
         self.stack.setCurrentWidget(self.pages[name])
-        self.title.setText({'measure': '测量', 'properties': '模型属性', 'explode': '爆炸视图', 'section': '剖切'}[name])
-        for key in ('measure', 'properties', 'explode', 'section'):
+        self.title.setText({'measure': '测量', 'properties': '模型属性', 'explode': '爆炸视图', 'section': '剖切',
+                            'bbox': '世界坐标包围盒', 'appearance': '模型外观'}[name])
+        for key in ('measure', 'properties', 'explode', 'section', 'bbox', 'appearance'):
             self.buttons[key].setChecked(key == name)
         self.card.show()
+        self.measure_nav.setVisible(name == 'measure')
         self.reposition()
 
     def hide_card(self):
         self.card.hide()
-        for key in ('measure', 'properties', 'explode', 'section'):
+        self.measure_nav.hide()
+        for key in ('measure', 'properties', 'explode', 'section', 'bbox', 'appearance'):
             self.buttons[key].setChecked(False)
 
     def reposition(self):
         width, height = self.viewport.width(), self.viewport.height()
+        for key in ('fit', 'iso', 'projection'):
+            self.buttons[key].setToolButtonStyle(Qt.ToolButtonIconOnly if width < 520 else Qt.ToolButtonTextUnderIcon)
         self.toolbar.adjustSize()
         self.toolbar.move(max(3, (width - self.toolbar.width()) // 2), max(0, height - self.toolbar.height() - 12))
         self.toolbar.raise_()
         # Keep the right-top native cube visible, including at minimum width.
         self.card.setFixedWidth(min(300, max(235, width - 210)))
-        available = max(140, height - self.toolbar.height() - 36)
+        nav_height = self.measure_nav.height() + 6 if self.measure_nav.isVisible() else 0
+        self.measure_nav.setFixedWidth(max(260, min(1000, width - 24)))
+        self.measure_nav.move(12, max(0, self.toolbar.y() - self.measure_nav.height() - 6))
+        self.measure_nav.raise_()
+        available = max(140, height - self.toolbar.height() - nav_height - 36)
         self.card.setFixedHeight(min(385, available))
-        self.card.move(12, max(12, height - self.toolbar.height() - self.card.height() - 24))
+        self.card.move(12, max(12, height - self.toolbar.height() - nav_height - self.card.height() - 24))
         self.card.raise_()
+
+    def _bbox_page(self):
+        layout = self._page('bbox')
+        self.bbox_scope = combo((('current', '当前对象'), ('all', '整体（含隐藏 / 未分析对象）')))
+        self.bbox_toggle = QCheckBox('显示原装配世界坐标AABB')
+        self.bbox_text = QTextBrowser()
+        self.bbox_text.setMinimumHeight(170)
+        self.bbox_reset = QPushButton('关闭并复位范围')
+        layout.addWidget(self.bbox_scope)
+        layout.addWidget(self.bbox_toggle)
+        layout.addWidget(self.bbox_text)
+        layout.addWidget(self.bbox_reset)
+        layout.addWidget(note('相机和剖切不改变X/Y/Z尺寸；此框不随剖切裁剪。启用会复位爆炸，之后爆炸会关闭此框。'))
+
+    def _appearance_page(self):
+        layout = self._page('appearance')
+        self.appearance_scope = combo((('current', '当前对象'), ('all', '全部对象（含隐藏对象）')))
+        self.transparent_toggle = QCheckBox('透明表面')
+        self.transparency_slider = QSlider(Qt.Horizontal)
+        self.transparency_slider.setRange(0, 100)
+        self.transparency_slider.setValue(50)
+        self.transparency_value = QLabel('50% · 关闭透明时保持不透明')
+        self.edges_toggle = QCheckBox('显示CAD边线（面边界 / 拓扑边）')
+        self.edges_toggle.setChecked(True)
+        self.appearance_mixed = note('')
+        self.appearance_reset = QPushButton('恢复本范围透明 / 边线默认')
+        for widget in (self.appearance_scope, self.transparent_toggle, self.transparency_slider,
+                       self.transparency_value, self.edges_toggle, self.appearance_mixed, self.appearance_reset):
+            layout.addWidget(widget)
+        layout.addWidget(note('0%=完全不透明，100%=表面完全透明；CAD边线独立。关闭边线仍是着色表面。颜色由上方清晰灰色 / 源颜色选项控制。'))
+        layout.addStretch()
 
     def eventFilter(self, watched, event):
         if watched is self.viewport and event.type() in (QEvent.Resize, QEvent.Show):
