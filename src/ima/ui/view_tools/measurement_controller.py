@@ -15,6 +15,7 @@ class MeasurementToolController(QObject):
         self.panel = parent.overlay
         self.workflow = MeasurementWorkflow(parent.document)
         self.annotations = MeasurementAnnotations(self.viewport)
+        self.viewport.display_scale_changed.connect(self.annotations.refresh_scale)
         self.controls = AnnotationControls(self.viewport, self.panel)
         self.measurements, self.batches, self.record_ids = [], [], []
         self.next_id = 1

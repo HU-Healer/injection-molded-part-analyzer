@@ -3,19 +3,10 @@ from PySide6.QtCore import QObject, QSignalBlocker
 from PySide6.QtWidgets import QApplication
 
 from ima.cad.model_properties import properties
-from ima.ui.view_tools.overlay import ViewerToolsOverlay, KINDS
+from ima.ui.view_tools.overlay import ViewerToolsOverlay
 from ima.ui.view_tools.property_text import property_text
 from ima.ui.view_tools.measurement_controller import MeasurementToolController
 from ima.ui.view_tools.auxiliary_controller import AuxiliaryViewController
-
-ALLOWED = {
-    'point_distance': ('point', 'vertex'), 'distance': ('face', 'edge', 'body', 'vertex', 'point'),
-    'length': ('edge',), 'angle': ('edge', 'face', 'point', 'vertex'),
-    'radius': ('face', 'edge'), 'diameter': ('face', 'edge'),
-    'quick': ('face', 'edge', 'body', 'point', 'vertex'), 'thickness': ('point',),
-    'area': ('face', 'body'), 'volume': ('body',),
-}
-
 
 class ViewToolsController(QObject):
     def __init__(self, window):

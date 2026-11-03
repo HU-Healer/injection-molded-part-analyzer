@@ -38,7 +38,7 @@ def native_click(window, point, direction=(0, 0, 1)):
     QTest.mouseClick(viewport, Qt.LeftButton, pos=pos)
 
 
-def test_category_preview_confirm_continue_delete_and_clear_are_real_controls(qt_app, tmp_path):
+def test_category_preview_confirm_continue_delete_and_clear_are_real_controls(qt_app, tmp_path, monkeypatch):
     window, document = create_window(tmp_path)
     try:
         panel, tools = window.view_tools.overlay, window.view_tools
@@ -57,6 +57,14 @@ def test_category_preview_confirm_continue_delete_and_clear_are_real_controls(qt
         assert panel.confirm_measure_button.isVisible()
         QTest.mouseClick(panel.confirm_measure_button, Qt.LeftButton)
         assert tools.measurements[0].value == pytest.approx(10, abs=.2)
+        from OCP.AIS import AIS_TextLabel
+        labels = [actor for actor in tools.annotations.results if isinstance(actor, AIS_TextLabel)]
+        result = tools.measurements[0]
+        assert labels[0].Text().ToExtString() == f'{result.label}: {result.value:.5g} {result.unit}'
+        for ratio in (2.0, 1.0):
+            monkeypatch.setattr(window.viewport, 'devicePixelRatioF', lambda: ratio)
+            window.viewport._refresh_cube_scale()
+            assert labels[0].Attributes().TextAspect().Height() == pytest.approx(15 * ratio)
         first_id = tools.record_ids[0]
         native_click(window, (2., 2., 2.))
         native_click(window, (2., 8., 2.))

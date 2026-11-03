@@ -34,6 +34,7 @@ class CadViewport(QWidget):
     geometry_selected = Signal(object)
     error = Signal(str)
     initialized = Signal()
+    display_scale_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -149,6 +150,7 @@ class CadViewport(QWidget):
         if self.view and not self._shutdown:
             self.cube.update_scale()
             self.bounding_box.synchronize()
+            self.display_scale_changed.emit()
 
     def closeEvent(self, event):
         self.shutdown()

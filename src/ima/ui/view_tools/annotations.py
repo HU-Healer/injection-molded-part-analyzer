@@ -87,7 +87,7 @@ class MeasurementAnnotations:
             marker.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
             self._add(marker, pending=pending, bodies=bodies, anchor=position, record_id=record_id)
             text = AIS_TextLabel()
-            text.SetText(TCollection_ExtendedString('\n'.join(f'{result.label}: {result.value:.5g} {result.unit}' for result in measurements)))
+            text.SetText(TCollection_ExtendedString('\n'.join(f'{result.label}: {result.value:.5g} {result.unit}' for result in measurements), True))
             text.SetFont('Microsoft YaHei')
             text.SetHeight(15. * self.viewport.devicePixelRatioF())
             text.SetColor(Quantity_Color(.54, .22, .02, Quantity_TOC_RGB))
@@ -99,6 +99,13 @@ class MeasurementAnnotations:
         removed = [actor for actor in self.results if self._records.get(id(actor)) == record_id]
         self.results[:] = [actor for actor in self.results if self._records.get(id(actor)) != record_id]
         self._remove(removed)
+        self._redraw()
+
+    def refresh_scale(self):
+        for actor in self.actors:
+            if isinstance(actor, AIS_TextLabel):
+                actor.SetHeight(15. * self.viewport.devicePixelRatioF())
+                self.viewport.context.Redisplay(actor, False)
         self._redraw()
 
     def synchronize_clip(self):

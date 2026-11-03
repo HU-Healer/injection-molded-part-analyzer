@@ -1,4 +1,4 @@
-param([string]$Package = 'dist\InjectionPartAnalyzer-0.3.3-preview', [string]$Output = 'artifacts\package-verification-0.3.3', [string]$ImportModel = '', [switch]$ViewerChecks)
+param([string]$Package = 'dist\InjectionPartAnalyzer-0.3.4-preview', [string]$Output = 'artifacts\package-verification-0.3.4', [string]$ImportModel = '', [switch]$ViewerChecks)
 $ErrorActionPreference = 'Stop'
 if ($ViewerChecks -and $ImportModel) { throw '查看合成验证与本机输入验证请分别执行，避免混淆输出' }
 $taskRoot = Split-Path -Parent $PSScriptRoot
@@ -25,14 +25,14 @@ while (-not $taskRun.WaitForExit(1000)) {
 if ($taskRun.ExitCode -ne 0) { throw "独立包退出码 $($taskRun.ExitCode)" }
 if ($ViewerChecks) {
     $taskResult = Get-Content -LiteralPath (Join-Path $taskOutput 'viewer-verification.json') -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($taskResult.status -ne 'passed' -or $taskResult.version -ne '0.3.3') { throw '查看工具独立包验证不匹配' }
+    if ($taskResult.status -ne 'passed' -or $taskResult.version -ne '0.3.4' -or $taskResult.coverage.extended_measurement.status -ne 'passed') { throw '查看工具独立包验证不匹配' }
     Write-Output "查看工具独立包验证通过：$taskExecutable，详见viewer-verification.json覆盖记录。"
     return
 }
 if ($ImportModel) {
     $taskResult = Get-Content -LiteralPath (Join-Path $taskOutput 'import-verification.json') -Raw -Encoding utf8 | ConvertFrom-Json
     if ($taskResult.status -ne 'passed' -or $taskResult.objects -lt 1 -or $taskResult.faces -lt 1 -or $taskResult.selections.Count -ne $taskResult.objects -or @($taskResult.selections | Where-Object { -not $_.native_mouse_pick }).Count) { throw '本机输入导入/拾取验证不匹配' }
-    if ($taskResult.version -eq '0.3.3' -and $taskResult.viewer_checks.status -ne 'passed') { throw '本机输入查看工具验证未通过' }
+    if ($taskResult.version -ne '0.3.4' -or $taskResult.viewer_checks.status -ne 'passed' -or -not $taskResult.viewer_checks.auxiliary_display.source_unchanged) { throw '本机输入查看工具验证未通过' }
     Write-Output "独立包本机输入验证通过：$taskExecutable，$($taskResult.objects) 个对象/$($taskResult.faces) 面；每对象实际鼠标拾取、保存恢复一致。"
     return
 }
