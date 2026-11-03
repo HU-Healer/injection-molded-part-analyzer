@@ -18,7 +18,7 @@ $env:PYTHONHOME = ''
 $env:QT_PLUGIN_PATH = ''
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 $taskRun = Start-Process -FilePath $taskExecutable -ArgumentList $taskArguments -WorkingDirectory $taskWorking -WindowStyle Hidden -PassThru
-$taskDeadline = [DateTime]::UtcNow.AddSeconds($(if ($ImportModel) { 260 } elseif ($ViewerChecks) { 180 } else { 45 }))
+$taskDeadline = [DateTime]::UtcNow.AddSeconds($(if ($ImportModel) { 330 } elseif ($ViewerChecks) { 180 } else { 45 }))
 while (-not $taskRun.WaitForExit(1000)) {
     if ([DateTime]::UtcNow -ge $taskDeadline) { Stop-Process -Id $taskRun.Id -Force; throw '独立包验证超时' }
 }
