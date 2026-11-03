@@ -2,13 +2,15 @@
 
 当前阶段：**首版 B 的 Windows 可运行预览已发布，真实 STEP 均衡工作台、保存恢复与报告已接通**。
 
-软件版本：0.3.3-preview。更新日期：2026-10-30。全部时间按 Asia/Shanghai 记录。
+软件版本：0.3.4-preview。更新日期：2026-11-03。全部时间按 Asia/Shanghai 记录。
 
 ## 启动与验证
 
-Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.3-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.4-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
 
-[下载 0.3.3-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.3-preview/InjectionPartAnalyzer-0.3.3-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.3-preview)（私有仓库，需要已授权账户）。
+[下载 0.3.4-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.4-preview/InjectionPartAnalyzer-0.3.4-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.4-preview)（私有仓库，需要已授权账户）。
+
+0.3.4 新增距离/长度/角度分组、真实CAD有限/延伸参考、圆心/孔轴、wire及面边界周长、线面角与三点角；支持智能候选、预览确认、连续记录与单条删除。当前/整体世界AABB、透明0–100%及独立CAD边线保留源色和工程数据。682项完整回归通过；独立EXE和ZIP实际解压版的工程、查看器及同一本机实际输入复验均通过，服务端附件大小/SHA256已核对。详见[0.3.4交付记录](docs/24-0.3.4预览版交付.md)，[0.3.3恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.3-preview)保留。
 
 0.3.3 新增中文视图立方体、精确CAD测量与标注、爆炸滑条、可拖动剖切平面、分层模型属性和A折线M应用图标。显示操作保持原几何、面编号和工程设置；质量需要明确密度与来源，开放曲面不冒充封闭体积或物理壁厚。504项源码回归通过，独立EXE与ZIP实际解压版的工程流程、查看工具和同一本机实际输入复验均通过；服务端附件大小与SHA256已核对。详见[0.3.3交付记录](docs/21-0.3.3预览版交付.md)，[0.3.2恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.2-preview)继续保留。
 
@@ -43,6 +45,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.3-preview/注塑零�
 | [开发进度](docs/09-开发进度.md) | 实际命令、提交同步、交付路径与限制 |
 | [使用说明](docs/11-使用说明.md) | 启动、六步骤、保存恢复与能力边界 |
 | [验证记录](docs/12-验证记录.md) | 已执行基准、原生窗口与独立包验证 |
+| [0.3.4交付记录](docs/24-0.3.4预览版交付.md) | 分组测量、AABB/外观、682项回归、新包哈希与服务端发布回执 |
 | [0.3.3交付记录](docs/21-0.3.3预览版交付.md) | 新包、源SHA、验证、哈希、恢复标签和服务端附件回执 |
 
 ## 当前约定
