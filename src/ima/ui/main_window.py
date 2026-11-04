@@ -483,7 +483,8 @@ class MainWindow(QMainWindow):
         self.end_pick()
         self.import_view_fit.cancel()
         self.import_progress.start(path)
-        self.importer.start(path)
+        from ima.cad.session_import_cache import cache_hint
+        self.importer.start(path, reuse_cache=cache_hint(self.document))
 
     def _commit_import(self, document):
         if not self.importer.busy:

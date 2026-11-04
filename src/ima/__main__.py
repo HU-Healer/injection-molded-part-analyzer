@@ -11,6 +11,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="无界面分析的 JSON 输出")
     parser.add_argument("--smoke-dir", type=Path, help="原生窗口/保存恢复/报告交付验证目录")
     parser.add_argument("--verify-import", type=Path, help="对明确指定的本机STEP执行完整导入/拾取验证")
+    parser.add_argument('--verify-performance', type=Path, help='对明确指定的本机STEP计时首次/重复导入与原生测量')
     parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
     parser.add_argument("--verify-viewer", type=Path, help="合成查看工具与应用图标验证输出目录")
     parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
@@ -19,6 +20,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.verify_import and not args.verify_output:
         parser.error("--verify-import 需要 --verify-output 本地输出目录")
+    if args.verify_performance and not args.verify_output:
+        parser.error('--verify-performance 需要 --verify-output 本地输出目录')
     if args.import_worker:
         from ima.import_worker import run_request
         return run_request(args.import_worker)
@@ -44,11 +47,14 @@ def main(argv=None):
     app = QApplication.instance() or QApplication([])
     from ima.ui.app_identity import configure_application
     configure_application(app)
-    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer))
+    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance))
     window.show()
     if args.verify_viewer:
         from ima.viewer_verification import start_viewer_verification
         start_viewer_verification(window, app, args.verify_viewer)
+    elif args.verify_performance:
+        from ima.performance_verification import start_performance_verification
+        start_performance_verification(window, app, args.verify_performance, args.verify_output)
     elif args.verify_import:
         from ima.import_verification import start_import_verification
         start_import_verification(window, app, args.verify_import, args.verify_output)

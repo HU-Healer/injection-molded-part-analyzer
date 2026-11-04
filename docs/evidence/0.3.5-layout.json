@@ -1,0 +1,647 @@
+{
+  "input": "generated synthetic plate 20x10x2 mm",
+  "protocol": "natural projected points; actual widgetAt for controls; keyboard combo navigation; no scroll/pan compensation",
+  "rows": [
+    {
+      "phase": "preview",
+      "dpr": 1.0,
+      "client_logical": [
+        0,
+        0,
+        1366,
+        768
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        1366,
+        684
+      ],
+      "viewport_area_ratio": 0.890625,
+      "unobstructed_area_ratio": 0.8697459126403123,
+      "cube_reserved_viewport_logical": [
+        1218,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.0,
+      "client_logical": [
+        0,
+        0,
+        1366,
+        768
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        126,
+        1366,
+        620
+      ],
+      "viewport_area_ratio": 0.8072916666666666,
+      "unobstructed_area_ratio": 0.786412579306979,
+      "cube_reserved_viewport_logical": [
+        1218,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.0,
+      "client_logical": [
+        0,
+        0,
+        1480,
+        940
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        1480,
+        856
+      ],
+      "viewport_area_ratio": 0.9106382978723404,
+      "unobstructed_area_ratio": 0.8948936170212766,
+      "cube_reserved_viewport_logical": [
+        1332,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.0,
+      "client_logical": [
+        0,
+        0,
+        1480,
+        940
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        126,
+        1480,
+        792
+      ],
+      "viewport_area_ratio": 0.8425531914893617,
+      "unobstructed_area_ratio": 0.8268085106382979,
+      "cube_reserved_viewport_logical": [
+        1332,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.25,
+      "client_logical": [
+        0,
+        0,
+        1093,
+        614
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        1093,
+        530
+      ],
+      "viewport_area_ratio": 0.8631921824104235,
+      "unobstructed_area_ratio": 0.8305533287041315,
+      "cube_reserved_viewport_logical": [
+        945,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.25,
+      "client_logical": [
+        0,
+        0,
+        1093,
+        614
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        126,
+        1093,
+        466
+      ],
+      "viewport_area_ratio": 0.758957654723127,
+      "unobstructed_area_ratio": 0.726318801016835,
+      "cube_reserved_viewport_logical": [
+        945,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.25,
+      "client_logical": [
+        0,
+        0,
+        1184,
+        752
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        1184,
+        668
+      ],
+      "viewport_area_ratio": 0.8882978723404256,
+      "unobstructed_area_ratio": 0.8636968085106383,
+      "cube_reserved_viewport_logical": [
+        1036,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.25,
+      "client_logical": [
+        0,
+        0,
+        1184,
+        752
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        126,
+        1184,
+        604
+      ],
+      "viewport_area_ratio": 0.8031914893617021,
+      "unobstructed_area_ratio": 0.7785904255319149,
+      "cube_reserved_viewport_logical": [
+        1036,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.5,
+      "client_logical": [
+        0,
+        0,
+        911,
+        512
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        911,
+        428
+      ],
+      "viewport_area_ratio": 0.8359375,
+      "unobstructed_area_ratio": 0.7889767425905598,
+      "cube_reserved_viewport_logical": [
+        763,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.5,
+      "client_logical": [
+        0,
+        0,
+        911,
+        512
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        96,
+        911,
+        394
+      ],
+      "viewport_area_ratio": 0.76953125,
+      "unobstructed_area_ratio": 0.7225704925905598,
+      "cube_reserved_viewport_logical": [
+        763,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.5,
+      "client_logical": [
+        0,
+        0,
+        987,
+        627
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        987,
+        543
+      ],
+      "viewport_area_ratio": 0.8660287081339713,
+      "unobstructed_area_ratio": 0.8306339672521084,
+      "cube_reserved_viewport_logical": [
+        839,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.5,
+      "client_logical": [
+        0,
+        0,
+        987,
+        627
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        126,
+        987,
+        479
+      ],
+      "viewport_area_ratio": 0.7639553429027113,
+      "unobstructed_area_ratio": 0.7285606020208484,
+      "cube_reserved_viewport_logical": [
+        839,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.75,
+      "client_logical": [
+        0,
+        0,
+        781,
+        439
+      ],
+      "client_physical": [
+        1367,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        781,
+        355
+      ],
+      "viewport_area_ratio": 0.8086560364464692,
+      "unobstructed_area_ratio": 0.744769715830706,
+      "cube_reserved_viewport_logical": [
+        633,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.75,
+      "client_logical": [
+        0,
+        0,
+        781,
+        439
+      ],
+      "client_physical": [
+        1367,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        96,
+        781,
+        321
+      ],
+      "viewport_area_ratio": 0.7312072892938497,
+      "unobstructed_area_ratio": 0.6673209686780863,
+      "cube_reserved_viewport_logical": [
+        633,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 1.75,
+      "client_logical": [
+        0,
+        0,
+        846,
+        537
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        62,
+        846,
+        453
+      ],
+      "viewport_area_ratio": 0.8435754189944135,
+      "unobstructed_area_ratio": 0.7953607952419316,
+      "cube_reserved_viewport_logical": [
+        698,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 1.75,
+      "client_logical": [
+        0,
+        0,
+        846,
+        537
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        96,
+        846,
+        419
+      ],
+      "viewport_area_ratio": 0.7802607076350093,
+      "unobstructed_area_ratio": 0.7320460838825275,
+      "cube_reserved_viewport_logical": [
+        698,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 2.0,
+      "client_logical": [
+        0,
+        0,
+        683,
+        384
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        63,
+        683,
+        300
+      ],
+      "viewport_area_ratio": 0.78125,
+      "unobstructed_area_ratio": 0.6977336505612494,
+      "cube_reserved_viewport_logical": [
+        535,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 2.0,
+      "client_logical": [
+        0,
+        0,
+        683,
+        384
+      ],
+      "client_physical": [
+        1366,
+        768
+      ],
+      "viewport_in_client_logical": [
+        0,
+        97,
+        683,
+        266
+      ],
+      "viewport_area_ratio": 0.6927083333333334,
+      "unobstructed_area_ratio": 0.6091919838945827,
+      "cube_reserved_viewport_logical": [
+        535,
+        0,
+        148,
+        148
+      ],
+      "case": "1366x768",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "preview",
+      "dpr": 2.0,
+      "client_logical": [
+        0,
+        0,
+        740,
+        470
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        63,
+        740,
+        386
+      ],
+      "viewport_area_ratio": 0.8212765957446808,
+      "unobstructed_area_ratio": 0.7582978723404256,
+      "cube_reserved_viewport_logical": [
+        592,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    },
+    {
+      "phase": "measure_select",
+      "dpr": 2.0,
+      "client_logical": [
+        0,
+        0,
+        740,
+        470
+      ],
+      "client_physical": [
+        1480,
+        940
+      ],
+      "viewport_in_client_logical": [
+        0,
+        97,
+        740,
+        352
+      ],
+      "viewport_area_ratio": 0.7489361702127659,
+      "unobstructed_area_ratio": 0.6859574468085107,
+      "cube_reserved_viewport_logical": [
+        592,
+        0,
+        148,
+        148
+      ],
+      "case": "1480x940",
+      "confirmed_records": 1,
+      "project_unchanged": true,
+      "control_hit_failures": 0
+    }
+  ],
+  "qualification": "1366x768 physical at 200%: preview 69.77%, 0.23 percentage points below a strict 70% threshold; measurement 60.92%. Targets are approximately 70% and 60%."
+}

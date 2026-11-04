@@ -137,7 +137,8 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
 def load_display_cache(path, *, cancel=lambda: False, progress=None):
     path = Path(path)
     phase_started = time.perf_counter()
-    data = json.loads(path.read_text(encoding="utf-8"))
+    manifest_bytes = path.read_bytes()
+    data = json.loads(manifest_bytes.decode('utf-8'))
     read_timings = {"cache_read_manifest_s": time.perf_counter() - phase_started,
                     "cache_read_hash_s": 0.0, "cache_read_native_decode_s": 0.0,
                     "cache_read_face_enumeration_s": 0.0, "cache_read_face_identity_s": 0.0,
@@ -211,4 +212,5 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None):
     timings.update(read_timings, cache_read_s=time.perf_counter() - start, max_body_cache_read_s=maximum)
     document = CadDocument(project, geometries, None, timings, data["draft_candidates"])
     document._runtime_manifest_path = path.resolve()
+    document._runtime_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
     return document

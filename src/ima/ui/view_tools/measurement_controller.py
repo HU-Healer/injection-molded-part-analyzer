@@ -19,6 +19,7 @@ class MeasurementToolController(QObject):
         self._compute_request = None
         self._compute_document = None
         self._compute_roots = {}
+        self._compute_epochs = {}
         self._compute_geometries = None
         self._compute_cache_owner = None
         self._connected_contexts = set()
@@ -204,14 +205,12 @@ class MeasurementToolController(QObject):
         flow = self.workflow
         if self.compute is None or not flow.requires_confirmation:
             return False
-        heavy = {'distance', 'point_line', 'point_face', 'line_line', 'line_face',
-                 'face_face', 'axis_line', 'axis_face', 'smart_distance'}
-        if flow.tool not in heavy or (flow.reference == 'support' and flow.tool != 'smart_distance'):
-            return False
         document = self.owner.document
         if set(document.geometries) != set(self._compute_roots):
             return False
-        return all(self._compute_roots[key].IsEqual(geometry.shape) for key, geometry in document.geometries.items())
+        return all(self._compute_roots[key].IsEqual(geometry.shape)
+                   and self._compute_epochs.get(key) is geometry._values_for(geometry.shape)
+                   for key, geometry in document.geometries.items())
 
     def _cancel_compute(self):
         if self.compute is not None:
@@ -223,6 +222,9 @@ class MeasurementToolController(QObject):
     def _computed(self, context, request_id, payload):
         if (context is not self.compute or request_id != self._compute_request
                 or self._compute_document is not self.owner.document):
+            return
+        if not self._use_background_solver():
+            self._compute_failed(context, request_id, '原始几何已改变，请重新导入后测量', force=True)
             return
         from ima.cad.measurement_protocol import decode_choices
         try:
@@ -251,16 +253,31 @@ class MeasurementToolController(QObject):
         context = getattr(document, '_runtime_measurement_process', None)
         if context is None and key == self._compute_geometries:
             context = self.compute
+        epochs = getattr(context, '_ima_parent_epochs', None)
+        if context is not None and epochs is not None:
+            matches = (document is not None and len(epochs) == len(document.geometries)
+                and all(document.geometries.get(name) is geometry and root.IsEqual(geometry.shape)
+                        and values is geometry._values_for(geometry.shape)
+                        for name, geometry, root, values in epochs))
+            if not matches:
+                if context is not self.compute:
+                    context.stop()
+                context = None
         if context is not self.compute and self.compute is not None:
             self.compute.stop()
         self.compute = context
         self._compute_geometries = key
         self._compute_roots = ({name: geometry.shape.Located(geometry.shape.Location())
                                 for name, geometry in document.geometries.items()} if document else {})
+        self._compute_epochs = ({name: geometry._values_for(geometry.shape)
+                                 for name, geometry in document.geometries.items()} if document else {})
         if context is None:
             self._compute_cache_owner = None
             return
         context.setParent(self)
+        if epochs is None:
+            context._ima_parent_epochs = tuple((name, geometry, self._compute_roots[name], self._compute_epochs[name])
+                                               for name, geometry in document.geometries.items())
         self._compute_cache_owner = getattr(document, '_runtime_cache_owner', self._compute_cache_owner)
         if id(context) not in self._connected_contexts:
             context.succeeded.connect(lambda request, payload, current=context: self._computed(current, request, payload))

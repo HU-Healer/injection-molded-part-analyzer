@@ -25,15 +25,22 @@ def run_request(request_path):
         try:
             from ima.application.service import ApplicationService
             from ima.cad.import_cache import prepare_display_cache
+            from ima.cad.session_import_cache import reuse_step_cache, stamp_step_cache
             service = ApplicationService()
             if request["kind"] == "project":
                 document = service.open_project(request["source"], request["source_cache"], progress=report)
             elif request["kind"] == "step":
+                if reuse_step_cache(request['source'], request.get('reuse_cache'),
+                                    request_path.parent / 'geometry', progress=report):
+                    send('ready', worker_s=time.perf_counter() - started)
+                    return 0
                 document = service.import_step(request["source"], progress=report)
             else:
                 raise ValueError("未知导入类型")
-            prepare_display_cache(document, request_path.parent / "geometry", progress=report,
-                                  enable_parallel_bounds=True)
+            manifest = prepare_display_cache(document, request_path.parent / "geometry", progress=report,
+                                             enable_parallel_bounds=True)
+            if request['kind'] == 'step':
+                stamp_step_cache(manifest)
             send("ready", worker_s=time.perf_counter() - started)
             return 0
         except Exception as error:

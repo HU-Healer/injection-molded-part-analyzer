@@ -49,7 +49,7 @@ class ImportController(QObject):
         self.prepare_measurements = prepare_measurements
         self._pending_measurements = None
 
-    def start(self, source):
+    def start(self, source, *, reuse_cache=None):
         if self.busy or self.loader.busy or self.process.state() != QProcess.NotRunning:
             raise RuntimeError("上一次导入尚未结束")
         self.busy = True
@@ -62,6 +62,7 @@ class ImportController(QObject):
         self.cleanup_warning = None
         self.busy_changed.emit(True)
         try:
+            self._reuse_cache = reuse_cache
             self._prepare_request(source)
         except (OSError, ValueError) as error:
             self.fail(f"无法准备导入任务：{error}")
@@ -73,6 +74,8 @@ class ImportController(QObject):
         self._offset = 0
         self._pending = b""
         request = {"job_id": self.job_id, "kind": "project" if str(source).lower().endswith(".ima-project") else "step", "source": str(Path(source).resolve()), "source_cache": str(self.cache_root.parent / "sources")}
+        if request['kind'] == 'step' and self._reuse_cache is not None:
+            request['reuse_cache'] = self._reuse_cache
         path = self.directory / "request.json"
         path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
         self._emit_progress(ImportProgress("read", 0, "开始导入：检查文件与启动解析"))

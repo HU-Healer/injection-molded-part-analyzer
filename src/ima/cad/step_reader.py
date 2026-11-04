@@ -32,6 +32,11 @@ class UnknownUnits(ImportFailure):
     pass
 
 
+def geometry_version():
+    import OCP
+    return f"cadquery-ocp:{OCP.__version__}/ima-cad:1.1"
+
+
 @dataclass
 class CadDocument:
     project: Project
@@ -102,8 +107,7 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
     roots = TDF_LabelSequence()
     shape_tool.GetFreeShapes(roots)
     project = Project(source_name=path.name, source_path=str(path.resolve()), source_sha256=digest, source_units=units or [f"人工指定：{unit_override}"], unit_override=unit_override)
-    import OCP
-    project.geometry_version = f"cadquery-ocp:{OCP.__version__}/ima-cad:1.1"
+    project.geometry_version = geometry_version()
     unit_scale = 1.0
     if unit_override:
         if len(units) > 1:
