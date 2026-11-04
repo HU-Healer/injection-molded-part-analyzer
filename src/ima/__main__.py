@@ -14,12 +14,20 @@ def main(argv=None):
     parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
     parser.add_argument("--verify-viewer", type=Path, help="合成查看工具与应用图标验证输出目录")
     parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument('--measurement-server', type=Path, help=argparse.SUPPRESS)
+    parser.add_argument('--bounds-worker', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.verify_import and not args.verify_output:
         parser.error("--verify-import 需要 --verify-output 本地输出目录")
     if args.import_worker:
         from ima.import_worker import run_request
         return run_request(args.import_worker)
+    if args.measurement_server:
+        from ima.measurement_worker import run_server
+        return run_server(args.measurement_server)
+    if args.bounds_worker:
+        from ima.bounds_worker import run_request
+        return run_request(args.bounds_worker)
     from ima.application.service import ApplicationService
     if args.analyze:
         from ima.reports.html_report import export_json

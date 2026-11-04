@@ -167,8 +167,14 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
             valid = BRepCheck_Analyzer(part).IsValid()
             source_area = area(part)
             source_volume = volume(part) if kind == "solid" and valid else None
-            body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=bounds(part), area_mm2=source_area, volume_mm3=source_volume, face_count=len(part_faces))
+            bounds_start = time.perf_counter()
+            source_bounds = bounds(part)
+            bounds_seconds = time.perf_counter() - bounds_start
+            timings["source_bounds_s"] = timings.get("source_bounds_s", 0.0) + bounds_seconds
+            body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=source_bounds, area_mm2=source_area, volume_mm3=source_volume, face_count=len(part_faces))
             geometries[body_id] = BodyGeometry(part, part_faces)
+            geometries[body_id].seed_exact_bounds(source_bounds)
+            geometries[body_id]._values_for(part)["source_bounds_s"] = bounds_seconds
             geometries[body_id].seed_exact_properties(area_mm2=source_area,
                 volume_mm3=source_volume if source_volume is not None and source_volume > 0 else None)
             fingerprint_start = time.perf_counter()

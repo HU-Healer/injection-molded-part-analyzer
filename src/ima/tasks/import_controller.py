@@ -19,7 +19,7 @@ class ImportController(QObject):
     cancelled = Signal()
     busy_changed = Signal(bool)
 
-    def __init__(self, parent=None, cache_root=None):
+    def __init__(self, parent=None, cache_root=None, prepare_measurements=False):
         super().__init__(parent)
         self.cache_root = Path(cache_root or QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "import-jobs"
         self.cache_root.mkdir(parents=True, exist_ok=True)
@@ -46,6 +46,8 @@ class ImportController(QObject):
         self.events = []
         self.started = 0.0
         self.cleanup_warning = None
+        self.prepare_measurements = prepare_measurements
+        self._pending_measurements = None
 
     def start(self, source):
         if self.busy or self.loader.busy or self.process.state() != QProcess.NotRunning:
@@ -149,6 +151,10 @@ class ImportController(QObject):
             self.fail(self._error or f"导入进程未完成（退出码 {code}）")
         else:
             self.poll.stop()
+            if self.prepare_measurements:
+                from ima.tasks.measurement_process import MeasurementProcess
+                self._pending_measurements = MeasurementProcess(self)
+                self._pending_measurements.start(self.directory / 'geometry' / 'manifest.json')
             self.loader.start(lambda cancel, progress: load_display_cache(self.directory / "geometry" / "manifest.json", cancel=cancel, progress=progress))
 
     def _process_error(self, error):
@@ -156,6 +162,9 @@ class ImportController(QObject):
             self.fail("无法启动独立导入进程：" + self.process.errorString())
 
     def _cache_loaded(self, document):
+        if self.prepare_measurements:
+            document._runtime_cache_owner, self._scratch = self._scratch, None
+            document._runtime_measurement_process, self._pending_measurements = self._pending_measurements, None
         self._document = document
 
     def _cache_failed(self, message):
@@ -185,7 +194,7 @@ class ImportController(QObject):
         if not self.busy or self._cancel:
             return
         event = ImportProgress("ready", 100, "模型已显示，对象树与交互已就绪")
-        self._release()
+        self._release(accepted=True)
         self.events.append(event)
         self.progress.emit(event)
 
@@ -201,10 +210,18 @@ class ImportController(QObject):
         self._release()
         self.cancelled.emit()
 
-    def _release(self):
+    def _release(self, accepted=False):
         self.poll.stop()
         self.busy = False
-        self._document = None
+        document, self._document = self._document, None
+        if self._pending_measurements is not None:
+            self._pending_measurements.stop()
+            self._pending_measurements.deleteLater()
+            self._pending_measurements = None
+        if not accepted and document is not None:
+            context = getattr(document, '_runtime_measurement_process', None)
+            if context is not None:
+                context.stop()
         if self._scratch:
             try:
                 self._scratch.cleanup()

@@ -8,8 +8,10 @@ remain separate and unchanged.
 import hashlib
 import io
 import itertools
+import json
 import math
 import sys
+import time
 
 from OCP.BRep import BRep_Tool
 from OCP.BRepTools import BRepTools_ShapeSet
@@ -21,6 +23,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Shape
 from OCP.gp import gp_Trsf
 
 from ima.cad.topology import explore, faces, BodyGeometry
+from ima.domain.errors import TaskCancelled
 
 
 WORLD_GUARD_MM = 1e-7
@@ -87,6 +90,16 @@ def _fingerprint(face):
     return {"version": IDENTITY_VERSION, "brep_sha256": hashlib.sha256(data).hexdigest(), "locations": locations}
 
 
+def decoded_root_digest(snapshot):
+    """Bind full raw root bytes and complete native location decompositions."""
+    payload = {"version": "occt-7.8-decoded-root-1",
+               "brep_sha256": hashlib.sha256(snapshot[0]).hexdigest(),
+               "locations": snapshot[3]}
+    encoded = json.dumps(payload, ensure_ascii=True, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("ascii")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _source_structure(data, location_structure):
     """Only fixed V3 section boundaries; no rounding or numeric text editing."""
     def boundary(name):
@@ -132,17 +145,30 @@ def _guard_frame(transform, bbox):
     return {"matrix": _matrix(transform), "state": _native_state(transform), "local_extents": extents}
 
 
-def expected_face_identities(geometry, bbox, encoded_path, *, source_valid=True):
+def expected_face_identities(geometry, bbox, encoded_path, *, source_valid=True,
+                             timings=None, statistics=None, bounds_provider=None):
     if len(bbox) != 6 or not all(math.isfinite(value) for value in bbox):
         raise ValueError("显示缓存缺少有限的世界坐标范围")
+    phase_started = time.perf_counter() if timings is not None else 0.0
+
+    def record_phase(name):
+        nonlocal phase_started
+        if timings is not None:
+            now = time.perf_counter()
+            timings[name] = timings.get(name, 0.0) + now - phase_started
+            phase_started = now
+
     decoded = TopoDS_Shape()
     if not BinTools.Read_s(decoded, str(encoded_path)) or decoded.IsNull():
         raise CacheIdentityError(1, "原生显示缓存预测读取失败")
+    record_phase("cache_prediction_native_decode_s")
     predicted = BodyGeometry(decoded, faces(decoded))
     if decoded.ShapeType() != geometry.shape.ShapeType() or len(predicted.faces) != len(geometry.faces):
         raise CacheIdentityError(1, "原生解码改变对象类型或面数")
+    record_phase("cache_prediction_face_enumeration_s")
     before = _shape_snapshot(geometry.shape)
     after = _shape_snapshot(decoded)
+    record_phase("cache_prediction_root_snapshot_s")
     if _source_structure(before[0], before[2]) != _source_structure(after[0], after[2]):
         raise CacheIdentityError(1, "原生解码改变拓扑、面序、引用、修剪或pcurve数据")
     if before[4] != after[4] or len(before[3]) != len(after[3]):
@@ -155,11 +181,36 @@ def expected_face_identities(geometry, bbox, encoded_path, *, source_valid=True)
         record = after[3][index - 1]
         if record["matrix"] != _matrix(expected) or record["state"] != _native_state(expected):
             raise CacheIdentityError(1, "原生位置解码不符合固定版本预测")
+    record_phase("cache_prediction_structure_s")
     if bool(BRepCheck_Analyzer(decoded).IsValid()) != bool(source_valid):
         raise CacheIdentityError(1, "原生解码改变B-rep有效性，停止沿用原分析标记")
+    record_phase("cache_prediction_validity_s")
     from ima.cad.cache_geometry import validate_geometry_prediction
-    validate_geometry_prediction(geometry, predicted, bbox)
-    return [_fingerprint(face) for face in predicted.faces]
+    report = validate_geometry_prediction(geometry, predicted, bbox, timings=timings)
+    record_phase("cache_prediction_geometry_s")
+    identities = [_fingerprint(face) for face in predicted.faces]
+    record_phase("cache_prediction_face_identity_s")
+    if statistics is not None:
+        try:
+            # This is the predicted native decode, not the editable Project
+            # bbox or the slightly different pre-codec source geometry. A
+            # child is consulted only after every strict check has completed.
+            supplied = bounds_provider(decoded_root_digest(after)) if bounds_provider is not None else None
+            if supplied is not None:
+                predicted.seed_exact_bounds(supplied)
+            statistics["bounds_mm"] = list(predicted.exact_bounds())
+        except TaskCancelled:
+            raise
+        except Exception:
+            raise CacheIdentityError(1, "原生显示缓存包围盒统计失败或包含非有限数字") from None
+    record_phase("cache_prediction_bounds_s")
+    if timings is not None:
+        # Aggregate counts only: no coordinates or native references leave
+        # the validator. Timing children are included in prediction's total.
+        for name, count in report.items():
+            key = "cache_prediction_" + name
+            timings[key] = timings.get(key, 0) + count
+    return identities
 
 
 def _finite_vector(values, count):

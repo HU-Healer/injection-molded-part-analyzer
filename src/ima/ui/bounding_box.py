@@ -90,7 +90,7 @@ class BoundingBoxOverlay(QObject):
             shape = geometry.shape
             cached = self._cache.get(body.id)
             if cached is None or not cached[0].IsEqual(shape):
-                box = tuple(bounds(shape))
+                box = tuple(geometry.exact_bounds())
                 if len(box) != 6 or not all(math.isfinite(value) for value in box):
                     continue
                 # Keep a separate root wrapper to catch in-place Move/Reverse.

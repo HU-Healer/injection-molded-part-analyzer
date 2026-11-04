@@ -73,11 +73,13 @@ class AnnotationControls(QObject):
                 continue
             x, y = viewport.view.Convert(*anchor)
             point = QPoint(round(x / ratio) + 10, round(y / ratio) - 24)
-            reserved = [self.overlay.toolbar, self.overlay.card, self.overlay.measure_nav]
-            in_cube = point.x() > viewport.width() - 198 and point.y() < 198
-            blocked = any(widget.isVisible() and widget.geometry().intersects(
-                button.rect().translated(point)) for widget in reserved)
-            if in_cube or blocked or not viewport.rect().contains(button.rect().translated(point)):
+            target = button.rect().translated(point)
+            reserved = list(self.overlay.reserved_rects())
+            cube = getattr(viewport, 'cube', None)
+            if cube is not None and callable(getattr(cube, 'logical_rect', None)):
+                reserved.append(cube.logical_rect())
+            blocked = any(rect.intersects(target) for rect in reserved)
+            if blocked or not viewport.rect().contains(target):
                 button.hide()
                 continue
             button.move(point)

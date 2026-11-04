@@ -12,6 +12,7 @@ from OCP.AIS import AIS_InteractiveContext, AIS_Shape, AIS_SelectionModesConcurr
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB, Quantity_NOC_GRAY50
 from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
 from OCP.StdSelect import StdSelect_BRepOwner
+from OCP.TColStd import TColStd_ListOfInteger
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
@@ -44,7 +45,7 @@ class CadViewport(QWidget):
         self.setMouseTracking(True)
         # Keep the native cube and the minimum-width tool card disjoint even
         # when a workbench splitter is dragged to its smallest legal size.
-        self.setMinimumSize(440, 250)
+        self.setMinimumSize(280, 140)
         self.context = None
         self.view = None
         self.document = None
@@ -62,6 +63,8 @@ class CadViewport(QWidget):
         self._rollback = None
         self.tool_selection = False
         self.selection_enabled = True
+        self._selection_state = None
+        self._scene_selection_state = None
         self._navigation_press = None
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
@@ -268,22 +271,58 @@ class CadViewport(QWidget):
             self.retire_actors(self._rollback[1].values())
             self._rollback = None
 
-    def set_selection_mode(self, mode):
+    def set_selection_mode(self, mode, *, force=False):
         self.selection_mode = mode
         if not self.context:
             return
-        self.context.Deactivate()
         selection = self._selection_number()
         visible = {body.id for body in self.document.project.bodies if body.visible} if self.document else set()
+        modes = tuple(AIS_Shape.SelectionMode_s(kind) for kind in (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE)) if mode == 'auto' else (selection,)
+        base = (id(self.document), id(self.context), tuple((key, id(actor), key in visible) for key, actor in self.actors.items()))
+        key = (base, modes)
+
+        def matches(state, expected):
+            if state is None or state[0] != expected:
+                return False
+            for body_id, root, actor_shape in state[1]:
+                geometry = self.document.geometries.get(body_id) if self.document else None
+                actor = self.actors.get(body_id)
+                if (geometry is None or actor is None or not root.IsEqual(geometry.shape)
+                        or not actor_shape.IsEqual(actor.Shape())):
+                    return False
+            return True
+
+        native_matches = True
+        if not force and matches(self._selection_state, key):
+            for body_id, actor in self.actors.items():
+                active = TColStd_ListOfInteger()
+                self.context.ActivatedModes(actor, active)
+                expected = set(modes) if body_id in visible else set()
+                if set(active) != expected:
+                    native_matches = False
+                    break
+            if native_matches:
+                self.cube.activate()
+                self.scene.reactivate_selection()
+                return
+        scene_matches = not force and matches(self._scene_selection_state, base)
+        self.context.Deactivate()
         for body_id, actor in self.actors.items():
             if body_id in visible:
-                modes = [AIS_Shape.SelectionMode_s(kind) for kind in (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE)] if mode == 'auto' else [selection]
                 for number in modes:
                     self.context.Activate(actor, number, False)
             else:
                 self.context.SetSelectionModeActive(actor, -1, False, AIS_SelectionModesConcurrency_Multiple, True)
         self.cube.activate()
-        self.scene.bind_document(reset=False)
+        if scene_matches:
+            self.scene.reactivate_selection()
+        else:
+            self.scene.bind_document(reset=False)
+        roots = tuple((body_id, self.document.geometries[body_id].shape.Located(self.document.geometries[body_id].shape.Location()),
+                       actor.Shape().Located(actor.Shape().Location())) for body_id, actor in self.actors.items()
+                      if self.document and body_id in self.document.geometries)
+        self._selection_state = (key, roots)
+        self._scene_selection_state = (base, roots)
 
     def _selection_number(self):
         shape_kind = {'face': TopAbs_FACE, 'point': TopAbs_FACE, 'edge': TopAbs_EDGE, 'vertex': TopAbs_VERTEX,

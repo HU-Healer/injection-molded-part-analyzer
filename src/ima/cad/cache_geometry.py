@@ -10,6 +10,7 @@ import io
 import itertools
 import math
 import sys
+import time
 
 from OCP.BRep import BRep_Tool
 from OCP.BinTools import BinTools_CurveSet, BinTools_SurfaceSet
@@ -51,12 +52,23 @@ def _finite_transform(transform):
             *state["hvector"], *state["translation"]]))
 
 
+def _frame_signature(transform):
+    state = _native_state(transform)
+    values = [*_matrix(transform), state["scale"],
+              *state["hvector"], *state["translation"]]
+    if not _finite(values):
+        return None
+    # Value() alone does not describe OCCT's native point evaluation. Retain
+    # the unrounded scale/H-matrix decomposition and Form as well.
+    return (state["form"], *values)
+
+
 def _same_count(before, after, face_id, label):
     if len(before) != len(after):
         raise CacheIdentityError(face_id, f"{label}数量不一致，停止绑定旧面引用")
 
 
-def _strict_geometry(geometry):
+def _serialize_geometry(geometry):
     # The single-object GeomTools.Write_s overload inherits ostream's default
     # six-digit precision. Set.Write explicitly selects 17 significant digits
     # and includes the complete raw axis, including the derived Y direction.
@@ -71,7 +83,10 @@ def _strict_geometry(geometry):
     table.Add(geometry)
     stream = io.BytesIO()
     table.Write(stream)
-    value = stream.getvalue()
+    return stream.getvalue()
+
+
+def _validate_finite_geometry(value):
     # The native text stream exposes all geometry numbers, including poles,
     # weights and wrapper parameters, without reconstructing their geometry.
     for token in value.split():
@@ -86,6 +101,11 @@ def _strict_geometry(geometry):
         else:
             if not math.isfinite(number):
                 raise ValueError("原生几何包含非有限数字")
+
+
+def _strict_geometry(geometry):
+    value = _serialize_geometry(geometry)
+    _validate_finite_geometry(value)
     return value
 
 
@@ -198,24 +218,99 @@ def _primitive_error(before, after, before_transform, after_transform, name, bbo
 
 
 class _GeometryCheck:
-    def __init__(self, bbox):
-        self.bbox = bbox
+    def __init__(self, bbox, *, timings=None):
+        self.bbox = tuple(bbox)
+        self.timings = timings
+        if timings is not None:
+            for name in ("cache_geometry_serialize_s", "cache_geometry_finite_scan_s",
+                         "cache_geometry_primitive_guard_s"):
+                timings.setdefault(name, 0.0)
         # Handles themselves remain keys, avoiding id reuse and repeated large
         # BSpline writes. A proof is shared; each world reference is guarded.
         self.proofs = {}
+        # The bounds are immutable for this validator. Only complete frame
+        # pairs that passed the original world guard may share its proof.
+        self._frame_proofs = set()
+        self._primitive_proofs = set()
         self.report = {"faces": 0, "edge_representations": 0,
                        "point_representations": 0, "geometry_references": 0,
-                       "geometry_pairs": 0, "axis_reconstructions": 0}
+                       "geometry_pairs": 0, "axis_reconstructions": 0,
+                       "frame_references": 0, "frame_guard_calls": 0,
+                       "frame_proof_hits": 0, "geometry_serializations": 0,
+                       "finite_scans": 0, "primitive_references": 0,
+                       "primitive_guard_calls": 0, "primitive_proof_hits": 0}
+
+    def _measured(self, name, operation, *args):
+        if self.timings is None:
+            return operation(*args)
+        started = time.perf_counter()
+        try:
+            return operation(*args)
+        finally:
+            self.timings[name] += time.perf_counter() - started
+
+    def _serialized(self, geometry):
+        self.report["geometry_serializations"] += 1
+        return self._measured("cache_geometry_serialize_s", _serialize_geometry, geometry)
+
+    def _finite_bytes(self, value):
+        self.report["finite_scans"] += 1
+        self._measured("cache_geometry_finite_scan_s", _validate_finite_geometry, value)
+
+    def _strict(self, geometry):
+        if self.timings is None:
+            self.report["geometry_serializations"] += 1
+            self.report["finite_scans"] += 1
+            return _strict_geometry(geometry)
+        value = self._serialized(geometry)
+        self._finite_bytes(value)
+        return value
 
     def frame(self, before, after, face_id):
+        self.report["frame_references"] += 1
+        key = None
         if before is None or after is None:
             error = 0.0 if before is None and after is None else math.inf
-        elif not _finite_transform(before) or not _finite_transform(after):
-            error = math.inf
         else:
-            error = _frame_error(_guard_frame(before, self.bbox), after)
+            first = _frame_signature(before)
+            second = _frame_signature(after) if first is not None else None
+            if first is None or second is None:
+                error = math.inf
+            else:
+                key = (first, second)
+                if key in self._frame_proofs:
+                    self.report["frame_proof_hits"] += 1
+                    return key
+                self.report["frame_guard_calls"] += 1
+                error = _frame_error(_guard_frame(before, self.bbox), after)
         if not math.isfinite(error) or error > WORLD_GUARD_MM:
             raise CacheIdentityError(face_id, "位置传输偏差超出1e-7 mm保护阈值，停止绑定旧面引用")
+        if key is not None:
+            self._frame_proofs.add(key)
+        return key
+
+    def _primitive_guard(self, before, after, face_id, before_transform,
+                         after_transform, name, parameters, frame_key):
+        self.report["primitive_references"] += 1
+        # Native handles may recur in different world references. Read their
+        # complete raw axes again before reusing a proof, including finite
+        # checks, so an in-place axis edit cannot hide behind the same handle.
+        first, second = _raw_axis(before, name), _raw_axis(after, name)
+        first_axis = (*first[0], *itertools.chain.from_iterable(first[1]))
+        second_axis = (*second[0], *itertools.chain.from_iterable(second[1]))
+        if parameters is not None and not _finite(parameters):
+            raise CacheIdentityError(face_id, "几何参数范围包含非有限数字")
+        key = (before, after, name, frame_key, first_axis, second_axis,
+               None if parameters is None else tuple(parameters))
+        if key in self._primitive_proofs:
+            self.report["primitive_proof_hits"] += 1
+            return
+        self.report["primitive_guard_calls"] += 1
+        error = _primitive_error(before, after, before_transform, after_transform,
+                                 name, self.bbox, parameters)
+        if not math.isfinite(error) or error > WORLD_GUARD_MM:
+            raise CacheIdentityError(face_id, "解析几何轴传输偏差超出1e-7 mm保护阈值，停止绑定旧面引用")
+        self._primitive_proofs.add(key)
 
     def geometry(self, before, after, face_id, before_transform=None, after_transform=None, parameters=None):
         self.report["geometry_references"] += 1
@@ -228,9 +323,13 @@ class _GeometryCheck:
             raise CacheIdentityError(face_id, "原生几何引用类型不一致")
         key = (before, after)
         if key not in self.proofs:
-            source_bytes, actual_bytes = _strict_geometry(before), _strict_geometry(after)
+            source_bytes, actual_bytes = self._strict(before), self._serialized(after)
             self.report["geometry_pairs"] += 1
             if source_bytes != actual_bytes:
+                # Equal bytes inherit the complete source finite proof. A
+                # different stream still undergoes the same full scan before
+                # any native analytic-axis reconstruction may be accepted.
+                self._finite_bytes(actual_bytes)
                 if name not in _ANALYTIC:
                     raise CacheIdentityError(face_id, "非解析几何或二维曲线发生变化")
                 # Restoring the exact stored source axis must restore every
@@ -238,21 +337,21 @@ class _GeometryCheck:
                 # lengths and every other non-axis primitive field.
                 restored = after.Copy()
                 restored.SetPosition(before.Position())
-                if _strict_geometry(restored) != source_bytes:
+                if self._strict(restored) != source_bytes:
                     raise CacheIdentityError(face_id, "解析几何参数发生非轴变化")
                 prediction = _native_prediction(before, name)
-                if _strict_geometry(prediction) != actual_bytes:
+                if self._strict(prediction) != actual_bytes:
                     raise CacheIdentityError(face_id, "解析几何轴不符合原生解码预测")
                 self.report["axis_reconstructions"] += 1
             self.proofs[key] = name
         if before_transform is not None or after_transform is not None:
-            self.frame(before_transform, after_transform, face_id)
+            frame_key = self.frame(before_transform, after_transform, face_id)
             if name in _ANALYTIC:
                 if before_transform is None or after_transform is None:
                     raise CacheIdentityError(face_id, "解析几何世界引用存在性不一致")
-                error = _primitive_error(before, after, before_transform, after_transform, name, self.bbox, parameters)
-                if not math.isfinite(error) or error > WORLD_GUARD_MM:
-                    raise CacheIdentityError(face_id, "解析几何轴传输偏差超出1e-7 mm保护阈值，停止绑定旧面引用")
+                self._measured("cache_geometry_primitive_guard_s", self._primitive_guard,
+                               before, after, face_id, before_transform, after_transform,
+                               name, parameters, frame_key)
 
     def parameters(self, before, after, face_id):
         if not _finite(before) or not _finite(after) or before != after:
@@ -334,17 +433,20 @@ class _GeometryCheck:
                 raise CacheIdentityError(face_id, "不支持的顶点几何引用类型")
 
 
-def validate_geometry_prediction(source: BodyGeometry, predicted: BodyGeometry, bbox: list[float]) -> dict:
+def validate_geometry_prediction(source: BodyGeometry, predicted: BodyGeometry,
+                                 bbox: list[float], *, timings=None) -> dict:
     """Validate ordered raw geometry references against a whole-body decode.
 
     Returns only aggregate check counts; no model coordinates, names or paths
-    are recorded. Source/project fingerprints remain a separate contract.
+    are recorded. Optional timing children are disjoint and already included
+    in the caller's geometry-validation total. Source/project fingerprints
+    remain a separate contract.
     """
     if (not isinstance(bbox, list) or len(bbox) != 6 or not _finite(bbox)
             or any(bbox[index] > bbox[index + 3] for index in range(3))):
         raise CacheIdentityError(1, "显示缓存缺少有效的有限世界坐标范围")
     _same_count(source.faces, predicted.faces, 1, "面引用")
-    check = _GeometryCheck(bbox)
+    check = _GeometryCheck(bbox, timings=timings)
     for face_id, (before, after) in enumerate(zip(source.faces, predicted.faces), 1):
         try:
             check.physical_face(before, after, face_id)

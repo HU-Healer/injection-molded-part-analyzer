@@ -12,6 +12,7 @@ from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.TCollection import TCollection_AsciiString
 from OCP import V3d
 from OCP.gp import gp_Dir
+from PySide6.QtCore import QRect
 
 
 class ViewCubeController:
@@ -61,13 +62,13 @@ class ViewCubeController:
         if ratio == self._pixel_ratio:
             return
         self._pixel_ratio = ratio
-        self.cube.SetSize(68 * ratio)
+        self.cube.SetSize(52 * ratio)
         self.cube.SetBoxEdgeMinSize(6 * ratio)
         self.cube.SetBoxCornerMinSize(8 * ratio)
         self.cube.SetFontHeight(17 * ratio)
         self.cube.SetTransformPersistence(Graphic3d_TransformPers(
             Graphic3d_TMF_TriedronPers, Aspect_TOTP_RIGHT_UPPER,
-            Graphic3d_Vec2i(round(98 * ratio), round(98 * ratio)),
+            Graphic3d_Vec2i(round(72 * ratio), round(72 * ratio)),
         ))
         if self.viewport.context.IsDisplayed(self.cube):
             self.viewport.context.Redisplay(self.cube, False)
@@ -82,6 +83,11 @@ class ViewCubeController:
             self.update_scale()
             if not self.viewport.context.IsDisplayed(self.cube):
                 self.viewport.context.Display(self.cube, 0, 0, False)
+
+    def logical_rect(self):
+        width, height = self.viewport.width(), self.viewport.height()
+        size = min(148, width)
+        return QRect(max(0, width - size), 0, size, min(148, height))
 
     def activate(self):
         """Restore native cube owners after a global selection-mode reset."""

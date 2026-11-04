@@ -202,7 +202,6 @@ def _plane_plane(first, second):
 
 def _native_distance(first, second):
     extrema = BRepExtrema_DistShapeShape(first, second)
-    extrema.Perform()
     if not extrema.IsDone() or extrema.NbSolution() < 1:
         raise ValueError("无法计算所选原生 CAD 参考的最短距离")
     value = extrema.Value()

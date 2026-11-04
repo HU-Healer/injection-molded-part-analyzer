@@ -103,6 +103,7 @@ class ViewToolsController(QObject):
         self.overlay.toolbar.setEnabled(not busy)
         self.overlay.measure_nav.setEnabled(not busy)
         self.overlay.card.setEnabled(not busy)
+        self.overlay.measurement_controls.setEnabled(not busy)
         if not busy:
             saved, self._busy_measurement = self._busy_measurement, None
             if saved is not None and saved[0] is self.document:
@@ -155,6 +156,7 @@ class ViewToolsController(QObject):
             self.overlay.buttons[name].setChecked(False)
             self.notify('请先导入STEP模型')
             return
+        self.window.workspace.set_mode('preview')
         if name == 'bbox' and self.viewport.bounding_box.enabled:
             self.auxiliary.toggle_bbox()
             if self.active_tool == 'bbox':

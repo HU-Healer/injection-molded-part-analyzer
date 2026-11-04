@@ -32,7 +32,8 @@ def run_request(request_path):
                 document = service.import_step(request["source"], progress=report)
             else:
                 raise ValueError("未知导入类型")
-            prepare_display_cache(document, request_path.parent / "geometry", progress=report)
+            prepare_display_cache(document, request_path.parent / "geometry", progress=report,
+                                  enable_parallel_bounds=True)
             send("ready", worker_s=time.perf_counter() - started)
             return 0
         except Exception as error:
