@@ -51,6 +51,21 @@ def test_parallel_result_matches_exact_decoded_root_and_is_reaped(tmp_path):
     assert not child.directory.exists()
 
 
+def test_native_file_decode_survives_stream_adapter_surface_failure(tmp_path, monkeypatch):
+    source, request = binary_request(tmp_path)
+    native = BinTools.Read_s
+
+    def read(shape, source, *args):
+        if not isinstance(source, str):
+            raise RuntimeError('synthetic native stream surface decoder failure')
+        return native(shape, source, *args)
+
+    monkeypatch.setattr(BinTools, 'Read_s', read)
+    result = bounds_worker.compute_request(request)
+    assert result['status'] == 'ok'
+    assert result['snapshot_digest'] == expected_digest(source)
+
+
 @pytest.mark.parametrize("change", ["sha256", "snapshot_digest", "job_id", "bounds_mm", "binding_sha256", "fields"])
 def test_damaged_parallel_result_is_not_accepted(tmp_path, change):
     source, request = binary_request(tmp_path)

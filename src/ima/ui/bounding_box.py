@@ -20,9 +20,6 @@ from OCP.TCollection import TCollection_ExtendedString
 from OCP.TopoDS import TopoDS_Compound
 from OCP.gp import gp_Pnt
 
-from ima.cad.topology import bounds
-
-
 _ORANGE = (0.92, 0.30, 0.035)
 
 

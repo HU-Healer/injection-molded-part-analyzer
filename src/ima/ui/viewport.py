@@ -66,6 +66,7 @@ class CadViewport(QWidget):
         self._selection_state = None
         self._scene_selection_state = None
         self._navigation_press = None
+        self.navigation_epoch = 0
         self.cube = ViewCubeController(self)
         self.scene = SceneTools(self)
         self.appearance = ModelAppearance(self)
@@ -339,6 +340,7 @@ class CadViewport(QWidget):
             self.view.Redraw()
 
     def fit(self):
+        self.navigation_epoch += 1
         if self.view:
             values = self.scene.display_bbox()
             if values is not None:
@@ -482,6 +484,7 @@ class CadViewport(QWidget):
         self._dragged = False
         if event.button() == Qt.LeftButton:
             if self.cube.handle_press(*self._press):
+                self.navigation_epoch += 1
                 self._navigation_press = 'cube'
                 return
             if self.selection_enabled and self.scene.handle_press(*self._press):
@@ -502,8 +505,10 @@ class CadViewport(QWidget):
             if abs(x - self._press[0]) + abs(y - self._press[1]) > 4:
                 self._dragged = True
             if event.buttons() & (Qt.MiddleButton | Qt.RightButton) or event.modifiers() & Qt.ShiftModifier:
+                self.navigation_epoch += 1
                 self.view.Pan(x - self._last[0], self._last[1] - y)
             elif event.buttons() & Qt.LeftButton and self._dragged:
+                self.navigation_epoch += 1
                 self.view.Rotation(x, y)
             self._last = x, y
         else:
@@ -543,5 +548,6 @@ class CadViewport(QWidget):
 
     def wheelEvent(self, event):
         if self.view:
+            self.navigation_epoch += 1
             self.view.SetScale(self.view.Scale() * (1.15 if event.angleDelta().y() > 0 else 1 / 1.15))
             self.view.Redraw()

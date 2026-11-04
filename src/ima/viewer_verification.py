@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 import time
 
-from PySide6.QtCore import QEvent, QObject, QTimer, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QEventLoop, QObject, QTimer, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 
@@ -82,6 +82,25 @@ def _expose(widget):
             ancestor.ensureWidgetVisible(widget, 4, 4)
         ancestor = ancestor.parentWidget()
     QApplication.processEvents()
+
+
+def _wait_measurement(controller, timeout_ms=30000):
+    """Keep the real Qt loop running until an owned exact request completes."""
+    if not controller.computing:
+        return
+    loop = QEventLoop()
+    poll = QTimer()
+    poll.setInterval(10)
+    poll.timeout.connect(lambda: loop.quit() if not controller.computing else None)
+    deadline = QTimer()
+    deadline.setSingleShot(True)
+    deadline.timeout.connect(loop.quit)
+    poll.start()
+    deadline.start(timeout_ms)
+    loop.exec()
+    poll.stop()
+    deadline.stop()
+    _require(not controller.computing, 'Exact measurement request timed out')
 
 
 def _click(widget):
@@ -472,6 +491,7 @@ class _ViewerChecks:
             _require(pick.index == index, f'Native face/edge reference differs: expected {index}, got {pick.index}')
         resolve_pick(self.document, pick)
         point_for_pick(self.document, pick)
+        _wait_measurement(self.tools.measurement)
         workflow = self.tools.workflow
         if confirm_measurement and workflow.preview and workflow.requires_confirmation:
             _click(self.panel.confirm_measure_button)

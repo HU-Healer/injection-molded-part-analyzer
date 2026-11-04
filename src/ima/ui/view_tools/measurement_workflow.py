@@ -125,14 +125,30 @@ class MeasurementWorkflow:
     def snapshot(self):
         return {'tool': self.tool, 'kind': self.kind, 'reference': self.reference,
                 'requires_confirmation': self.requires_confirmation, 'pending': tuple(self.pending),
-                'choice': self.selected_choice.key if self.selected_choice else None}
+                'choice': self.selected_choice.key if self.selected_choice else None,
+                'choices': tuple(self.choices),
+                'native_epochs': tuple((key, geometry, geometry.shape.Located(geometry.shape.Location()),
+                                       geometry._values_for(geometry.shape))
+                                      for key, geometry in self.document.geometries.items()) if self.document else ()}
 
-    def restore(self, state):
+    def restore(self, state, *, compute=True):
         self.cancel()
         if state['tool']:
             self.start(state['tool'], state['kind'], reference=state['reference'],
                        require_confirmation=state['requires_confirmation'])
             for pick in state['pending']:
-                self.add(pick)
-            if state['choice']:
+                self.add(pick, compute=False)
+            if len(self.pending) != self.required_count:
+                return
+            epochs = state.get('native_epochs', ())
+            same_geometry = (self.document is not None and len(epochs) == len(self.document.geometries)
+                and all(self.document.geometries.get(key) is geometry
+                        and shape.IsEqual(geometry.shape)
+                        and values is geometry._values_for(geometry.shape)
+                        for key, geometry, shape, values in epochs))
+            if same_geometry and state.get('choices'):
+                self.set_choices(state['choices'])
+            elif compute:
+                self.compute_choices()
+            if self.choices and state['choice']:
                 self.select_choice(state['choice'])

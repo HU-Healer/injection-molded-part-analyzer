@@ -22,3 +22,34 @@ def test_full_pick_batch_can_defer_exact_solver_until_process_reply(monkeypatch,
     assert not flow.preview and flow.pending == picks
     flow.set_choices([native(doc, 'point_distance', picks)])
     assert flow.preview[0].value == 6 and flow.confirm()[0].picks == tuple(picks)
+
+
+def test_restore_completed_preview_reuses_same_native_epoch_without_solver(monkeypatch, document):
+    import ima.ui.view_tools.measurement_workflow as module
+    from tests.test_measurement_workflow import point
+    flow = MeasurementWorkflow(document)
+    flow.start('point_distance', 'point', require_confirmation=True)
+    flow.add(point(document, (2., 3., 2.)))
+    flow.add(point(document, (8., 3., 2.)))
+    state = flow.snapshot()
+    monkeypatch.setattr(module, 'explicit_choice', lambda *a, **k: (_ for _ in ()).throw(AssertionError('rollback reran native solver')))
+    restored = MeasurementWorkflow(document)
+    restored.restore(state)
+    assert restored.preview == flow.preview and restored.pending == flow.pending
+
+
+def test_restore_inflight_batch_can_defer_and_invalidated_epoch_cannot_reuse(document):
+    from tests.test_measurement_workflow import point
+    flow = MeasurementWorkflow(document)
+    flow.start('point_distance', 'point', require_confirmation=True)
+    flow.add(point(document, (2., 3., 2.)), compute=False)
+    flow.add(point(document, (8., 3., 2.)), compute=False)
+    restored = MeasurementWorkflow(document)
+    restored.restore(flow.snapshot(), compute=False)
+    assert restored.pending == flow.pending and not restored.preview
+    flow.compute_choices()
+    state = flow.snapshot()
+    for geometry in document.geometries.values():
+        geometry.invalidate_exact_properties()
+    restored.restore(state, compute=False)
+    assert restored.pending == flow.pending and not restored.preview

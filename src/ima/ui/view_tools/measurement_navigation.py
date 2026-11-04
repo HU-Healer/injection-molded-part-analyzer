@@ -134,7 +134,9 @@ class MeasurementNavigation(QFrame):
     def set_compact(self, compact: bool):
         """Keep navigation actions fixed; narrow tool choices use a menu."""
         self._compact = compact
-        self.setFixedHeight(38 if compact else 62)
+        self.setFixedHeight(30 if compact else 62)
+        for button in (*self.group_buttons.values(), *self.tool_buttons.values(), self.back_button, self.clear_button, self.more_button):
+            button.setFixedHeight(28 if compact else 32)
         self.setMinimumWidth(156 if compact else 0)
         self._row.setContentsMargins(2 if compact else 6, 0 if compact else 3,
                                     2 if compact else 6, 0 if compact else 3)
@@ -142,6 +144,13 @@ class MeasurementNavigation(QFrame):
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff if compact else Qt.ScrollBarAlwaysOn)
         self.more_button.setVisible(compact)
         self.clear_button.setFixedWidth(44 if compact else 60)
+
+    def set_inline(self, inline):
+        self.scroll_area.setVisible(not inline)
+        self.clear_button.setVisible(not inline)
+        self.back_button.setFixedWidth(44 if inline else 60)
+        self.setMinimumWidth(78 if inline else 156)
+        self.setMaximumWidth(78 if inline else 16777215)
 
     def _populate_menu(self):
         self.more_menu.clear()
@@ -153,6 +162,9 @@ class MeasurementNavigation(QFrame):
                 action.triggered.connect(lambda checked=False, group=key: self._group(group))
             else:
                 action.triggered.connect(lambda checked=False, tool=key: self._request_tool(tool))
+        if self._compact:
+            self.more_menu.addSeparator()
+            self.more_menu.addAction('清空测量记录', self.clear_requested.emit)
 
     def highlight(self, tool: str | None):
         if tool is not None and tool not in TOOLS:

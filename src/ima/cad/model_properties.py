@@ -120,7 +120,8 @@ def properties(document, body_id=None, pick=None) -> dict:
     whole_object = pick is None or pick.kind == "body"
     selected_shape = resolve_pick(document, pick) if pick is not None else None
     shapes = [selected_shape] if selected_shape is not None else [geometry.shape for _, geometry in body_shapes]
-    boxes = [bounds(shape) for shape in shapes]
+    boxes = ([geometry.exact_bounds() for _, geometry in body_shapes]
+             if whole_object else [bounds(shape) for shape in shapes])
     box = ([min(item[axis] for item in boxes) for axis in range(3)]
            + [max(item[axis] for item in boxes) for axis in range(3, 6)]) if boxes else None
     topology = {key: 0 for key in ("vertices", "edges", "faces")}

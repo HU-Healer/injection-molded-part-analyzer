@@ -1,6 +1,5 @@
 """A single hash-checked decoded B-rep bounds job; no GUI or standard IO."""
 import hashlib
-import io
 import json
 from pathlib import Path
 import re
@@ -31,8 +30,9 @@ def compute_request(request):
     from ima.cad.topology import BodyGeometry, faces
     phase = time.perf_counter()
     decoded = TopoDS_Shape()
-    BinTools.Read_s(decoded, io.BytesIO(binary))
-    if decoded.IsNull():
+    # Use the same native file overload as strict parent decoding. OCCT's
+    # Python stream adapter can reject valid complex surface records.
+    if not BinTools.Read_s(decoded, str(source)) or decoded.IsNull():
         raise ValueError("并行包围盒原生解码失败")
     geometry = BodyGeometry(decoded, faces(decoded))
     timings["native_decode_s"] = time.perf_counter() - phase

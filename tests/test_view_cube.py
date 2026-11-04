@@ -287,9 +287,9 @@ def test_cube_keeps_logical_size_and_top_right_anchor_after_resize(native_cube):
 
         x, y = native_owners(host)[V3d_Yneg]
         ratio = host.devicePixelRatioF()
-        assert (host.width() * ratio - x) / ratio == pytest.approx(98, abs=3)
-        assert y / ratio == pytest.approx(98, abs=3)
-        assert host.cube.cube.Size() / ratio == pytest.approx(68)
+        assert (host.width() * ratio - x) / ratio == pytest.approx(72, abs=3)
+        assert y / ratio == pytest.approx(72, abs=3)
+        assert host.cube.cube.Size() / ratio == pytest.approx(52)
         assert host.cube.cube.FontHeight() / ratio == pytest.approx(17)
 
 
@@ -305,14 +305,14 @@ def test_rendered_six_chinese_labels_are_distinct_and_faces_have_no_triangle_dia
         host.context.ClearDetected(False)
         if hovered:
             width = round(host.width() * host.devicePixelRatioF())
-            host.context.MoveTo(width - round(98 * ratio), round(98 * ratio), host.view, False)
+            host.context.MoveTo(width - round(72 * ratio), round(72 * ratio), host.view, False)
         host.view.Redraw()
         path = tmp_path / f"cjk-{index}.png"
         assert host.view.Dump(str(path))
         rendered = QImage(str(path))
-        # The cube center is 98 logical pixels from the top-right corner.
+        # The compact cube center is 72 logical pixels from the top-right corner.
         # An interior patch includes CJK strokes, away from native bevels.
-        cx, cy = rendered.width() - round(98 * ratio), round(98 * ratio)
+        cx, cy = rendered.width() - round(72 * ratio), round(72 * ratio)
         ink = []
         outer_ink = 0
         for dy in range(-round(25 * ratio), round(25 * ratio) + 1):
@@ -356,7 +356,7 @@ def test_top_and_bottom_labels_are_upright_and_keep_up_on_projection_change(nati
 
     def glyph_mask(path):
         rendered = QImage(str(path))
-        cx, cy = rendered.width() - round(98 * ratio), round(98 * ratio)
+        cx, cy = rendered.width() - round(72 * ratio), round(72 * ratio)
         radius = round(12 * ratio)
         return tuple(
             max(rendered.pixelColor(cx + dx, cy + dy).getRgb()[:3]) < 160
@@ -389,12 +389,12 @@ def test_existing_cube_tracks_changed_dpr_without_replacement_or_camera_change(n
         monkeypatch.setattr(host, "devicePixelRatioF", lambda: ratio)
         host.cube.update_scale()
         assert host.cube.cube is cube
-        assert cube.Size() == pytest.approx(68 * ratio)
+        assert cube.Size() == pytest.approx(52 * ratio)
         assert cube.FontHeight() == pytest.approx(17 * ratio)
         assert cube.BoxEdgeMinSize() == pytest.approx(6 * ratio)
         assert cube.BoxCornerMinSize() == pytest.approx(8 * ratio)
         offset = cube.TransformPersistence().Offset2d()
-        assert (offset.x(), offset.y()) == (round(98 * ratio), round(98 * ratio))
+        assert (offset.x(), offset.y()) == (round(72 * ratio), round(72 * ratio))
         width, height = host.native_window.Size()
         host.context.MoveTo(width - offset.x() + round(20 * ratio), offset.y(), host.view, False)
         owner = host.context.DetectedOwner()

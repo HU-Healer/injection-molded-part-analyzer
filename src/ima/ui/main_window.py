@@ -62,18 +62,23 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLE)
         self._build()
         self._connect()
+        from ima.ui.import_view_fit import ImportViewFit
+        self.import_view_fit = ImportViewFit(self)
         from ima.ui.view_tools.controller import ViewToolsController
         self.view_tools = ViewToolsController(self)
         if hasattr(self.view_tools.overlay, 'mount'):
             self.view_tools.overlay.mount(self.viewer_toolbar_host, self.viewer_context_host)
         self.viewer_toolbar_host.layout().addWidget(self.selection_combo)
         self.viewer_toolbar_host.layout().addWidget(self.style_combo)
+        self.statusBar().setFixedHeight(22)
+        self.statusBar().setSizeGripEnabled(False)
         self.statusBar().showMessage("准备就绪 · 本地几何与工程参考 · 内部 mm / N / MPa")
 
     def _build(self):
         toolbar = QToolBar()
         toolbar.setObjectName('projectToolbar')
-        toolbar.setStyleSheet('QToolBar#projectToolbar { padding:3px 6px; spacing:5px; } QToolBar#projectToolbar QPushButton { padding:3px 8px; }')
+        toolbar.setStyleSheet('QToolBar#projectToolbar { padding:1px 4px; spacing:4px; } QToolBar#projectToolbar QPushButton { padding:2px 6px; min-height:20px; } QToolBar#projectToolbar QComboBox { padding:2px; min-height:20px; }')
+        toolbar.setFixedHeight(30)
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
         self.title_label = QLabel("  ◇  注塑零件分析工具    ", self)
@@ -207,6 +212,7 @@ class MainWindow(QMainWindow):
         outer.addWidget(self.vertical_split, 1)
         self.setCentralWidget(central)
         self.workspace = WorkspaceLayout(self)
+        self.workspace._visible(self.cancel_button, False)
         escape = QAction(self)
         escape.setShortcut(QKeySequence("Esc"))
         escape.triggered.connect(self._escape_tools)
@@ -475,6 +481,7 @@ class MainWindow(QMainWindow):
         self.pending_action = "open" if is_project else "import"
         self.pending_path = str(path)
         self.end_pick()
+        self.import_view_fit.cancel()
         self.import_progress.start(path)
         self.importer.start(path)
 
@@ -493,6 +500,7 @@ class MainWindow(QMainWindow):
             self.viewport.finalize_prepared()
             # Model Redraw has returned; metadata and controls become usable
             # before the only 100% event is emitted by complete().
+            self.import_view_fit.arm(document)
             self.importer.complete()
             self.import_finished.emit(document)
         except Exception as error:
@@ -565,7 +573,7 @@ class MainWindow(QMainWindow):
         busy = self.runner.busy or self.importer.busy
         for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree, self.style_combo, self.selection_combo):
             widget.setEnabled(not busy)
-        self.cancel_button.setVisible(busy)
+        self.workspace._visible(self.cancel_button, busy)
         self.view_tools.set_busy(busy)
         if not busy:
             self._update_analyze_label()

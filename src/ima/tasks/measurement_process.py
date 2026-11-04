@@ -10,7 +10,8 @@ import sys
 import tempfile
 import uuid
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
+from ima.cad.bounds_process import _OwnedProcess
 
 
 class MeasurementProcess(QObject):
@@ -20,11 +21,7 @@ class MeasurementProcess(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.process = QProcess(self)
-        self.process.finished.connect(self._finished)
-        self.process.errorOccurred.connect(self._process_error)
-        self.process.readyReadStandardOutput.connect(lambda: self.process.readAllStandardOutput())
-        self.process.readyReadStandardError.connect(lambda: self.process.readAllStandardError())
+        self.process = None
         self.poll = QTimer(self)
         self.poll.setInterval(25)
         self.poll.timeout.connect(self._read_events)
@@ -55,26 +52,31 @@ class MeasurementProcess(QObject):
         init = self.directory / 'init.json'
         init.write_text(json.dumps({'job_id': self.job_id, 'manifest_path': str(self.manifest)},
                                    ensure_ascii=False), encoding='utf-8')
-        environment = QProcessEnvironment.systemEnvironment()
         if getattr(sys, 'frozen', False):
             arguments = ['--measurement-server', str(init)]
+            cwd = None
         else:
-            root = str(Path(__file__).resolve().parents[2])
-            environment.insert('PYTHONPATH', root)
+            cwd = str(Path(__file__).resolve().parents[2])
             arguments = ['-m', 'ima', '--measurement-server', str(init)]
-        self.process.setProcessEnvironment(environment)
-        self.process.setProgram(sys.executable)
-        self.process.setArguments(arguments)
-        self.process.start()
+        try:
+            # Creation-time JobObject ownership also reaps a warm idle server
+            # if the GUI crashes; the child never inherits the job handle.
+            self.process = _OwnedProcess([sys.executable, *arguments], cwd=cwd)
+        except OSError as error:
+            self.stop()
+            self.last_error = '无法启动受控精确计算进程：' + str(error)
+            return False
         self.poll.start()
+        return True
 
     def request(self, tool, reference, picks):
         if self.busy:
             raise RuntimeError('请先取消或等待当前精确计算')
         if self.manifest is None:
             raise RuntimeError('精确计算缺少已校验的几何上下文')
-        if self.process.state() == QProcess.NotRunning:
-            self.start(self.manifest)
+        if self.process is None or self.process.poll() is not None:
+            if not self.start(self.manifest):
+                raise RuntimeError(self.last_error)
         request_id = uuid.uuid4().hex
         self._pending = {'job_id': self.job_id, 'request_id': request_id, 'tool': tool,
                          'reference': reference, 'picks': [asdict(pick) for pick in picks]}
@@ -98,13 +100,12 @@ class MeasurementProcess(QObject):
             return
         path = self.directory / 'events.ndjson'
         try:
-            if not path.exists():
-                return
-            with path.open('rb') as stream:
-                stream.seek(self._offset)
-                block = stream.read(4 * 1024 * 1024)
-                self._offset += len(block)
-            self._buffer += block
+            if path.exists():
+                with path.open('rb') as stream:
+                    stream.seek(self._offset)
+                    block = stream.read(4 * 1024 * 1024)
+                    self._offset += len(block)
+                self._buffer += block
             while b'\n' in self._buffer:
                 line, self._buffer = self._buffer.split(b'\n', 1)
                 event = json.loads(line)
@@ -125,6 +126,10 @@ class MeasurementProcess(QObject):
                         self.succeeded.emit(request_id, event['choices'])
                     else:
                         self.failed.emit(request_id, event.get('message', event.get('error', '精确计算失败')))
+            if self.process is not None:
+                code = self.process.poll()
+                if code is not None:
+                    self._finished(code)
         except (OSError, ValueError, TypeError, KeyError) as error:
             self._fail_pending('后台精确计算协议错误：' + str(error))
             self.stop()
@@ -135,18 +140,16 @@ class MeasurementProcess(QObject):
         if pending is not None:
             self.failed.emit(pending['request_id'], error)
 
-    def _finished(self, code, status):
+    def _finished(self, code):
         if self._stopping:
             return
-        self._read_events()
         self.is_ready = False
         self.ready_changed.emit(False)
         self.poll.stop()
         self._fail_pending(self.last_error or f'后台精确计算进程结束（{code}），请重试')
-
-    def _process_error(self, error):
-        if not self._stopping:
-            self._fail_pending('无法启动后台精确计算：' + self.process.errorString())
+        process, self.process = self.process, None
+        if process is not None:
+            process.close()
 
     def cancel(self):
         if self.busy:
@@ -157,9 +160,9 @@ class MeasurementProcess(QObject):
         self.poll.stop()
         self._stopping = True
         try:
-            if self.process.state() != QProcess.NotRunning:
-                self.process.kill()
-                self.process.waitForFinished(1000)
+            process, self.process = self.process, None
+            if process is not None:
+                process.close()
             self.is_ready = False
             if self._folder is not None:
                 self._folder.cleanup()

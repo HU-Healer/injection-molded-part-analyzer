@@ -55,9 +55,10 @@ def test_measurement_actions_are_visible_without_scrolling_at_compact_widths(qt_
     panel.candidate_combo.addItem("面距 2 mm；原始修剪面", "finite")
     panel.candidate_combo.show()
     panel.instruction.setText("面距 2 mm；检查参考定义后确认。")
+    panel.set_measurement_state(ready=True)
     settle(qt_app)
 
-    controls = (panel.measure_nav.back_button, panel.measure_button,
+    controls = (panel.measure_nav.back_button,
                 panel.cancel_measure_button, panel.confirm_measure_button,
                 panel.retry_measure_button, panel.candidate_combo)
     for control in controls:
@@ -91,6 +92,30 @@ def test_measurement_record_details_toggle_without_moving_confirmation_into_scro
     assert not panel.card_scroll.isVisible()
 
 
+def test_narrow_measurement_has_one_line_and_no_empty_record_card(qt_app, surfaces):
+    root, toolbar_host, context_host, viewport, panel = surfaces
+    panel.mount(toolbar_host, context_host)
+    root.resize(683, 384)
+    root.show()
+    panel.show_tool('measure')
+    settle(qt_app)
+    assert panel.measurement_controls.height() <= 36
+    assert not panel.reserved_rects(), 'collapsed records must leave the CAD view unobstructed'
+    panel.confirm_measure_button.show()
+    panel.retry_measure_button.show()
+    panel.candidate_combo.addItem('面距 2 mm', 'finite')
+    panel.candidate_combo.show()
+    panel.set_measurement_state(ready=True)
+    settle(qt_app)
+    for control in (panel.confirm_measure_button, panel.retry_measure_button,
+                    panel.measure_nav.back_button, panel.candidate_combo, panel.instruction):
+        assert control.isVisible() and control.visibleRegion().contains(control.rect().center())
+    assert not panel.selection_kind_combo.isVisible() and not panel.reference_combo.isVisible()
+    panel.set_measurement_state(ready=False)
+    settle(qt_app)
+    assert panel.selection_kind_combo.isVisible() and panel.reference_combo.isVisible()
+
+
 def test_unmounted_controls_remain_usable_native_viewport_children(qt_app, surfaces):
     root, toolbar_host, context_host, viewport, panel = surfaces
     root.resize(640, 340)
@@ -115,12 +140,13 @@ def test_unmounted_controls_remain_usable_native_viewport_children(qt_app, surfa
     assert all(viewport.rect().contains(rect) for rect in panel.reserved_rects())
 
 
-def test_collapsed_measurement_card_close_control_is_fully_exposed(qt_app, surfaces):
+def test_expanded_measurement_record_close_control_is_fully_exposed(qt_app, surfaces):
     root, toolbar_host, context_host, viewport, panel = surfaces
     panel.mount(toolbar_host, context_host)
     root.resize(640, 340)
     root.show()
     panel.show_tool("measure")
+    panel.details_button.click()
     settle(qt_app)
     close = panel.title.parentWidget().findChildren(QWidget)
     close = next(widget for widget in close if widget.toolTip() == "关闭工具面板")
@@ -179,6 +205,10 @@ def test_mount_is_single_use_and_external_surfaces_are_not_viewport_obstructions
     panel.show_tool("measure")
     settle(qt_app)
     assert callable(getattr(panel, "reserved_rects", None))
+    rects = panel.reserved_rects()
+    assert not rects
+    panel.details_button.click()
+    settle(qt_app)
     rects = panel.reserved_rects()
     assert rects
     assert all(viewport.rect().contains(rect) for rect in rects)

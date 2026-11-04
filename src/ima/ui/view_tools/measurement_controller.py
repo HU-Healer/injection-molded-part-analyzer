@@ -178,9 +178,7 @@ class MeasurementToolController(QObject):
             ready = self.workflow.add(pick, compute=not deferred)
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             if ready and deferred:
-                self.computing = True
-                self._compute_document = self.owner.document
-                self._compute_request = self.compute.request(self.workflow.tool, self.workflow.reference, self.workflow.pending)
+                self._start_compute()
                 self.update_mode()
                 return
             if ready and not self.workflow.requires_confirmation:
@@ -196,6 +194,11 @@ class MeasurementToolController(QObject):
                 self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             self.update_mode()
             self.owner.notify(str(error))
+
+    def _start_compute(self):
+        self.computing = True
+        self._compute_document = self.owner.document
+        self._compute_request = self.compute.request(self.workflow.tool, self.workflow.reference, self.workflow.pending)
 
     def _use_background_solver(self):
         flow = self.workflow
@@ -285,6 +288,7 @@ class MeasurementToolController(QObject):
         if self.computing:
             status = '正在后台精确计算' if self.compute.is_ready else '正在准备后台精确计算上下文'
             panel.instruction.setText(status + '；可旋转/缩放，Esc或停止选择取消。结果返回后方可确认。')
+        panel.set_measurement_state(ready=ready, computing=self.computing)
 
     def candidate_changed(self, *_):
         if not self.workflow.preview:
@@ -368,7 +372,13 @@ class MeasurementToolController(QObject):
         self.panel.measure_nav.show_group(self.group)
         self._populate_tools(self.group, state.get('selected_tool') or state['workflow']['tool'])
         self.configure_kinds()
-        self.workflow.restore(state['workflow'])
+        self.workflow.restore(state['workflow'], compute=False)
+        if (self.workflow.tool and len(self.workflow.pending) == self.workflow.required_count
+                and not self.workflow.preview):
+            if self._use_background_solver():
+                self._start_compute()
+            else:
+                self.workflow.compute_choices()
         reference = self.workflow.reference if self.workflow.tool else state.get('selected_reference')
         for combo, value in ((self.panel.reference_combo, reference),
                              (self.panel.selection_kind_combo, state.get('selected_kind'))):

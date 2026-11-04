@@ -75,3 +75,66 @@ def test_cancel_discards_pending_result_and_allows_clean_restart(qt_app, tmp_pat
         assert new != old and len(received) == 1 and payload
     finally:
         worker.stop()
+
+
+def test_parent_exit_reaps_the_persistent_measurement_context(qt_app, tmp_path):
+    import ctypes
+    import json
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    import time
+    import pytest
+    if os.name != 'nt':
+        pytest.skip('Windows owned-process lifecycle')
+    manifest, _ = fixture(tmp_path)
+    marker = tmp_path / 'measurement-child.json'
+    script = '''
+import json,sys
+from pathlib import Path
+from PySide6.QtCore import QCoreApplication,QTimer
+from ima.tasks.measurement_process import MeasurementProcess
+app=QCoreApplication([])
+worker=MeasurementProcess()
+def ready(value):
+    if value:
+        process=worker.process
+        pid=process.pid if hasattr(process,'pid') else process.processId()
+        Path(sys.argv[2]).write_text(json.dumps({'pid':pid}))
+worker.ready_changed.connect(ready)
+worker.start(sys.argv[1])
+QTimer.singleShot(15000,app.quit)
+app.exec()
+worker.stop()
+'''
+    environment = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1] / 'src'))
+    parent = subprocess.Popen([sys.executable, '-c', script, str(manifest), str(marker)],
+                              env=environment, creationflags=subprocess.CREATE_NO_WINDOW)
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+    kernel.WaitForSingleObject.restype = ctypes.c_ulong
+    kernel.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = None
+    try:
+        deadline = time.monotonic() + 10
+        while not marker.exists() and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert marker.exists(), 'Measurement context never became ready'
+        handle = kernel.OpenProcess(0x00100001, False, json.loads(marker.read_text())['pid'])
+        assert handle
+        parent.terminate()
+        parent.wait(timeout=3)
+        assert kernel.WaitForSingleObject(handle, 3000) == 0
+    finally:
+        if parent.poll() is None:
+            parent.terminate()
+            parent.wait(timeout=3)
+        if handle:
+            if kernel.WaitForSingleObject(handle, 0) != 0:
+                kernel.TerminateProcess(handle, 1)
+                kernel.WaitForSingleObject(handle, 3000)
+            kernel.CloseHandle(handle)

@@ -147,6 +147,7 @@ class ViewToolsController(QObject):
             self.viewport.standard_view()
             return
         if name == 'projection':
+            self.viewport.navigation_epoch += 1
             enabled = self.overlay.buttons[name].isChecked()
             if self.viewport.view:
                 self.viewport.cube.set_projection(enabled)

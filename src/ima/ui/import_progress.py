@@ -69,6 +69,7 @@ class ImportProgressPanel(QWidget):
         self.card.setObjectName("importProgressCard")
         outer.addWidget(self.card)
         self.summary = QWidget()
+        self.summary.setStyleSheet('QPushButton { padding:1px 5px; min-height:16px; }')
         summary_layout = QHBoxLayout(self.summary)
         summary_layout.setContentsMargins(0, 0, 0, 0)
         self.summary_text = QLabel()
