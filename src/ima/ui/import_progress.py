@@ -53,8 +53,9 @@ QPushButton#importCancelButton:hover { background:#e5eff9; border-color:#6f9fc9;
 
 class ImportProgressPanel(QWidget):
     cancel_requested = Signal()
+    presentation_changed = Signal()
 
-    def __init__(self):
+    def __init__(self, collapse_delay_ms=800):
         super().__init__()
         self.setObjectName("importProgress")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -67,6 +68,23 @@ class ImportProgressPanel(QWidget):
         self.card = QFrame()
         self.card.setObjectName("importProgressCard")
         outer.addWidget(self.card)
+        self.summary = QWidget()
+        self.summary.setStyleSheet('QPushButton { padding:1px 5px; min-height:16px; }')
+        summary_layout = QHBoxLayout(self.summary)
+        summary_layout.setContentsMargins(0, 0, 0, 0)
+        self.summary_text = QLabel()
+        summary_layout.addWidget(self.summary_text)
+        self.details_button = QPushButton('详情')
+        self.details_button.clicked.connect(lambda: self.set_details_expanded(not self.details_expanded))
+        summary_layout.addWidget(self.details_button)
+        outer.addWidget(self.summary)
+        self.summary.hide()
+        self.details_expanded = True
+        self._summary_external = False
+        self._collapse_delay_ms = collapse_delay_ms
+        self._collapse_timer = QTimer(self)
+        self._collapse_timer.setSingleShot(True)
+        self._collapse_timer.timeout.connect(self._collapse_success)
         layout = QVBoxLayout(self.card)
         layout.setContentsMargins(14, 10, 14, 12)
         layout.setSpacing(6)
@@ -114,6 +132,10 @@ class ImportProgressPanel(QWidget):
         self.hide()
 
     def start(self, source):
+        self._collapse_timer.stop()
+        self.summary.hide()
+        self.details_expanded = True
+        self.card.show()
         self._set_state("running", "正在导入")
         self.filename.setText("文件：" + Path(source).name)
         self.filename.setToolTip(str(source))
@@ -147,10 +169,14 @@ class ImportProgressPanel(QWidget):
         self.note.setText("全部导入阶段完成，可继续检查与分析模型。")
         if message:
             self.stage.setText(message)
+        self.summary_text.setText('导入完成 · ' + self.elapsed.text())
+        self._collapse_timer.start(self._collapse_delay_ms)
 
     def fail(self, message):
         if self.property("state") != "running":
             return
+        self._collapse_timer.stop()
+        self.set_details_expanded(True)
         self._stop_clock()
         self._set_state("failed", "导入失败")
         self.bar.setFormat("中止于 %p%")
@@ -160,6 +186,7 @@ class ImportProgressPanel(QWidget):
     def cancel(self, message=None):
         if self.property("state") != "running":
             return
+        self._collapse_timer.stop()
         self._stop_clock()
         self._set_state("cancelled", "导入已取消")
         self.bar.setFormat("取消于 %p%")
@@ -172,6 +199,27 @@ class ImportProgressPanel(QWidget):
         self.clock.invalidate()
         self.cancel_button.setEnabled(False)
         self.cancel_button.hide()
+
+    def mount_status_summary(self, status_bar):
+        status_bar.addPermanentWidget(self.summary)
+        self._summary_external = True
+        self.summary.hide()
+
+    def _collapse_success(self):
+        if self.property('state') == 'succeeded':
+            self.set_details_expanded(False)
+
+    def set_details_expanded(self, expanded):
+        self.details_expanded = bool(expanded)
+        self.card.setVisible(self.details_expanded)
+        terminal = self.property('state') == 'succeeded'
+        self.summary.setVisible(terminal)
+        self.details_button.setText('收起详情' if expanded else '详情')
+        if self._summary_external:
+            self.setVisible(self.details_expanded)
+        else:
+            self.layout().setContentsMargins(0, 8 if expanded else 2, 0, 8 if expanded else 2)
+        self.presentation_changed.emit()
 
     def _set_state(self, state, title):
         self.setProperty("state", state)

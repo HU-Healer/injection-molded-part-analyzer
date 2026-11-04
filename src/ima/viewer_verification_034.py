@@ -203,6 +203,8 @@ def verify_extended_viewer(window, directory):
         stage = 'stable_record_delete'
         first, last = tools.record_ids[0], tools.record_ids[-1]
         original = list(tools.record_ids)
+        if not panel.details_button.isChecked():
+            _click(panel.details_button)
         _click(panel.measurement_text.delete_buttons[first])
         _require(tools.record_ids == original[1:] and last in tools.record_ids, 'List delete changed another stable record')
         tools.close_panel()

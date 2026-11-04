@@ -1,4 +1,5 @@
 """Qt workflow orchestration and record ownership; CAD services own numbers."""
+import weakref
 from PySide6.QtCore import QObject, QSignalBlocker
 
 from ima.ui.view_tools.measurement_catalog import GROUPS, KINDS, TOOLS
@@ -14,6 +15,17 @@ class MeasurementToolController(QObject):
         self.owner, self.window, self.viewport = parent, parent.window, parent.viewport
         self.panel = parent.overlay
         self.workflow = MeasurementWorkflow(parent.document)
+        self.compute = None
+        self.computing = False
+        self._compute_request = None
+        self._compute_document = None
+        self._compute_roots = {}
+        self._compute_epochs = {}
+        self._compute_geometries = None
+        self._compute_cache_owner = None
+        self._connected_contexts = weakref.WeakSet()
+        self._compute_cache_metadata = {}
+        self._compute_source = None
         self.annotations = MeasurementAnnotations(self.viewport)
         self.viewport.display_scale_changed.connect(self.annotations.refresh_scale)
         self.controls = AnnotationControls(self.viewport, self.panel)
@@ -129,6 +141,7 @@ class MeasurementToolController(QObject):
             return
         self.window.end_pick()
         self.cancel()
+        self.window.workspace.set_mode('preview')
         if self.viewport.scene.explosion_percent:
             self.viewport.scene.set_explosion(0)
             self.owner.notify('已复位爆炸，测量采用原装配坐标')
@@ -150,6 +163,10 @@ class MeasurementToolController(QObject):
     def update_mode(self):
         active = bool(self.workflow.tool) and not self.owner.busy
         self.viewport.tool_selection = active
+        self.viewport.selection_enabled = not self.owner.busy and not self.computing
+        self.panel.selection_kind_combo.setEnabled(not self.computing)
+        self.panel.reference_combo.setEnabled(not self.computing and self.panel.reference_combo.count() > 1)
+        self.panel.measure_button.setEnabled(not self.computing)
         if active:
             kinds = self.workflow.allowed_kinds
             current = self.panel.selection_kind_combo.currentData()
@@ -158,9 +175,16 @@ class MeasurementToolController(QObject):
         self.refresh_preview()
 
     def on_pick(self, pick):
+        if self.computing:
+            return
         try:
-            ready = self.workflow.add(pick)
+            deferred = self._use_background_solver()
+            ready = self.workflow.add(pick, compute=not deferred)
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
+            if ready and deferred:
+                self._start_compute()
+                self.update_mode()
+                return
             if ready and not self.workflow.requires_confirmation:
                 self.confirm()
                 return
@@ -168,17 +192,142 @@ class MeasurementToolController(QObject):
                 self.annotations.add_results(self.workflow.preview, pending=True)
             self.update_mode()
         except Exception as error:
+            self._cancel_compute()
             self.annotations.clear_pending()
             if self.workflow.pending:
                 self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             self.update_mode()
             self.owner.notify(str(error))
 
+    def _start_compute(self):
+        self.computing = True
+        self._compute_document = self.owner.document
+        self._compute_request = self.compute.request(self.workflow.tool, self.workflow.reference, self.workflow.pending)
+
+    def _use_background_solver(self):
+        flow = self.workflow
+        if self.compute is None or not flow.requires_confirmation:
+            return False
+        document = self.owner.document
+        if set(document.geometries) != set(self._compute_roots):
+            return False
+        return all(self._compute_roots[key].IsEqual(geometry.shape)
+                   and self._compute_epochs.get(key) is geometry._values_for(geometry.shape)
+                   for key, geometry in document.geometries.items())
+
+    def _cancel_compute(self):
+        if self.compute is not None:
+            self.compute.cancel()
+        self.computing = False
+        self._compute_request = self._compute_document = None
+        self.viewport.selection_enabled = not self.owner.busy
+
+    def _computed(self, context, request_id, payload):
+        if (context is not self.compute or request_id != self._compute_request
+                or self._compute_document is not self.owner.document):
+            return
+        if not self._use_background_solver():
+            self._compute_failed(context, request_id, '原始几何已改变，请重新导入后测量', force=True)
+            return
+        from ima.cad.measurement_protocol import decode_choices
+        try:
+            choices = decode_choices(payload, expected_picks=self.workflow.pending)
+            self.computing = False
+            self._compute_request = self._compute_document = None
+            self.workflow.set_choices(choices)
+            self.annotations.add_results(self.workflow.preview, pending=True)
+            self.update_mode()
+        except (ValueError, RuntimeError, TypeError) as error:
+            self._compute_failed(context, request_id, str(error), force=True)
+
+    def _compute_failed(self, context, request_id, error, force=False):
+        if not force and (context is not self.compute or request_id != self._compute_request):
+            return
+        self.computing = False
+        self._compute_request = self._compute_document = None
+        self.workflow.reset()
+        self.annotations.clear_pending()
+        self.update_mode()
+        self.owner.notify('精确计算未完成：' + error)
+
+    def _bind_compute(self):
+        document = self.owner.document
+        previous = self.compute
+        previous_owner = self._compute_cache_owner
+        previous_metadata = getattr(self, '_compute_cache_metadata', {})
+        source = (document.project.source_sha256, document.project.geometry_version) if document else None
+        key = tuple((name, id(geometry)) for name, geometry in document.geometries.items()) if document else None
+        context = getattr(document, '_runtime_measurement_process', None)
+        if (context is None and key == self._compute_geometries
+                and source == getattr(self, '_compute_source', source)):
+            context = self.compute
+        epochs = getattr(context, '_ima_parent_epochs', None)
+        if context is not None and epochs is not None:
+            matches = (document is not None and source == getattr(context, '_ima_parent_source', source)
+                and len(epochs) == len(document.geometries)
+                and all(document.geometries.get(name) is geometry and root.IsEqual(geometry.shape)
+                        and values is geometry._values_for(geometry.shape)
+                        for name, geometry, root, values in epochs))
+            if not matches:
+                if context is not self.compute:
+                    context.stop()
+                    context.setParent(None)
+                context = None
+        if context is not self.compute and self.compute is not None:
+            self.compute.stop()
+            # The old document may still own this object for transactional
+            # rollback. The controller must not retain every superseded CAD.
+            self.compute.setParent(None)
+        self.compute = context
+        self._compute_geometries = key
+        self._compute_source = source
+        self._compute_roots = ({name: geometry.shape.Located(geometry.shape.Location())
+                                for name, geometry in document.geometries.items()} if document else {})
+        self._compute_epochs = ({name: geometry._values_for(geometry.shape)
+                                 for name, geometry in document.geometries.items()} if document else {})
+        if context is None:
+            self._compute_cache_owner = None
+            self._compute_cache_metadata = {}
+            return
+        context.setParent(self)
+        if epochs is None:
+            context._ima_parent_epochs = tuple((name, geometry, self._compute_roots[name], self._compute_epochs[name])
+                                               for name, geometry in document.geometries.items())
+            context._ima_parent_source = source
+        self._compute_cache_owner = getattr(document, '_runtime_cache_owner',
+                                             previous_owner if context is previous else None)
+        # Analysis returns a fresh document sharing the same immutable CAD.
+        # Give that derived document the ownership needed for later rollback
+        # and cache restart, even after it stops being the current document.
+        document._runtime_measurement_process = context
+        if self._compute_cache_owner is not None:
+            document._runtime_cache_owner = self._compute_cache_owner
+        metadata = {}
+        for name in ('_runtime_manifest_path', '_runtime_manifest_sha256'):
+            value = getattr(document, name, previous_metadata.get(name) if context is previous else None)
+            if value is not None:
+                metadata[name] = value
+                setattr(document, name, value)
+        self._compute_cache_metadata = metadata
+        if context not in self._connected_contexts:
+            owner_ref, context_ref = weakref.ref(self), weakref.ref(context)
+            def succeeded(request, payload):
+                owner, current = owner_ref(), context_ref()
+                if owner is not None and current is not None:
+                    owner._computed(current, request, payload)
+            def failed(request, error):
+                owner, current = owner_ref(), context_ref()
+                if owner is not None and current is not None:
+                    owner._compute_failed(current, request, error)
+            context.succeeded.connect(succeeded)
+            context.failed.connect(failed)
+            self._connected_contexts.add(context)
+
     def refresh_preview(self):
         panel, flow = self.panel, self.workflow
         ready = bool(flow.preview)
         panel.confirm_measure_button.setVisible(ready)
-        panel.retry_measure_button.setVisible(ready)
+        panel.retry_measure_button.setVisible(ready or self.computing)
         panel.preview_text.setVisible(ready)
         panel.candidate_combo.setVisible(ready and len(flow.choices) > 1)
         blocker = QSignalBlocker(panel.candidate_combo)
@@ -192,6 +341,10 @@ class MeasurementToolController(QObject):
             f'{item.label}：{item.value:.6g} {item.unit}\n{item.definition}' for item in flow.preview))
         summary = '；'.join(f'{item.label} {item.value:.6g} {item.unit}' for item in flow.preview)
         panel.instruction.setText((summary + '\n' if summary else '') + flow.instruction)
+        if self.computing:
+            status = '正在后台精确计算' if self.compute.is_ready else '正在准备后台精确计算上下文'
+            panel.instruction.setText(status + '；可旋转/缩放，Esc或停止选择取消。结果返回后方可确认。')
+        panel.set_measurement_state(ready=ready, computing=self.computing)
 
     def candidate_changed(self, *_):
         if not self.workflow.preview:
@@ -216,16 +369,21 @@ class MeasurementToolController(QObject):
         self.owner.notify('测量已确认；可继续下一组。' + self.workflow.instruction)
 
     def retry(self):
+        self._cancel_compute()
         self.workflow.reset()
         self.annotations.clear_pending()
         self.update_mode()
 
     def cancel(self, *_):
+        self._cancel_compute()
         self.workflow.cancel()
+        tool = self.panel.measure_tool_combo.currentData()
+        if tool in TOOLS:
+            self._set_kinds(TOOLS[tool].steps[0])
         self.annotations.clear_pending()
         self.viewport.tool_selection = False
         self.viewport.set_selection_mode(self.window.selection_combo.currentData())
-        self.refresh_preview()
+        self.update_mode()
 
     def delete(self, record_id):
         if self.owner.busy or record_id not in self.record_ids:
@@ -243,6 +401,7 @@ class MeasurementToolController(QObject):
         self.controls.set_records(records)
 
     def clear(self):
+        self._cancel_compute()
         self.workflow.reset()
         self.measurements.clear()
         self.batches.clear()
@@ -272,7 +431,13 @@ class MeasurementToolController(QObject):
         self.panel.measure_nav.show_group(self.group)
         self._populate_tools(self.group, state.get('selected_tool') or state['workflow']['tool'])
         self.configure_kinds()
-        self.workflow.restore(state['workflow'])
+        self.workflow.restore(state['workflow'], compute=False)
+        if (self.workflow.tool and len(self.workflow.pending) == self.workflow.required_count
+                and not self.workflow.preview):
+            if self._use_background_solver():
+                self._start_compute()
+            else:
+                self.workflow.compute_choices()
         reference = self.workflow.reference if self.workflow.tool else state.get('selected_reference')
         for combo, value in ((self.panel.reference_combo, reference),
                              (self.panel.selection_kind_combo, state.get('selected_kind'))):
@@ -292,6 +457,7 @@ class MeasurementToolController(QObject):
         self.cancel()
         self.clear()
         self.workflow.document = self.owner.document
+        self._bind_compute()
         self.group = None
         self.panel.measure_nav.show_group(None)
 
@@ -299,3 +465,6 @@ class MeasurementToolController(QObject):
         self.cancel()
         self.clear()
         self.controls.shutdown()
+        if self.compute is not None:
+            self.compute.stop()
+        self._compute_cache_owner = None

@@ -1,8 +1,8 @@
 """Native child surfaces keep Qt controls above the WGL viewport."""
-from PySide6.QtCore import QObject, QEvent, Qt, Signal, QSize, QTimer
+from PySide6.QtCore import QObject, QEvent, Qt, Signal, QSize, QTimer, QPoint, QRect
 from PySide6.QtWidgets import (QFrame, QVBoxLayout, QHBoxLayout, QFormLayout,
     QToolButton, QPushButton, QLabel, QComboBox, QTextBrowser, QStackedWidget,
-    QScrollArea, QWidget, QSlider, QCheckBox, QDoubleSpinBox)
+    QScrollArea, QWidget, QSlider, QCheckBox, QDoubleSpinBox, QSizePolicy, QMenu)
 
 from ima.ui.view_tools.icons import tool_icon
 from ima.ui.view_tools.measurement_navigation import MeasurementNavigation
@@ -13,8 +13,8 @@ TOOLS = tuple((entry.key, entry.label) for entry in CATALOG.values())
 
 STYLE = """
 QFrame#viewerToolbarSurface, QFrame#viewerCardSurface { background:#eeeeee; border:0; }
-QFrame#viewerToolbar, QFrame#viewerCard { background:#ffffff; border:1px solid #bacbd8; border-radius:9px; }
-QToolButton { background:transparent; border:1px solid transparent; border-radius:5px; padding:4px 5px; font-size:12px; }
+QFrame#viewerToolbar, QFrame#viewerCard { background:#ffffff; border:1px solid #bacbd8; border-radius:6px; }
+QToolButton { background:transparent; border:1px solid transparent; border-radius:5px; padding:4px 5px; font-size:13px; }
 QToolButton:hover { background:#edf5fb; border-color:#a5c5de; }
 QToolButton:checked { background:#e2f0fc; border-color:#8db7d8; color:#0067c0; }
 QFrame#viewerCard QLabel { background:transparent; }
@@ -22,6 +22,10 @@ QFrame#viewerCard QPushButton { padding:4px 7px; min-height:18px; }
 QFrame#viewerCard QComboBox { padding:3px; }
 QFrame#viewerCard QDoubleSpinBox { border:1px solid #bccbd7; padding:3px; background:white; }
 QFrame#viewerCard QTextBrowser { background:#f4f8fb; border:1px solid #d9e4ec; border-radius:4px; font-size:12px; }
+QFrame#viewerMeasureControls { background:#f7f9fc; border:0; }
+QFrame#viewerMeasureControls QPushButton { padding:2px 5px; min-height:20px; }
+QFrame#viewerMeasureControls QComboBox { padding:2px; min-height:20px; }
+QFrame#viewerMeasureControls QLabel { background:transparent; padding:0; }
 """
 
 
@@ -39,6 +43,13 @@ def note(text):
     return label
 
 
+class InstructionLabel(QLabel):
+    """Keep the full instruction available without growing the context strip."""
+    def setText(self, text):
+        super().setText(text.replace('\n', ' · '))
+        self.setToolTip(text)
+
+
 class ViewerToolsOverlay(QObject):
     tool_requested = Signal(str)
     closed = Signal()
@@ -46,17 +57,28 @@ class ViewerToolsOverlay(QObject):
     def __init__(self, viewport):
         super().__init__(viewport)
         self.viewport = viewport
+        self._mounted = False
+        self._viewport_shown = False
+        self._toolbar_host = None
+        self._context_host = None
+        self._active_tool = None
+        self._measurement_details = False
+        self._measurement_ready = False
+        self._measurement_computing = False
+        self._measurement_inline = None
         self.toolbar = QFrame(viewport)
         self.toolbar.setObjectName('viewerToolbarSurface')
         self.toolbar.setAttribute(Qt.WA_NativeWindow)
         self.toolbar.setStyleSheet(STYLE)
+        self.toolbar.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        self.toolbar.setFixedHeight(32)
         surface_layout = QVBoxLayout(self.toolbar)
         surface_layout.setContentsMargins(0, 0, 0, 0)
         toolbar_inner = QFrame()
         toolbar_inner.setObjectName('viewerToolbar')
         surface_layout.addWidget(toolbar_inner)
         layout = QHBoxLayout(toolbar_inner)
-        layout.setContentsMargins(6, 3, 6, 3)
+        layout.setContentsMargins(3, 1, 3, 1)
         layout.setSpacing(1)
         self.buttons = {}
         for name, title in (('fit', '适合'), ('iso', '等轴'), ('projection', '正交'),
@@ -66,12 +88,23 @@ class ViewerToolsOverlay(QObject):
             button.setText(title)
             button.setIcon(tool_icon(name))
             button.setIconSize(QSize(20, 20))
-            button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             button.setCheckable(name in {'measure', 'properties', 'explode', 'section', 'projection', 'bbox', 'appearance'})
             button.setToolTip(title)
             button.clicked.connect(lambda checked=False, key=name: self.tool_requested.emit(key))
-            layout.addWidget(button)
+            layout.addWidget(button, 1)
             self.buttons[name] = button
+        self.toolbar_overflow_button = QToolButton()
+        self.toolbar_overflow_button.setText('⋯')
+        self.toolbar_overflow_button.setToolTip('更多查看工具')
+        self.toolbar_overflow_button.setFixedWidth(28)
+        self.toolbar_overflow_button.setPopupMode(QToolButton.InstantPopup)
+        self.toolbar_overflow_menu = QMenu(self.toolbar_overflow_button)
+        self.toolbar_overflow_button.setMenu(self.toolbar_overflow_menu)
+        self.toolbar_overflow_menu.aboutToShow.connect(self._populate_toolbar_menu)
+        self._hidden_toolbar_tools = []
+        layout.addWidget(self.toolbar_overflow_button)
+        self.toolbar_overflow_button.hide()
         self.card = QFrame(viewport)
         self.card.setObjectName('viewerCardSurface')
         self.card.setAttribute(Qt.WA_NativeWindow)
@@ -82,7 +115,8 @@ class ViewerToolsOverlay(QObject):
         card_inner.setObjectName('viewerCard')
         surface_layout.addWidget(card_inner)
         card_layout = QVBoxLayout(card_inner)
-        card_layout.setContentsMargins(12, 9, 12, 11)
+        card_layout.setContentsMargins(8, 4, 8, 5)
+        card_layout.setSpacing(4)
         header = QHBoxLayout()
         self.title = QLabel('查看工具')
         self.title.setStyleSheet('font-weight:600; font-size:14px;')
@@ -101,16 +135,18 @@ class ViewerToolsOverlay(QObject):
         scroll.setWidget(self.stack)
         card_layout.addWidget(scroll, 1)
         self.pages = {}
+        self.measure_nav = MeasurementNavigation(viewport)
         self._measurement_page()
         self._property_page()
         self._explode_page()
         self._section_page()
         self._bbox_page()
         self._appearance_page()
-        self.measure_nav = MeasurementNavigation(viewport)
         self.measure_nav.hide()
+        self.measurement_controls.hide()
         self.card.hide()
         self.viewport.installEventFilter(self)
+        self.toolbar.installEventFilter(self)
         self.toolbar.show()
         QTimer.singleShot(0, self.reposition)
 
@@ -125,34 +161,72 @@ class ViewerToolsOverlay(QObject):
 
     def _measurement_page(self):
         layout = self._page('measure')
+        self.measurement_controls = QFrame(self.viewport)
+        self.measurement_controls.setObjectName('viewerMeasureControls')
+        self.measurement_controls.setAttribute(Qt.WA_NativeWindow)
+        self.measurement_controls.setStyleSheet(STYLE)
+        self.measurement_controls.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.measurement_controls.setFixedHeight(64)
+        controls_layout = QVBoxLayout(self.measurement_controls)
+        controls_layout.setContentsMargins(2, 2, 2, 2)
+        controls_layout.setSpacing(0)
+        self._measurement_layout = controls_layout
+        self.measure_nav.set_compact(True)
         self.measure_tool_combo = combo(TOOLS)
         self.selection_kind_combo = combo(KINDS.items())
         self.reference_combo = combo((('finite', '有限CAD几何'),))
+        selector_row = self._selector_row = QHBoxLayout()
+        selector_row.setSpacing(2)
+        selector_row.addWidget(self.measure_nav, 2)
+        for widget, title, minimum in ((self.measure_tool_combo, '测量工具', 120),
+                                       (self.selection_kind_combo, '拾取类型', 88),
+                                       (self.reference_combo, '参考定义', 120)):
+            widget.setToolTip(title)
+            widget.setAccessibleName(title)
+            widget.setMinimumWidth(minimum)
+            widget.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            widget.setMinimumContentsLength(5)
+            widget.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            selector_row.addWidget(widget, 1)
+        controls_layout.addLayout(selector_row)
         self.candidate_combo = QComboBox()
         self.candidate_combo.setToolTip('智能识别的解释；可修改，确认后才保存')
-        form = QFormLayout()
-        form.addRow('测量', self.measure_tool_combo)
-        form.addRow('选择', self.selection_kind_combo)
-        form.addRow('参考', self.reference_combo)
-        layout.addLayout(form)
-        self.instruction = note('选择工具后开始；使用原装配坐标。Esc停止选择。')
-        layout.addWidget(self.instruction)
-        row = QHBoxLayout()
-        self.measure_button = QPushButton('开始测量')
-        self.cancel_measure_button = QPushButton('停止选择')
+        self.candidate_combo.setMinimumWidth(90)
+        self.candidate_combo.setMaximumWidth(220)
+        self.candidate_combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.instruction = InstructionLabel()
+        self.instruction.setText('选择工具后开始；使用原装配坐标。Esc停止选择。')
+        self.instruction.setObjectName('muted')
+        self.instruction.setWordWrap(False)
+        self.instruction.setMinimumWidth(24)
+        self.instruction.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        row = self._measurement_actions = QHBoxLayout()
+        row.setSpacing(2)
+        row.addWidget(self.instruction, 1)
+        row.addWidget(self.candidate_combo, 1)
+        self.measure_button = QPushButton('开始')
+        self.measure_button.setToolTip('开始测量或重新开始当前工具')
+        self.cancel_measure_button = QPushButton('停止')
+        self.cancel_measure_button.setToolTip('停止选择；保留已经确认的记录')
         self.clear_measure_button = QPushButton('清空')
         for button in (self.measure_button, self.cancel_measure_button, self.clear_measure_button):
             row.addWidget(button)
-        layout.addLayout(row)
-        preview_row = QHBoxLayout()
-        self.confirm_measure_button = QPushButton('确认此测量')
+        self.confirm_measure_button = QPushButton('确认')
+        self.confirm_measure_button.setToolTip('确认此测量，保存为一条记录')
         self.retry_measure_button = QPushButton('重选')
-        preview_row.addWidget(self.confirm_measure_button)
-        preview_row.addWidget(self.retry_measure_button)
-        layout.addLayout(preview_row)
+        row.addWidget(self.confirm_measure_button)
+        row.addWidget(self.retry_measure_button)
+        self.details_button = QPushButton('记录 ▸')
+        self.details_button.setCheckable(True)
+        self.details_button.setToolTip('展开或收起测量数值、来源和定义详情')
+        self.details_button.toggled.connect(self.set_measurement_details)
+        row.addWidget(self.details_button)
+        controls_layout.addLayout(row)
+        self._measurement_single_row = QHBoxLayout()
+        self._measurement_single_row.setSpacing(2)
+        controls_layout.addLayout(self._measurement_single_row)
         self.confirm_measure_button.hide()
         self.retry_measure_button.hide()
-        layout.addWidget(self.candidate_combo)
         self.candidate_combo.hide()
         self.preview_text = QTextBrowser()
         self.preview_text.setMinimumHeight(70)
@@ -163,6 +237,95 @@ class ViewerToolsOverlay(QObject):
         self.measurement_text.setMinimumHeight(125)
         layout.addWidget(self.measurement_text)
         layout.addWidget(note('局部壁厚为同一封闭实体内的法向采样，不是全局最小壁厚。'))
+
+    def mount(self, toolbar_host, context_host):
+        """Mount once before showing the window; never reparent the CAD view."""
+        if self._mounted or self._viewport_shown or self.viewport.isVisible():
+            raise RuntimeError('查看工具只能在首次显示前挂载一次')
+        self._mounted = True
+        self._toolbar_host, self._context_host = toolbar_host, context_host
+        for host, widget in ((toolbar_host, self.toolbar), (context_host, self.measurement_controls)):
+            layout = host.layout()
+            if layout is None:
+                layout = QVBoxLayout(host)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(0)
+            widget.setMinimumWidth(0)
+            widget.setMaximumWidth(16777215)
+            layout.addWidget(widget)
+        self.toolbar.show()
+        self.measurement_controls.hide()
+        context_host.hide()
+        self.reposition()
+
+    def reset_scroll(self):
+        for scroll in (self.card_scroll, self.measurement_text.scroll_area):
+            scroll.horizontalScrollBar().setValue(0)
+            scroll.verticalScrollBar().setValue(0)
+        self.measure_nav.scroll_area.horizontalScrollBar().setValue(0)
+
+    def set_measurement_state(self, *, ready=False, computing=False):
+        self._measurement_ready = bool(ready)
+        self._measurement_computing = bool(computing)
+        self._layout_measurement_controls()
+
+    def _layout_measurement_controls(self):
+        inline = self.viewport.width() < 950
+        selectors = (self.measure_nav, self.measure_tool_combo, self.selection_kind_combo, self.reference_combo)
+        actions = (self.instruction, self.candidate_combo, self.measure_button, self.cancel_measure_button,
+                   self.clear_measure_button, self.confirm_measure_button, self.retry_measure_button, self.details_button)
+        if inline != self._measurement_inline:
+            for layout in (self._selector_row, self._measurement_actions, self._measurement_single_row):
+                while layout.count():
+                    layout.takeAt(0)
+            if inline:
+                for widget in (*selectors, *actions):
+                    self._measurement_single_row.addWidget(widget, 1 if widget is self.instruction else 0)
+            else:
+                for widget in selectors:
+                    self._selector_row.addWidget(widget, 2 if widget is self.measure_nav else 1)
+                for widget in actions:
+                    self._measurement_actions.addWidget(widget, 1 if widget in (self.instruction, self.candidate_combo) else 0)
+            self._measurement_inline = inline
+            self.measure_nav.set_inline(inline)
+        self.measurement_controls.setFixedHeight(34 if inline else 64)
+        for widget, width in ((self.measure_tool_combo, 90), (self.selection_kind_combo, 78), (self.reference_combo, 90)):
+            widget.setSizePolicy(QSizePolicy.Minimum if inline else QSizePolicy.Ignored, QSizePolicy.Preferred)
+            widget.setMinimumWidth(width if inline else (120 if widget is not self.selection_kind_combo else 88))
+            widget.setMaximumWidth(120 if inline else 16777215)
+        self.candidate_combo.setMaximumWidth(160 if inline else 220)
+        self.candidate_combo.setSizePolicy(QSizePolicy.Minimum if inline else QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.clear_measure_button.setVisible(not inline)
+        self.measure_button.setVisible(not inline or not (self._measurement_ready or self._measurement_computing))
+        for widget in (self.selection_kind_combo, self.reference_combo):
+            widget.setVisible(not inline or not (self._measurement_ready or self._measurement_computing))
+
+    def set_measurement_details(self, expanded):
+        self._measurement_details = bool(expanded)
+        self.details_button.setText('记录 ▾' if expanded else '记录 ▸')
+        if self.details_button.isChecked() != bool(expanded):
+            self.details_button.setChecked(bool(expanded))
+        if self._active_tool == 'measure':
+            self.card_scroll.setVisible(bool(expanded))
+            self.reposition()
+
+    def reserved_rects(self):
+        """Visible Qt obstruction rectangles, clipped in viewport logical units."""
+        rects = []
+        for widget in (self.toolbar, self.measurement_controls, self.card):
+            if not widget.isVisible():
+                continue
+            origin = self.viewport.mapFromGlobal(widget.mapToGlobal(QPoint()))
+            rect = QRect(origin, widget.size())
+            parent = widget.parentWidget()
+            while parent is not None and parent is not self.viewport:
+                origin = self.viewport.mapFromGlobal(parent.mapToGlobal(QPoint()))
+                rect = rect.intersected(QRect(origin, parent.size()))
+                parent = parent.parentWidget()
+            rect = rect.intersected(self.viewport.rect())
+            if not rect.isEmpty():
+                rects.append(rect)
+        return tuple(rects)
 
     def _property_page(self):
         layout = self._page('properties')
@@ -233,38 +396,89 @@ class ViewerToolsOverlay(QObject):
         layout.addWidget(note('拖动箭头平移、圆环旋转；数值输入始终可用。仅裁剪显示，不改变实体或生成截面几何。'))
 
     def show_tool(self, name):
+        previous = self._active_tool
+        self._active_tool = name
         self.stack.setCurrentWidget(self.pages[name])
-        self.title.setText({'measure': '测量', 'properties': '模型属性', 'explode': '爆炸视图', 'section': '剖切',
+        self.title.setText({'measure': '测量记录', 'properties': '模型属性', 'explode': '爆炸视图', 'section': '剖切',
                             'bbox': '世界坐标包围盒', 'appearance': '模型外观'}[name])
         for key in ('measure', 'properties', 'explode', 'section', 'bbox', 'appearance'):
             self.buttons[key].setChecked(key == name)
         self.card.show()
         self.measure_nav.setVisible(name == 'measure')
+        self.measurement_controls.setVisible(name == 'measure')
+        if self._context_host is not None:
+            self._context_host.setVisible(name == 'measure')
+        if name == 'measure' and previous != name:
+            self.set_measurement_details(False)
+        self.card_scroll.setVisible(name != 'measure' or self._measurement_details)
+        self.reset_scroll()
         self.reposition()
+        QTimer.singleShot(0, self.reset_scroll)
 
     def hide_card(self):
+        self._active_tool = None
         self.card.hide()
         self.measure_nav.hide()
+        self.measurement_controls.hide()
+        if self._context_host is not None:
+            self._context_host.hide()
         for key in ('measure', 'properties', 'explode', 'section', 'bbox', 'appearance'):
             self.buttons[key].setChecked(False)
 
     def reposition(self):
         width, height = self.viewport.width(), self.viewport.height()
-        for key in ('fit', 'iso', 'projection'):
-            self.buttons[key].setToolButtonStyle(Qt.ToolButtonIconOnly if width < 520 else Qt.ToolButtonTextUnderIcon)
-        self.toolbar.adjustSize()
-        self.toolbar.move(max(3, (width - self.toolbar.width()) // 2), max(0, height - self.toolbar.height() - 12))
+        self._layout_measurement_controls()
+        if not self._mounted:
+            self.toolbar.setFixedWidth(max(1, min(720, width - 16)))
+            self.toolbar.move(max(0, (width - self.toolbar.width()) // 2), max(0, height - self.toolbar.height() - 8))
+            self.measurement_controls.setFixedWidth(max(1, width - 16))
+            self.measurement_controls.move(8, max(0, self.toolbar.y() - self.measurement_controls.height() - 6))
+        self._style_toolbar()
         self.toolbar.raise_()
-        # Keep the right-top native cube visible, including at minimum width.
-        self.card.setFixedWidth(min(300, max(235, width - 210)))
-        nav_height = self.measure_nav.height() + 6 if self.measure_nav.isVisible() else 0
-        self.measure_nav.setFixedWidth(max(260, min(1000, width - 24)))
-        self.measure_nav.move(12, max(0, self.toolbar.y() - self.measure_nav.height() - 6))
-        self.measure_nav.raise_()
-        available = max(140, height - self.toolbar.height() - nav_height - 36)
-        self.card.setFixedHeight(min(385, available))
-        self.card.move(12, max(12, height - self.toolbar.height() - nav_height - self.card.height() - 24))
+        self.measurement_controls.raise_()
+        bottom = height - 8
+        if not self._mounted:
+            bottom = (self.measurement_controls.y() if self.measurement_controls.isVisible() else self.toolbar.y()) - 6
+        cube = getattr(self.viewport, 'cube', None)
+        cube_rect = cube.logical_rect() if cube is not None and callable(getattr(cube, 'logical_rect', None)) else QRect()
+        card_width = min(320, max(220, round(width * .25)), max(1, width - 16))
+        if not cube_rect.isEmpty() and cube_rect.left() > 8:
+            card_width = min(card_width, max(1, cube_rect.left() - 16))
+        self.card.setFixedWidth(card_width)
+        collapsed = self._active_tool == 'measure' and not self._measurement_details
+        self.card.setFixedHeight(0 if collapsed else min(320, max(1, bottom - 8)))
+        self.card.move(8, max(0, bottom - self.card.height()))
         self.card.raise_()
+
+    def _style_toolbar(self):
+        style = Qt.ToolButtonIconOnly if self.toolbar.width() < 660 else Qt.ToolButtonTextBesideIcon
+        for button in self.buttons.values():
+            button.setToolButtonStyle(style)
+        shown = set(self.buttons)
+        available = self.toolbar.width() - 8
+        total = sum(button.sizeHint().width() + 1 for button in self.buttons.values())
+        if total > available:
+            total += 29
+            for name in ('bbox', 'appearance', 'properties', 'explode', 'section', 'projection', 'iso', 'fit'):
+                if total <= available:
+                    break
+                shown.remove(name)
+                total -= self.buttons[name].sizeHint().width() + 1
+        self._hidden_toolbar_tools = [name for name in self.buttons if name not in shown]
+        for name, button in self.buttons.items():
+            button.setVisible(name in shown)
+        self.toolbar_overflow_button.setVisible(bool(self._hidden_toolbar_tools))
+        self._populate_toolbar_menu()
+
+    def _populate_toolbar_menu(self):
+        self.toolbar_overflow_menu.clear()
+        for name in self._hidden_toolbar_tools:
+            button = self.buttons[name]
+            action = self.toolbar_overflow_menu.addAction(button.icon(), button.text())
+            action.setData(name)
+            action.setCheckable(button.isCheckable())
+            action.setChecked(button.isChecked())
+            action.triggered.connect(lambda checked=False, target=button: target.click())
 
     def _bbox_page(self):
         layout = self._page('bbox')
@@ -299,5 +513,9 @@ class ViewerToolsOverlay(QObject):
 
     def eventFilter(self, watched, event):
         if watched is self.viewport and event.type() in (QEvent.Resize, QEvent.Show):
+            if event.type() == QEvent.Show:
+                self._viewport_shown = True
             self.reposition()
+        elif watched is self.toolbar and event.type() == QEvent.Resize:
+            self._style_toolbar()
         return False

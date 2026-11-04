@@ -2,7 +2,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractScrollArea, QFrame, QHBoxLayout, QScrollArea, QSizePolicy,
-    QToolButton, QVBoxLayout, QWidget,
+    QToolButton, QVBoxLayout, QWidget, QMenu,
 )
 
 from ima.ui.view_tools.measurement_catalog import GROUPS, GROUP_LABELS, TOOLS
@@ -42,6 +42,7 @@ class MeasurementNavigation(QFrame):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.current_group = None
         self._highlighted = None
+        self._compact = False
         self.group_buttons = {}
         self.tool_buttons = {}
 
@@ -51,6 +52,7 @@ class MeasurementNavigation(QFrame):
         inner.setObjectName('measurementNavigation')
         surface.addWidget(inner)
         row = QHBoxLayout(inner)
+        self._row = row
         row.setContentsMargins(6, 3, 6, 3)
         row.setSpacing(4)
         self.back_button = self._button('‹ 返回')
@@ -76,6 +78,16 @@ class MeasurementNavigation(QFrame):
         self._tools_layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.scroll_area.setWidget(self._contents)
         row.addWidget(self.scroll_area, 1)
+
+        self.more_button = self._button('⋯')
+        self.more_button.setMinimumWidth(28)
+        self.more_button.setFixedWidth(28)
+        self.more_button.setToolTip('选择测量类别或子工具')
+        self.more_menu = QMenu(self.more_button)
+        self.more_button.setMenu(self.more_menu)
+        self.more_button.setPopupMode(QToolButton.InstantPopup)
+        row.addWidget(self.more_button)
+        self.more_button.hide()
 
         self.clear_button = self._button('清空')
         self.clear_button.setFixedWidth(60)
@@ -117,6 +129,42 @@ class MeasurementNavigation(QFrame):
         self._contents.setMinimumWidth(self._tools_layout.sizeHint().width())
         self._contents.adjustSize()
         self.scroll_area.horizontalScrollBar().setValue(0)
+        self._populate_menu()
+
+    def set_compact(self, compact: bool):
+        """Keep navigation actions fixed; narrow tool choices use a menu."""
+        self._compact = compact
+        self.setFixedHeight(30 if compact else 62)
+        for button in (*self.group_buttons.values(), *self.tool_buttons.values(), self.back_button, self.clear_button, self.more_button):
+            button.setFixedHeight(28 if compact else 32)
+        self.setMinimumWidth(156 if compact else 0)
+        self._row.setContentsMargins(2 if compact else 6, 0 if compact else 3,
+                                    2 if compact else 6, 0 if compact else 3)
+        self._row.setSpacing(2 if compact else 4)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff if compact else Qt.ScrollBarAlwaysOn)
+        self.more_button.setVisible(compact)
+        self.clear_button.setFixedWidth(44 if compact else 60)
+
+    def set_inline(self, inline):
+        self.scroll_area.setVisible(not inline)
+        self.clear_button.setVisible(not inline)
+        self.back_button.setFixedWidth(44 if inline else 60)
+        self.setMinimumWidth(78 if inline else 156)
+        self.setMaximumWidth(78 if inline else 16777215)
+
+    def _populate_menu(self):
+        self.more_menu.clear()
+        entries = ((key, GROUP_LABELS[key]) for key in GROUPS) if self.current_group is None else (
+            (key, TOOLS[key].label) for key in GROUPS[self.current_group])
+        for key, label in entries:
+            action = self.more_menu.addAction(label)
+            if self.current_group is None:
+                action.triggered.connect(lambda checked=False, group=key: self._group(group))
+            else:
+                action.triggered.connect(lambda checked=False, tool=key: self._request_tool(tool))
+        if self._compact:
+            self.more_menu.addSeparator()
+            self.more_menu.addAction('清空测量记录', self.clear_requested.emit)
 
     def highlight(self, tool: str | None):
         if tool is not None and tool not in TOOLS:

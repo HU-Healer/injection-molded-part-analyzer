@@ -1,0 +1,305 @@
+{
+  "version": "0.3.5",
+  "verified_date": "2026-11-04 Asia/Shanghai",
+  "build": {
+    "version": "0.3.5-preview",
+    "source_commit": "346dd96ae52c041cebbf6f2a028bb8724f1c800c",
+    "source_dirty": false,
+    "files": 649,
+    "bytes": 493497032,
+    "zip_bytes": 155756477,
+    "zip_sha256": "eaeefcc2d98e414b6c3207f37bdbd9f23bf80c97c4f3aa64fc5df4713c33cf2d",
+    "exe_bytes": 2355566,
+    "exe_sha256": "c748865f293fdb244e252542b7b808f7a97209f7e99f66f8ccd994002f159557",
+    "extracted_all_files_match": true
+  },
+  "full_native_suite": {
+    "passed": 947,
+    "seconds": 106.89,
+    "skipped": 0,
+    "gl_wgl_diagnostics": false
+  },
+  "independent_review": {
+    "remaining_important_findings": 0,
+    "stop_restart_and_context_release_regressions": true
+  },
+  "windows_desktop_spot_check": {
+    "final_exe": true,
+    "same_private_input": true,
+    "displayed_import_s": 50.9,
+    "success_card_collapsed": true,
+    "point_distance_preview_confirm_return": true,
+    "bounds_card": true,
+    "wheel_zoom": true,
+    "drag_rotation_cube_sync": true,
+    "escape_closes_overlay": true,
+    "private_screenshots_and_measurements_exported": false
+  },
+  "paths": {
+    "source": {
+      "engineering_smoke_s": 4.068,
+      "viewer_s": 17.176,
+      "private_full_qa_s": 102.439,
+      "private_performance_qa_s": 79.54617690001032,
+      "private_input_native_selection_and_restore": true,
+      "private_imports": [
+        {
+          "kind": "cold",
+          "timings": {
+            "ui_import_total_s": 51.115066500002285,
+            "source_read_s": 0.04415739999967627,
+            "read_file_s": 1.4771175000059884,
+            "transfer_s": 2.7126285000122152,
+            "properties_s": 12.708579299971461,
+            "fingerprints_s": 5.877911999967182,
+            "source_bounds_s": 6.039316600043094,
+            "mesh_s": 0.18378410005243495,
+            "draft_candidates_s": 0.4119518000225071,
+            "cache_write_s": 25.53756280001835,
+            "cache_read_s": 6.331530600000406,
+            "display_s": 0.13082700001541525,
+            "selection_s": 0.009367700025904924,
+            "ui_metadata_s": 0.10842950001824647
+          }
+        },
+        {
+          "kind": "session_repeat",
+          "timings": {
+            "ui_import_total_s": 7.88670179998735,
+            "source_read_s": 0.04384249998838641,
+            "read_file_s": 0.0,
+            "transfer_s": 0.0,
+            "properties_s": 0.0,
+            "fingerprints_s": 0.0,
+            "mesh_s": 0.0,
+            "draft_candidates_s": 0.0,
+            "cache_write_s": 0.0,
+            "cache_read_s": 6.4184583999740425,
+            "display_s": 0.13147640001261607,
+            "selection_s": 0.009256599965738133,
+            "ui_metadata_s": 0.10609349998412654,
+            "cache_reuse_hit": 1
+          }
+        }
+      ],
+      "native_click_callbacks": {
+        "count": 32,
+        "min_ms": 12.993300013476983,
+        "max_ms": 26.58579999115318,
+        "median_ms": 15.928149994579144,
+        "p95_ms": 24.871200002962723
+      },
+      "queued_rotation_zoom": [
+        {
+          "phase": "face_face_0_pick2",
+          "while_computing": true,
+          "milliseconds": 13.983199984068051,
+          "rotation_changed": true,
+          "zoom_changed": true
+        },
+        {
+          "phase": "face_face_1_pick2",
+          "while_computing": true,
+          "milliseconds": 23.353700002189726,
+          "rotation_changed": true,
+          "zoom_changed": true
+        }
+      ],
+      "heartbeat_20ms": {
+        "cold_import": {
+          "count": 2397,
+          "max_ms": 120.447499997681,
+          "p95_ms": 25.266499986173585
+        },
+        "session_repeat_import": {
+          "count": 176,
+          "max_ms": 170.4652999760583,
+          "p95_ms": 110.47539999708533
+        }
+      },
+      "public_generated_performance_qa_s": 12.094006500003161,
+      "public_generated_imports_s": [
+        3.83023989998037,
+        1.2854840999934822
+      ]
+    },
+    "exe": {
+      "engineering_smoke_s": 3.622,
+      "viewer_s": 16.197,
+      "private_full_qa_s": 103.558,
+      "private_performance_qa_s": 77.76625399998738,
+      "private_input_native_selection_and_restore": true,
+      "private_imports": [
+        {
+          "kind": "cold",
+          "timings": {
+            "ui_import_total_s": 49.24569260000135,
+            "source_read_s": 0.04550320000271313,
+            "read_file_s": 1.410607700003311,
+            "transfer_s": 2.534605199994985,
+            "properties_s": 13.514934900013031,
+            "fingerprints_s": 6.230432799988193,
+            "source_bounds_s": 6.501622000039788,
+            "mesh_s": 0.19500259996857494,
+            "draft_candidates_s": 0.48486430002958514,
+            "cache_write_s": 22.943517600011546,
+            "cache_read_s": 6.518908900005044,
+            "display_s": 0.13318179998896085,
+            "selection_s": 0.009378999995533377,
+            "ui_metadata_s": 0.11435779999010265
+          }
+        },
+        {
+          "kind": "session_repeat",
+          "timings": {
+            "ui_import_total_s": 7.773159800010035,
+            "source_read_s": 0.04579170001670718,
+            "read_file_s": 0.0,
+            "transfer_s": 0.0,
+            "properties_s": 0.0,
+            "fingerprints_s": 0.0,
+            "mesh_s": 0.0,
+            "draft_candidates_s": 0.0,
+            "cache_write_s": 0.0,
+            "cache_read_s": 6.4238813999982085,
+            "display_s": 0.13002200002665631,
+            "selection_s": 0.00906449998728931,
+            "ui_metadata_s": 0.1334328000084497,
+            "cache_reuse_hit": 1
+          }
+        }
+      ],
+      "native_click_callbacks": {
+        "count": 32,
+        "min_ms": 13.182699971366674,
+        "max_ms": 26.9593000120949,
+        "median_ms": 16.121050008223392,
+        "p95_ms": 25.239800015697256
+      },
+      "queued_rotation_zoom": [
+        {
+          "phase": "face_face_0_pick2",
+          "while_computing": true,
+          "milliseconds": 19.122800003970042,
+          "rotation_changed": true,
+          "zoom_changed": true
+        },
+        {
+          "phase": "face_face_1_pick2",
+          "while_computing": true,
+          "milliseconds": 20.291399996494874,
+          "rotation_changed": true,
+          "zoom_changed": true
+        }
+      ],
+      "heartbeat_20ms": {
+        "cold_import": {
+          "count": 2295,
+          "max_ms": 166.20479998528026,
+          "p95_ms": 26.333199988584965
+        },
+        "session_repeat_import": {
+          "count": 142,
+          "max_ms": 199.08999998006038,
+          "p95_ms": 126.53700000373647
+        }
+      },
+      "public_generated_performance_qa_s": 11.520603300014045,
+      "public_generated_imports_s": [
+        3.4879322000197135,
+        1.0800618999928702
+      ]
+    },
+    "zip": {
+      "engineering_smoke_s": 3.658,
+      "viewer_s": 16.083,
+      "private_full_qa_s": 104.534,
+      "private_performance_qa_s": 76.60205619997578,
+      "private_input_native_selection_and_restore": true,
+      "private_imports": [
+        {
+          "kind": "cold",
+          "timings": {
+            "ui_import_total_s": 47.79438539998955,
+            "source_read_s": 0.045272699993802235,
+            "read_file_s": 1.3804036999936216,
+            "transfer_s": 2.5571924000105355,
+            "properties_s": 12.788637000019662,
+            "fingerprints_s": 5.920162299997173,
+            "source_bounds_s": 6.0847833000007086,
+            "mesh_s": 0.18438859999878332,
+            "draft_candidates_s": 0.4099935999547597,
+            "cache_write_s": 22.48159880001913,
+            "cache_read_s": 6.402349699987099,
+            "display_s": 0.12047209998127073,
+            "selection_s": 0.009104900003876537,
+            "ui_metadata_s": 0.10369429999263957
+          }
+        },
+        {
+          "kind": "session_repeat",
+          "timings": {
+            "ui_import_total_s": 7.776437900000019,
+            "source_read_s": 0.04632090000086464,
+            "read_file_s": 0.0,
+            "transfer_s": 0.0,
+            "properties_s": 0.0,
+            "fingerprints_s": 0.0,
+            "mesh_s": 0.0,
+            "draft_candidates_s": 0.0,
+            "cache_write_s": 0.0,
+            "cache_read_s": 6.414580799988471,
+            "display_s": 0.1342399999848567,
+            "selection_s": 0.009709700010716915,
+            "ui_metadata_s": 0.12512189999688417,
+            "cache_reuse_hit": 1
+          }
+        }
+      ],
+      "native_click_callbacks": {
+        "count": 32,
+        "min_ms": 13.061500008916482,
+        "max_ms": 26.327599975047633,
+        "median_ms": 15.9865500027081,
+        "p95_ms": 24.767199996858835
+      },
+      "queued_rotation_zoom": [
+        {
+          "phase": "face_face_0_pick2",
+          "while_computing": true,
+          "milliseconds": 17.89770001778379,
+          "rotation_changed": true,
+          "zoom_changed": true
+        },
+        {
+          "phase": "face_face_1_pick2",
+          "while_computing": true,
+          "milliseconds": 27.94179998454638,
+          "rotation_changed": true,
+          "zoom_changed": true
+        }
+      ],
+      "heartbeat_20ms": {
+        "cold_import": {
+          "count": 2227,
+          "max_ms": 158.00889997626655,
+          "p95_ms": 25.660699990112334
+        },
+        "session_repeat_import": {
+          "count": 166,
+          "max_ms": 162.09040000103414,
+          "p95_ms": 105.40840000612661
+        }
+      },
+      "public_generated_performance_qa_s": 11.722775000002002,
+      "public_generated_imports_s": [
+        3.5190243999822997,
+        1.0914273000089452
+      ]
+    }
+  },
+  "implementation_matches_clean_build": true,
+  "same_private_input_across_all_paths": true,
+  "private_original_unchanged": true,
+  "pe_icons_7_sizes_match_source": true
+}

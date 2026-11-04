@@ -1,0 +1,351 @@
+{
+  "input": "generated examples_performance.py: 96 curved patches, six-hole board, cylinder",
+  "same_source_bytes": true,
+  "same_original_face_fingerprints": true,
+  "default_workspace": [
+    {
+      "version": "0.3.4",
+      "client_logical": [
+        1480,
+        940
+      ],
+      "dpr": 1.0,
+      "viewport_in_client": [
+        261,
+        327,
+        798,
+        355
+      ],
+      "viewport_area_ratio": 0.20362995974698103,
+      "unobstructed_area_ratio": 0.15541187464059805,
+      "cube_zone": "legacy fixed 198 DIP exclusion",
+      "screenshot_sha256": "c3a2ca34bbb513cf9ea272b334875bf3e652cdebfedc7ad567bbf87a6eb4cae2"
+    },
+    {
+      "version": "0.3.5",
+      "client_logical": [
+        1480,
+        940
+      ],
+      "dpr": 1.0,
+      "viewport_in_client": [
+        0,
+        62,
+        1480,
+        856
+      ],
+      "viewport_area_ratio": 0.9106382978723404,
+      "unobstructed_area_ratio": 0.8948936170212766,
+      "cube_zone": "current logical_rect",
+      "screenshot_sha256": "bc7dbe8546b592561ccc4f7a6c7291083a133d7d0b4c09f89312eb043a42e8ab"
+    }
+  ],
+  "source_performance": {
+    "status": "passed",
+    "version": "0.3.5",
+    "elapsed_s": 11.974194000009447,
+    "imports": [
+      {
+        "kind": "cold",
+        "timings": {
+          "properties_s": 0.5955505000019912,
+          "fingerprints_s": 0.03925380003056489,
+          "enumeration_s": 0.0003567999810911715,
+          "source_read_s": 0.0013500000059138983,
+          "read_file_s": 0.022935699991649017,
+          "transfer_s": 0.06089979998068884,
+          "source_bounds_s": 0.5286597999802325,
+          "reader_total_s": 0.6844156000006478,
+          "mesh_s": 0.02666159998625517,
+          "draft_candidates_s": 0.02839080002740957,
+          "triangles": 3303,
+          "cache_write_native_encode_s": 0.005934200016781688,
+          "cache_write_prediction_s": 1.7446658999833744,
+          "cache_write_exact_properties_s": 0.0033768999855965376,
+          "cache_write_hash_s": 0.030663699959404767,
+          "cache_write_bbox_binding_s": 0.00046460001613013446,
+          "cache_write_parallel_bounds_launch_s": 0.012207599997054785,
+          "cache_parallel_bounds_started": 1,
+          "cache_parallel_bounds_results": 1,
+          "cache_parallel_bounds_fallbacks": 0,
+          "cache_parallel_bounds_wait_s": 0.039488199981860816,
+          "cache_prediction_native_decode_s": 0.004538499983027577,
+          "cache_prediction_face_enumeration_s": 0.00031140001374296844,
+          "cache_prediction_root_snapshot_s": 0.022367400000803173,
+          "cache_prediction_structure_s": 0.0004380999889690429,
+          "cache_prediction_validity_s": 0.015640800003893673,
+          "cache_geometry_serialize_s": 0.031612300517736,
+          "cache_geometry_finite_scan_s": 0.006269899575272575,
+          "cache_geometry_primitive_guard_s": 0.011496500112116337,
+          "cache_prediction_geometry_s": 1.6224006000265945,
+          "cache_prediction_face_identity_s": 0.03724179996061139,
+          "cache_prediction_bounds_s": 0.041190700023435056,
+          "cache_prediction_faces": 111,
+          "cache_prediction_edge_representations": 2462,
+          "cache_prediction_point_representations": 0,
+          "cache_prediction_geometry_references": 2907,
+          "cache_prediction_geometry_pairs": 768,
+          "cache_prediction_axis_reconstructions": 0,
+          "cache_prediction_frame_references": 4145,
+          "cache_prediction_frame_guard_calls": 3,
+          "cache_prediction_frame_proof_hits": 4142,
+          "cache_prediction_geometry_serializations": 1536,
+          "cache_prediction_finite_scans": 768,
+          "cache_prediction_primitive_references": 227,
+          "cache_prediction_primitive_guard_calls": 48,
+          "cache_prediction_primitive_proof_hits": 179,
+          "cache_parallel_bounds_child_hash_s": 0.0007492000004276633,
+          "cache_parallel_bounds_child_native_decode_s": 0.00318400000105612,
+          "cache_parallel_bounds_child_snapshot_s": 0.011142200004542246,
+          "cache_parallel_bounds_child_bounds_s": 0.5249048999976367,
+          "cache_parallel_bounds_child_worker_s": 1.1662959999812301,
+          "cache_write_s": 1.7975835999823175,
+          "cache_read_manifest_s": 0.005589699983829632,
+          "cache_read_hash_s": 0.00243130000308156,
+          "cache_read_native_decode_s": 0.004700100020272657,
+          "cache_read_face_enumeration_s": 0.00028879998717457056,
+          "cache_read_face_identity_s": 0.046829600003547966,
+          "cache_read_exact_properties_s": 4.949999856762588e-05,
+          "cache_read_exact_bounds_s": 0.0005456999933812767,
+          "cache_read_project_s": 6.569997640326619e-05,
+          "cache_read_s": 0.05506800001603551,
+          "max_body_cache_read_s": 0.0031617000058759004,
+          "display_s": 0.00298389999079518,
+          "selection_s": 0.0008352000149898231,
+          "max_display_call_s": 0.0023585000017192215,
+          "max_selection_call_s": 0.0006733000045642257,
+          "commit_display_s": 0.21792250001453795,
+          "ui_metadata_s": 0.0386712999898009,
+          "ui_import_total_s": 3.8299325999978464
+        }
+      },
+      {
+        "kind": "session_repeat",
+        "timings": {
+          "read_file_s": 0.0,
+          "transfer_s": 0.0,
+          "properties_s": 0.0,
+          "fingerprints_s": 0.0,
+          "enumeration_s": 0.0,
+          "mesh_s": 0.0,
+          "draft_candidates_s": 0.0,
+          "cache_write_s": 0.0,
+          "source_read_s": 0.000971200002823025,
+          "cache_reuse_hit": 1,
+          "cache_reuse_copy_s": 0.008387600013520569,
+          "cache_reuse_total_s": 0.011615099996561185,
+          "triangles": 3303,
+          "cache_read_manifest_s": 0.0070177000015974045,
+          "cache_read_hash_s": 0.02051279999432154,
+          "cache_read_native_decode_s": 0.005053600005339831,
+          "cache_read_face_enumeration_s": 0.00031529998523183167,
+          "cache_read_face_identity_s": 0.04361440002685413,
+          "cache_read_exact_properties_s": 4.129999433644116e-05,
+          "cache_read_exact_bounds_s": 0.0007057999901007861,
+          "cache_read_project_s": 4.579999949783087e-05,
+          "cache_read_s": 0.07052269999985583,
+          "max_body_cache_read_s": 0.0033810000168159604,
+          "display_s": 0.002940200036391616,
+          "selection_s": 0.0007695999811403453,
+          "max_display_call_s": 0.002349600021261722,
+          "max_selection_call_s": 0.0006049000076018274,
+          "commit_display_s": 0.07342679999419488,
+          "ui_metadata_s": 0.03862199999275617,
+          "ui_import_total_s": 1.2080408000038005
+        }
+      }
+    ],
+    "native_mouse_release": [
+      {
+        "phase": "point_distance_0_pick1",
+        "dragged": false,
+        "milliseconds": 14.1789999906905
+      },
+      {
+        "phase": "point_distance_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.259799981024116
+      },
+      {
+        "phase": "point_distance_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.86340000317432
+      },
+      {
+        "phase": "point_distance_1_pick2",
+        "dragged": false,
+        "milliseconds": 19.212999992305413
+      },
+      {
+        "phase": "point_face_0_pick1",
+        "dragged": false,
+        "milliseconds": 14.000299997860566
+      },
+      {
+        "phase": "point_face_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.462900014128536
+      },
+      {
+        "phase": "point_face_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.8781999994535
+      },
+      {
+        "phase": "point_face_1_pick2",
+        "dragged": false,
+        "milliseconds": 17.981399985728785
+      },
+      {
+        "phase": "face_face_0_pick1",
+        "dragged": false,
+        "milliseconds": 13.968999992357567
+      },
+      {
+        "phase": "face_face_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.09899997897446
+      },
+      {
+        "phase": "face_face_0_pick2",
+        "dragged": true,
+        "milliseconds": 0.0022999884095042944
+      },
+      {
+        "phase": "face_face_1_pick1",
+        "dragged": false,
+        "milliseconds": 14.020899980096146
+      },
+      {
+        "phase": "face_face_1_pick2",
+        "dragged": false,
+        "milliseconds": 18.58510001329705
+      },
+      {
+        "phase": "face_face_1_pick2",
+        "dragged": true,
+        "milliseconds": 0.0030999945010989904
+      },
+      {
+        "phase": "smart_distance_0_pick1",
+        "dragged": false,
+        "milliseconds": 14.113400015048683
+      },
+      {
+        "phase": "smart_distance_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.867599981604144
+      },
+      {
+        "phase": "smart_distance_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.929100008681417
+      },
+      {
+        "phase": "smart_distance_1_pick2",
+        "dragged": false,
+        "milliseconds": 18.218999990494922
+      },
+      {
+        "phase": "axis_point_0_pick1",
+        "dragged": false,
+        "milliseconds": 13.131200015777722
+      },
+      {
+        "phase": "axis_point_0_pick2",
+        "dragged": false,
+        "milliseconds": 19.07439998467453
+      },
+      {
+        "phase": "axis_point_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.12710001366213
+      },
+      {
+        "phase": "axis_point_1_pick2",
+        "dragged": false,
+        "milliseconds": 19.001300010131672
+      },
+      {
+        "phase": "axis_face_0_pick1",
+        "dragged": false,
+        "milliseconds": 13.134200009517372
+      },
+      {
+        "phase": "axis_face_0_pick2",
+        "dragged": false,
+        "milliseconds": 17.848199990112334
+      },
+      {
+        "phase": "axis_face_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.226799987023696
+      },
+      {
+        "phase": "axis_face_1_pick2",
+        "dragged": false,
+        "milliseconds": 17.998200026340783
+      },
+      {
+        "phase": "axis_line_0_pick1",
+        "dragged": false,
+        "milliseconds": 13.767299999017268
+      },
+      {
+        "phase": "axis_line_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.599600007291883
+      },
+      {
+        "phase": "axis_line_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.41139999567531
+      },
+      {
+        "phase": "axis_line_1_pick2",
+        "dragged": false,
+        "milliseconds": 17.80760000110604
+      },
+      {
+        "phase": "smart_axis_axis_0_pick1",
+        "dragged": false,
+        "milliseconds": 13.785499992081895
+      },
+      {
+        "phase": "smart_axis_axis_0_pick2",
+        "dragged": false,
+        "milliseconds": 18.080499983625486
+      },
+      {
+        "phase": "smart_axis_axis_1_pick1",
+        "dragged": false,
+        "milliseconds": 13.835799996741116
+      },
+      {
+        "phase": "smart_axis_axis_1_pick2",
+        "dragged": false,
+        "milliseconds": 17.900000006193295
+      }
+    ],
+    "queued_rotation_zoom": [
+      {
+        "phase": "face_face_0_pick2",
+        "while_computing": true,
+        "milliseconds": 18.44459999119863,
+        "rotation_changed": true,
+        "zoom_changed": true
+      },
+      {
+        "phase": "face_face_1_pick2",
+        "while_computing": true,
+        "milliseconds": 24.685799988219514,
+        "rotation_changed": true,
+        "zoom_changed": true
+      }
+    ],
+    "source_unchanged": true,
+    "project_unchanged": true,
+    "source_faces_unchanged": true,
+    "measurement_process_released": true
+  }
+}

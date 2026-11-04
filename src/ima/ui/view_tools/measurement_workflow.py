@@ -64,7 +64,7 @@ class MeasurementWorkflow:
         kinds = ' / '.join(KINDS[kind] for kind in self.allowed_kinds)
         return f'已选 {selected} · 第{step}次请选择{kinds}；采用原装配坐标，Esc停止。'
 
-    def add(self, pick):
+    def add(self, pick, *, compute=True):
         if not self.tool:
             raise ValueError('请先开始测量')
         if self.preview:
@@ -76,15 +76,28 @@ class MeasurementWorkflow:
         self.pending.append(pick)
         if len(self.pending) < self.required_count:
             return False
+        if not compute:
+            return True
+        self.compute_choices()
+        return True
+
+    def compute_choices(self):
         entry = TOOLS[self.tool]
         try:
-            self.choices = smart_choices(self.document, entry.group, self.pending) if entry.smart else [
+            choices = smart_choices(self.document, entry.group, self.pending) if entry.smart else [
                 explicit_choice(self.document, self.tool, self.pending, self.reference, entry.label)]
-            self.select_choice(self.choices[0].key)
+            self.set_choices(choices)
         except Exception:
             self.reset()
             raise
-        return True
+
+    def set_choices(self, choices):
+        if not choices or len(self.pending) != self.required_count:
+            raise ValueError('精确计算结果缺少完整选择或适用候选')
+        if any(result.picks != tuple(self.pending) for choice in choices for result in choice.results):
+            raise ValueError('精确计算结果与当前原始选择不一致')
+        self.choices = list(choices)
+        self.select_choice(self.choices[0].key)
 
     def select_choice(self, key):
         choice = next((choice for choice in self.choices if choice.key == key), None)
@@ -112,14 +125,30 @@ class MeasurementWorkflow:
     def snapshot(self):
         return {'tool': self.tool, 'kind': self.kind, 'reference': self.reference,
                 'requires_confirmation': self.requires_confirmation, 'pending': tuple(self.pending),
-                'choice': self.selected_choice.key if self.selected_choice else None}
+                'choice': self.selected_choice.key if self.selected_choice else None,
+                'choices': tuple(self.choices),
+                'native_epochs': tuple((key, geometry, geometry.shape.Located(geometry.shape.Location()),
+                                       geometry._values_for(geometry.shape))
+                                      for key, geometry in self.document.geometries.items()) if self.document else ()}
 
-    def restore(self, state):
+    def restore(self, state, *, compute=True):
         self.cancel()
         if state['tool']:
             self.start(state['tool'], state['kind'], reference=state['reference'],
                        require_confirmation=state['requires_confirmation'])
             for pick in state['pending']:
-                self.add(pick)
-            if state['choice']:
+                self.add(pick, compute=False)
+            if len(self.pending) != self.required_count:
+                return
+            epochs = state.get('native_epochs', ())
+            same_geometry = (self.document is not None and len(epochs) == len(self.document.geometries)
+                and all(self.document.geometries.get(key) is geometry
+                        and shape.IsEqual(geometry.shape)
+                        and values is geometry._values_for(geometry.shape)
+                        for key, geometry, shape, values in epochs))
+            if same_geometry and state.get('choices'):
+                self.set_choices(state['choices'])
+            elif compute:
+                self.compute_choices()
+            if self.choices and state['choice']:
                 self.select_choice(state['choice'])

@@ -109,6 +109,31 @@ class BodyGeometry:
         if exact_volume is not None:
             values["volume"] = exact_volume
 
+    def seed_exact_bounds(self, values):
+        """Seed native decoded bounds only after strict transport validation.
+
+        Project/Body bbox fields are editable and are not a trusted source.
+        A copied tuple shares the same root epoch as the exact integrals.
+        """
+        if not isinstance(values, (list, tuple)) or len(values) != 6:
+            raise ValueError("原始 CAD 包围盒必须包含六个有限数值")
+        if any(type(value) not in (int, float) for value in values):
+            raise ValueError("原始 CAD 包围盒必须为有限数值")
+        try:
+            checked = tuple(float(value) for value in values)
+        except OverflowError:
+            raise ValueError("原始 CAD 包围盒超出有限数值范围") from None
+        if (not all(math.isfinite(value) for value in checked)
+                or any(checked[index] > checked[index + 3] for index in range(3))):
+            raise ValueError("原始 CAD 包围盒不是有效的有限有序范围")
+        self._values_for(self.shape)["bounds"] = checked
+
+    def exact_bounds(self):
+        values = self._values_for(self.shape)
+        if "bounds" not in values:
+            self.seed_exact_bounds(bounds(self.shape))
+        return values["bounds"]
+
     def exact_area(self, shape=None):
         shape = self.shape if shape is None else shape
         values = self._values_for(shape)

@@ -17,8 +17,7 @@ from OCP.TopoDS import TopoDS
 from OCP.Precision import Precision
 from OCP.gp import gp_Pnt, gp_Vec, gp_Dir, gp_Lin
 
-from ima.cad.selection import GeometryPick, resolve_pick, point_for_pick, closed_solid_status, _body_geometry, _tolerance
-from ima.cad.topology import bounds
+from ima.cad.selection import GeometryPick, resolve_pick, point_for_pick, closed_solid_status, _body_geometry, _tolerance, _bounds
 
 
 @dataclass(frozen=True)
@@ -99,7 +98,7 @@ def _local_thickness(document, pick):
     if normal.Magnitude() < 1e-12:
         raise ValueError("所选面点法向退化，局部壁厚不适用")
     normal.Normalize()
-    box = bounds(geometry.shape)
+    box = _bounds(geometry)
     diagonal = math.dist(box[:3], box[3:])
     epsilon = max(2e-6, diagonal * 1e-7)
     self_hit = max(1e-10, diagonal * 1e-12)
@@ -179,7 +178,6 @@ def measure(document, tool, picks, *, reference='finite') -> list[Measurement]:
         return [_result("点到点距离", math.dist(*points), "mm", "两个确切 CAD 点在原装配坐标中的欧氏距离", picks, (tuple(points),))]
     if tool == "distance":
         distance = BRepExtrema_DistShapeShape(*shapes)
-        distance.Perform()
         if not distance.IsDone() or not distance.NbSolution():
             raise ValueError("无法计算所选原生几何的最短距离")
         path = (tuple(distance.PointOnShape1(1).Coord()), tuple(distance.PointOnShape2(1).Coord()))
@@ -270,7 +268,7 @@ def measure(document, tool, picks, *, reference='finite') -> list[Measurement]:
             else:
                 results.extend(measure(document, item, picks)[0] for item in ("radius", "diameter"))
         if pick.kind == "body":
-            box = bounds(shapes[0])
+            box = _bounds(_body_geometry(document, pick.body_id)[1])
             results.extend(_result(f"包围盒 {axis}", box[i + 3] - box[i], "mm", "原装配坐标的轴对齐包围盒尺寸", picks)
                            for i, axis in enumerate("XYZ"))
             body, geometry = _body_geometry(document, pick.body_id)

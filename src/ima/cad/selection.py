@@ -23,6 +23,7 @@ from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Dir, gp_Lin, gp_Pnt, gp_Vec
 
 from ima.cad.topology import bounds
+from ima.cad.selection_cache import for_geometry, snapshot
 
 
 @dataclass(frozen=True)
@@ -51,8 +52,17 @@ def _body_geometry(document, body_id):
     return body, geometry
 
 
+def _bounds(geometry):
+    # The source reader / strictly validated worker may already have integrated
+    # this exact box. Share its native-root entry, never editable Body.bbox.
+    values = geometry._values_for(geometry.shape)
+    if 'bounds' not in values:
+        values['bounds'] = tuple(bounds(geometry.shape))
+    return values['bounds']
+
+
 def _tolerance(geometry):
-    box = bounds(geometry.shape)
+    box = _bounds(geometry)
     diagonal = math.dist(box[:3], box[3:])
     return max(1e-7, diagonal * 1e-9)
 
@@ -63,18 +73,26 @@ def _unique_shapes(shape, kind):
     return [mapping.FindKey(index) for index in range(1, mapping.Extent() + 1)]
 
 
+def _cached_unique_shapes(geometry, shape, kind):
+    return for_geometry(geometry).unique_shapes(shape, kind, _unique_shapes)
+
+
+_KINDS = {'edge': (TopAbs_EDGE, TopoDS.Edge_s),
+          'wire': (TopAbs_WIRE, TopoDS.Wire_s),
+          'vertex': (TopAbs_VERTEX, TopoDS.Vertex_s)}
+
+
 def subshapes(geometry, kind):
     """Return native shapes; list position + 1 is the public subshape index."""
     if kind == "body":
         return [geometry.shape]
     if kind in {"face", "point"}:
         return list(geometry.faces)
-    if kind == "edge":
-        return [TopoDS.Edge_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_EDGE)]
-    if kind == "wire":
-        return [TopoDS.Wire_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_WIRE)]
-    if kind == "vertex":
-        return [TopoDS.Vertex_s(shape) for shape in _unique_shapes(geometry.shape, TopAbs_VERTEX)]
+    if kind in _KINDS:
+        native_kind, cast = _KINDS[kind]
+        # Do not expose the cached wrappers: caller Move/Reverse operations
+        # must not mutate subsequent resolutions of the same public index.
+        return [cast(snapshot(shape)) for shape in _cached_unique_shapes(geometry, geometry.shape, native_kind)]
     raise ValueError("不支持的几何选择类型")
 
 
@@ -84,21 +102,29 @@ def _pick_shape(document, pick):
     _, geometry = _body_geometry(document, pick.body_id)
     if type(pick.index) is not int:
         raise ValueError("几何编号必须为整数")
-    shapes = subshapes(geometry, pick.kind)
     if pick.kind == "body":
         if pick.index != 0:
             raise ValueError("对象编号必须为 0")
         return geometry, geometry.shape
+    if pick.kind in {"face", "point"}:
+        shapes = geometry.faces
+        cast = None
+    elif pick.kind in _KINDS:
+        native_kind, cast = _KINDS[pick.kind]
+        shapes = _cached_unique_shapes(geometry, geometry.shape, native_kind)
+    else:
+        raise ValueError("不支持的几何选择类型")
     if not 1 <= pick.index <= len(shapes):
         raise ValueError("几何编号或引用已失效，请重新选择")
-    return geometry, shapes[pick.index - 1]
+    shape = shapes[pick.index - 1]
+    return geometry, shape if cast is None else cast(snapshot(shape))
 
 
 def _on_shape_point(shape, xyz, tolerance, *, face=False):
     point = gp_Pnt(*_xyz(xyz))
     vertex = BRepBuilderAPI_MakeVertex(point).Vertex()
+    # The shape-taking constructor already performs the native computation.
     distance = BRepExtrema_DistShapeShape(vertex, shape)
-    distance.Perform()
     if not distance.IsDone() or not distance.NbSolution() or not math.isfinite(distance.Value()) or distance.Value() > tolerance:
         raise ValueError("点必须位于所选原生几何上；面点必须在修剪面内和 CAD 表面上")
     exact = distance.PointOnShape2(1)
@@ -111,6 +137,10 @@ def _on_shape_point(shape, xyz, tolerance, *, face=False):
 def point_for_pick(document, pick):
     """Return a verified native point, never a face/edge centroid guess."""
     geometry, shape = _pick_shape(document, pick)
+    return _point_for_shape(geometry, shape, pick)
+
+
+def _point_for_shape(geometry, shape, pick):
     tolerance = _tolerance(geometry)
     if pick.kind == "vertex":
         exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
@@ -120,26 +150,36 @@ def point_for_pick(document, pick):
         return tuple(exact.Coord())
     if pick.point is None:
         raise ValueError("需要选择确切的 CAD 面点或原生顶点")
+    xyz = _xyz(pick.point)
+    key = (pick.kind, pick.index, xyz)
+    cache = for_geometry(geometry)
+    point = cache.point(key, shape, geometry.faces)
+    if point is not None:
+        return point
     if pick.kind == "body":
         # A point inside a solid has zero distance to the solid set; explicitly
         # require its boundary rather than accepting an arbitrary interior point.
-        for face in geometry.faces:
+        for index, face in enumerate(geometry.faces):
             try:
-                return tuple(_on_shape_point(face, pick.point, tolerance, face=True).Coord())
+                point = tuple(_on_shape_point(face, xyz, tolerance, face=True).Coord())
             except ValueError:
                 continue
+            cache.remember_point(key, shape, point, (index, face))
+            return point
         raise ValueError("点不在对象的 CAD 表面上")
-    return tuple(_on_shape_point(shape, pick.point, tolerance,
-                                face=pick.kind in {"face", "point"}).Coord())
+    point = tuple(_on_shape_point(shape, xyz, tolerance,
+                                 face=pick.kind in {"face", "point"}).Coord())
+    cache.remember_point(key, shape, point)
+    return point
 
 
 def resolve_pick(document, pick):
     """Resolve a stable pick into a native shape, validating attached points."""
-    _, shape = _pick_shape(document, pick)
+    geometry, shape = _pick_shape(document, pick)
     if pick.kind == "point":
-        return BRepBuilderAPI_MakeVertex(gp_Pnt(*point_for_pick(document, pick))).Vertex()
+        return BRepBuilderAPI_MakeVertex(gp_Pnt(*_point_for_shape(geometry, shape, pick))).Vertex()
     if pick.point is not None:
-        point_for_pick(document, pick)
+        _point_for_shape(geometry, shape, pick)
     return shape
 
 
@@ -164,7 +204,7 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
     # gp_Dir squares its input during normalization: finite large components
     # can overflow into a zero direction. Rescale before calling native code.
     ray = gp_Lin(start, gp_Dir(*(item / direction_scale for item in direction)))
-    box = bounds(geometry.shape)
+    box = _bounds(geometry)
     reach = max(start.Distance(gp_Pnt(*box[:3])), start.Distance(gp_Pnt(*box[3:]))) + math.dist(box[:3], box[3:]) + 1.0
     tolerance = _tolerance(geometry)
     if kind == "vertex":
@@ -172,7 +212,6 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
     elif kind == "edge":
         ray_edge = BRepBuilderAPI_MakeEdge(ray, 0.0, reach).Edge()
         distance = BRepExtrema_DistShapeShape(shape, ray_edge)
-        distance.Perform()
         if not distance.IsDone() or not distance.NbSolution():
             raise ValueError("射线无法定位所选 CAD 边上的点")
         # Native extrema solution order is not camera-depth order. A circle
@@ -195,9 +234,8 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
         # Whole-wire extrema may omit equally close solutions or repeat a
         # shared/seam edge. Compare every unique native edge, then retain only
         # global minimum solutions before applying depth and clipping rules.
-        for edge in _unique_shapes(shape, TopAbs_EDGE):
+        for edge in _cached_unique_shapes(geometry, shape, TopAbs_EDGE):
             distance = BRepExtrema_DistShapeShape(edge, ray_edge)
-            distance.Perform()
             if not distance.IsDone() or not distance.NbSolution() or not math.isfinite(distance.Value()):
                 raise ValueError("射线无法可靠定位所选 CAD wire 的最近点")
             for i in range(1, distance.NbSolution() + 1):

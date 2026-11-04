@@ -15,7 +15,7 @@ from pathlib import Path
 import sys
 import time
 
-from PySide6.QtCore import QEvent, QObject, QTimer, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QEventLoop, QObject, QTimer, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 
@@ -82,6 +82,25 @@ def _expose(widget):
             ancestor.ensureWidgetVisible(widget, 4, 4)
         ancestor = ancestor.parentWidget()
     QApplication.processEvents()
+
+
+def _wait_measurement(controller, timeout_ms=30000):
+    """Keep the real Qt loop running until an owned exact request completes."""
+    if not controller.computing:
+        return
+    loop = QEventLoop()
+    poll = QTimer()
+    poll.setInterval(10)
+    poll.timeout.connect(lambda: loop.quit() if not controller.computing else None)
+    deadline = QTimer()
+    deadline.setSingleShot(True)
+    deadline.timeout.connect(loop.quit)
+    poll.start()
+    deadline.start(timeout_ms)
+    loop.exec()
+    poll.stop()
+    deadline.stop()
+    _require(not controller.computing, 'Exact measurement request timed out')
 
 
 def _click(widget):
@@ -186,6 +205,13 @@ class _ViewerChecks:
         self.open_tool('measure')
         navigation = self.panel.measure_nav
         group = TOOLS[tool].group
+        if not navigation.scroll_area.isVisible():
+            _combo(self.panel.measure_tool_combo, tool)
+            _combo(self.panel.selection_kind_combo, kind)
+            _click(self.panel.measure_button)
+            _require(self.tools.measurement_tool == tool and self.viewport.tool_selection,
+                     f'{tool} did not enter compact viewer selection')
+            return
         if navigation.current_group != group:
             if navigation.current_group is not None:
                 _click(navigation.back_button)
@@ -427,7 +453,7 @@ class _ViewerChecks:
         for mode in modes:
             context.Activate(self.viewport.actors[body_id], AIS_Shape.SelectionMode_s(mode) if mode is not None else 0, False)
 
-    def mouse_pick(self, body_id, kind, point, direction, index=None, *, confirm_measurement=True):
+    def mouse_pick(self, body_id, kind, point, direction, index=None, *, confirm_measurement=True, frame_bbox=None):
         """Native AIS/Qt event, followed by original CAD reference validation."""
         from OCP.Bnd import Bnd_Box
         from ima.cad.selection import resolve_pick, point_for_pick
@@ -440,7 +466,7 @@ class _ViewerChecks:
         displayed = tuple(point[i] + offset[i] for i in range(3))
         box = Bnd_Box()
         body = next(body for body in self.document.project.bodies if body.id == body_id)
-        box.Update(*(value + offset[i % 3] for i, value in enumerate(body.bbox)))
+        box.Update(*(value + offset[i % 3] for i, value in enumerate(frame_bbox if frame_bbox is not None else body.bbox)))
         viewport.view.FitAll(box, .35, False)
         viewport.view.ZFitAll()
         # Aim into the exposed right side. The real native card remains shown
@@ -472,6 +498,7 @@ class _ViewerChecks:
             _require(pick.index == index, f'Native face/edge reference differs: expected {index}, got {pick.index}')
         resolve_pick(self.document, pick)
         point_for_pick(self.document, pick)
+        _wait_measurement(self.tools.measurement)
         workflow = self.tools.workflow
         if confirm_measurement and workflow.preview and workflow.requires_confirmation:
             _click(self.panel.confirm_measure_button)

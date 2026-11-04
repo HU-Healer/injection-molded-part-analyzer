@@ -124,6 +124,14 @@ class SceneTools(QObject):
         doc = self.viewport.document
         return doc.project.bodies if doc is not None else []
 
+    def reactivate_selection(self):
+        """Restore manipulator owners after mode changes without rebuilding it."""
+        if (self.manipulator is not None and self.section.enabled and self.section.show_gizmo
+                and self.viewport.context is not None
+                and self.viewport.context.IsDisplayed(self.manipulator)):
+            self.manipulator.EnableMode(AIS_MM_Translation)
+            self.manipulator.EnableMode(AIS_MM_Rotation)
+
     @staticmethod
     def _valid_box(box):
         return (len(box) == 6 and all(math.isfinite(v) for v in box)
