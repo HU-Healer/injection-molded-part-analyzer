@@ -1,14 +1,16 @@
 # 注塑零件分析工具
 
-当前阶段：**首版 B 的 Windows 可运行预览已发布，真实 STEP 均衡工作台、保存恢复与报告已接通**。
+当前阶段：**Windows 可运行预览已发布，真实 STEP 大模型预览、按需工程分析、保存恢复与报告已接通**。
 
-软件版本：0.3.4-preview。更新日期：2026-11-03。全部时间按 Asia/Shanghai 记录。
+软件版本：0.3.5-preview。更新日期：2026-11-04。全部时间按 Asia/Shanghai 记录。
 
 ## 启动与验证
 
-Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.4-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.5-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
 
-[下载 0.3.4-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.4-preview/InjectionPartAnalyzer-0.3.4-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.4-preview)（私有仓库，需要已授权账户）。
+[下载 0.3.5-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.5-preview/InjectionPartAnalyzer-0.3.5-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.5-preview)（私有仓库，需要已授权账户）。
+
+0.3.5 默认大模型预览，工程面板按需打开；测量栏位于画布外，确认/重选/返回固定可达，完成导入自动收起。精确选择缓存、独立测量进程和同会话已验收STEP准备结果复用，保留严格几何校验。947项完整原生回归通过，源码/独立EXE/真实ZIP解压版共15项验收及最终EXE桌面抽查通过；同一本机输入首次导入约48–51秒、同会话重复约7.8秒、原生点选回调约13–27毫秒。冷导入与基线相近，严格接收仍有短暂停顿，不作其他机器或模型的性能保证。服务端附件大小/SHA256已复读核对，详见[0.3.5交付记录](docs/27-0.3.5预览版交付.md)和[发布回执](docs/releases/0.3.5-published.json)；[0.3.4恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.4-preview)保留。
 
 0.3.4 新增距离/长度/角度分组、真实CAD有限/延伸参考、圆心/孔轴、wire及面边界周长、线面角与三点角；支持智能候选、预览确认、连续记录与单条删除。当前/整体世界AABB、透明0–100%及独立CAD边线保留源色和工程数据。682项完整回归通过；独立EXE和ZIP实际解压版的工程、查看器及同一本机实际输入复验均通过，服务端附件大小/SHA256已核对。详见[0.3.4交付记录](docs/24-0.3.4预览版交付.md)，[0.3.3恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.3-preview)保留。
 
@@ -28,7 +30,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.4-preview/注塑零�
 
 面向入门结构工程师，把 STEP 模型的几何测量、注塑设计规则、材料与工况信息结合起来，逐个实体分析主体壁厚、加强筋、BOSS 柱和卡扣，并展示测量位置、建议值、公式、来源及适用条件。
 
-最终目标包含材料、玻纤、温度、化学环境和受力条件分析。用户已选择首版包含几何与设计规则及限定形状/工况的受力计算。软件按通用注塑零件工具规划；主体 UI 已确认采用第一版“均衡工作台”，具体零件留待软件形成后的测试优化。
+最终目标包含材料、玻纤、温度、化学环境和受力条件分析。用户已选择首版包含几何与设计规则及限定形状/工况的受力计算。软件按通用注塑零件工具规划；首版UI基于已确认的“均衡工作台”，0.3.5按实际反馈默认大模型预览，工程分析仍可按需进入。
 
 ## 文档入口
 
@@ -45,6 +47,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.4-preview/注塑零�
 | [开发进度](docs/09-开发进度.md) | 实际命令、提交同步、交付路径与限制 |
 | [使用说明](docs/11-使用说明.md) | 启动、六步骤、保存恢复与能力边界 |
 | [验证记录](docs/12-验证记录.md) | 已执行基准、原生窗口与独立包验证 |
+| [0.3.5交付记录](docs/27-0.3.5预览版交付.md) | 大预览、后台精确测量、947项回归、三条路径性能及发布回执 |
 | [0.3.4交付记录](docs/24-0.3.4预览版交付.md) | 分组测量、AABB/外观、682项回归、新包哈希与服务端发布回执 |
 | [0.3.3交付记录](docs/21-0.3.3预览版交付.md) | 新包、源SHA、验证、哈希、恢复标签和服务端附件回执 |
 
@@ -56,7 +59,7 @@ Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.4-preview/注塑零�
 4. 首个目标平台为 Windows；Windows 版本、离线要求与安装方式尚未确认。
 5. 一个 STEP 内的多个实体必须分别进行壁厚分析，不得把不同实体之间的间隙测成壁厚。
 6. 网上资料目前是候选设计依据，尚未经用户确认；厂商经验规则不标注为强制国家标准。
-7. 主体 UI 采用第一版“均衡工作台”：顶部步骤、左实体树、中模型、右参数与公式、下问题列表；中文加关键英文术语；标准易读密度。
+7. 首版工程UI基于“均衡工作台”：步骤、实体树、模型、参数与公式、问题列表；0.3.5默认预览隐藏常驻工程区，对象/工程分析/问题按需展开。中文加关键英文术语，保持易读字号。
 8. 全部代码按功能模块封装，界面、CAD/几何、识别、规则、材料与工况、计算、保存和报告通过明确接口连接，方便扩展和迭代。
 9. 使用 Git 保留完整修改历史，并同步到 GitHub；仓库名已确认为 `injection-molded-part-analyzer`，软件与 README 名称保留“注塑零件分析工具”。可运行版本建立稳定标签，后续通过新增提交保留修改与恢复记录。
 
