@@ -1,4 +1,5 @@
 """Qt workflow orchestration and record ownership; CAD services own numbers."""
+import weakref
 from PySide6.QtCore import QObject, QSignalBlocker
 
 from ima.ui.view_tools.measurement_catalog import GROUPS, KINDS, TOOLS
@@ -22,7 +23,9 @@ class MeasurementToolController(QObject):
         self._compute_epochs = {}
         self._compute_geometries = None
         self._compute_cache_owner = None
-        self._connected_contexts = set()
+        self._connected_contexts = weakref.WeakSet()
+        self._compute_cache_metadata = {}
+        self._compute_source = None
         self.annotations = MeasurementAnnotations(self.viewport)
         self.viewport.display_scale_changed.connect(self.annotations.refresh_scale)
         self.controls = AnnotationControls(self.viewport, self.panel)
@@ -249,40 +252,76 @@ class MeasurementToolController(QObject):
 
     def _bind_compute(self):
         document = self.owner.document
+        previous = self.compute
+        previous_owner = self._compute_cache_owner
+        previous_metadata = getattr(self, '_compute_cache_metadata', {})
+        source = (document.project.source_sha256, document.project.geometry_version) if document else None
         key = tuple((name, id(geometry)) for name, geometry in document.geometries.items()) if document else None
         context = getattr(document, '_runtime_measurement_process', None)
-        if context is None and key == self._compute_geometries:
+        if (context is None and key == self._compute_geometries
+                and source == getattr(self, '_compute_source', source)):
             context = self.compute
         epochs = getattr(context, '_ima_parent_epochs', None)
         if context is not None and epochs is not None:
-            matches = (document is not None and len(epochs) == len(document.geometries)
+            matches = (document is not None and source == getattr(context, '_ima_parent_source', source)
+                and len(epochs) == len(document.geometries)
                 and all(document.geometries.get(name) is geometry and root.IsEqual(geometry.shape)
                         and values is geometry._values_for(geometry.shape)
                         for name, geometry, root, values in epochs))
             if not matches:
                 if context is not self.compute:
                     context.stop()
+                    context.setParent(None)
                 context = None
         if context is not self.compute and self.compute is not None:
             self.compute.stop()
+            # The old document may still own this object for transactional
+            # rollback. The controller must not retain every superseded CAD.
+            self.compute.setParent(None)
         self.compute = context
         self._compute_geometries = key
+        self._compute_source = source
         self._compute_roots = ({name: geometry.shape.Located(geometry.shape.Location())
                                 for name, geometry in document.geometries.items()} if document else {})
         self._compute_epochs = ({name: geometry._values_for(geometry.shape)
                                  for name, geometry in document.geometries.items()} if document else {})
         if context is None:
             self._compute_cache_owner = None
+            self._compute_cache_metadata = {}
             return
         context.setParent(self)
         if epochs is None:
             context._ima_parent_epochs = tuple((name, geometry, self._compute_roots[name], self._compute_epochs[name])
                                                for name, geometry in document.geometries.items())
-        self._compute_cache_owner = getattr(document, '_runtime_cache_owner', self._compute_cache_owner)
-        if id(context) not in self._connected_contexts:
-            context.succeeded.connect(lambda request, payload, current=context: self._computed(current, request, payload))
-            context.failed.connect(lambda request, error, current=context: self._compute_failed(current, request, error))
-            self._connected_contexts.add(id(context))
+            context._ima_parent_source = source
+        self._compute_cache_owner = getattr(document, '_runtime_cache_owner',
+                                             previous_owner if context is previous else None)
+        # Analysis returns a fresh document sharing the same immutable CAD.
+        # Give that derived document the ownership needed for later rollback
+        # and cache restart, even after it stops being the current document.
+        document._runtime_measurement_process = context
+        if self._compute_cache_owner is not None:
+            document._runtime_cache_owner = self._compute_cache_owner
+        metadata = {}
+        for name in ('_runtime_manifest_path', '_runtime_manifest_sha256'):
+            value = getattr(document, name, previous_metadata.get(name) if context is previous else None)
+            if value is not None:
+                metadata[name] = value
+                setattr(document, name, value)
+        self._compute_cache_metadata = metadata
+        if context not in self._connected_contexts:
+            owner_ref, context_ref = weakref.ref(self), weakref.ref(context)
+            def succeeded(request, payload):
+                owner, current = owner_ref(), context_ref()
+                if owner is not None and current is not None:
+                    owner._computed(current, request, payload)
+            def failed(request, error):
+                owner, current = owner_ref(), context_ref()
+                if owner is not None and current is not None:
+                    owner._compute_failed(current, request, error)
+            context.succeeded.connect(succeeded)
+            context.failed.connect(failed)
+            self._connected_contexts.add(context)
 
     def refresh_preview(self):
         panel, flow = self.panel, self.workflow
@@ -341,7 +380,7 @@ class MeasurementToolController(QObject):
         self.annotations.clear_pending()
         self.viewport.tool_selection = False
         self.viewport.set_selection_mode(self.window.selection_combo.currentData())
-        self.refresh_preview()
+        self.update_mode()
 
     def delete(self, record_id):
         if self.owner.busy or record_id not in self.record_ids:
