@@ -377,6 +377,9 @@ class MeasurementToolController(QObject):
     def cancel(self, *_):
         self._cancel_compute()
         self.workflow.cancel()
+        tool = self.panel.measure_tool_combo.currentData()
+        if tool in TOOLS:
+            self._set_kinds(TOOLS[tool].steps[0])
         self.annotations.clear_pending()
         self.viewport.tool_selection = False
         self.viewport.set_selection_mode(self.window.selection_combo.currentData())

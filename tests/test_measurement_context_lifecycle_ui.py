@@ -3,6 +3,7 @@ import gc
 from pathlib import Path
 import tempfile
 import weakref
+import pytest
 
 from ima.application.service import ApplicationService
 from ima.cad.import_cache import prepare_display_cache, load_display_cache
@@ -23,13 +24,20 @@ def accepted_document(tmp_path, name, x=0):
     return document
 
 
-def test_stop_during_background_compute_restores_start_and_selectors(qt_app, tmp_path):
+@pytest.mark.parametrize('completed_mixed_batch', [False, True])
+def test_stop_during_background_compute_restores_start_and_selectors(qt_app, tmp_path, completed_mixed_batch):
     window = MainWindow(automated=True)
     try:
         document = accepted_document(tmp_path, 'stop')
         window.set_document(document)
         measurement = window.view_tools.measurement
-        measurement.start('point_face', 'point', require_confirmation=True)
+        measurement.start('point_face', 'point', reference='support', require_confirmation=True)
+        if completed_mixed_batch:
+            from ima.cad.selection import GeometryPick
+            from tests.view_cad_fixtures import plane_face
+            body_id, geometry = next(iter(document.geometries.items()))
+            measurement.workflow.add(GeometryPick(body_id, 'point', plane_face(geometry, 2, 2), (5., 5., 2.)), compute=False)
+            measurement.workflow.add(GeometryPick(body_id, 'face', plane_face(geometry, 2, 0)), compute=False)
         measurement.computing = True
         measurement.update_mode()
         panel = measurement.panel
@@ -40,6 +48,10 @@ def test_stop_during_background_compute_restores_start_and_selectors(qt_app, tmp
         assert panel.measure_button.isEnabled() and panel.selection_kind_combo.isEnabled()
         assert panel.reference_combo.isEnabled() and window.viewport.selection_enabled
         assert window.viewport.selection_mode == window.selection_combo.currentData()
+        assert {panel.selection_kind_combo.itemData(index) for index in range(panel.selection_kind_combo.count())} == {'point', 'vertex'}
+        panel.measure_button.click()
+        assert measurement.workflow.tool == 'point_face' and not measurement.workflow.pending
+        assert measurement.workflow.kind in {'point', 'vertex'} and measurement.workflow.reference == 'support'
     finally:
         window.close()
         window.deleteLater()
