@@ -339,23 +339,38 @@ def test_minimum_splitter_layout_routes_cube_clicks_with_card_open(qt_app, tmp_p
         close_window(window)
 
 
-def test_material_density_requires_explicit_source_and_enables_mass(qt_app, tmp_path):
+def test_material_density_requires_explicit_source_and_enables_mass(qt_app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from ima.ui.panels.material_panel import MaterialLibrary
     from ima.cad.model_properties import properties
     window, doc = window_with_plate(qt_app, tmp_path)
     try:
         panel = window.panel_widgets[1]
-        assert 'density_g_cm3' in panel.fields and 'density_source' in panel.fields
         assert properties(doc, window.current_body_id)['mass_g'] is None
-        panel.fields['density_g_cm3'].setText('.9')
-        panel.fields['density_source'].setText('合成验证密度，不是材料推荐值')
-        panel.apply()
+        settings = QSettings(str(tmp_path/'materials.ini'), QSettings.IniFormat)
+        def add_grade(dialog):
+            dialog.settings = settings
+            dialog.saved = []
+            dialog.add.click()
+            dialog.editor.family.setCurrentText('ABS')
+            dialog.editor.fields['grade'].setText('test-density')
+            dialog.editor.fields['density_g_cm3'].setText('.9')
+            dialog.editor.fields['density_source'].setText('合成验证密度，不是材料推荐值')
+            dialog.commit()
+            return dialog.result()
+        monkeypatch.setattr(MaterialLibrary, 'exec', add_grade)
+        panel.select_material()
         assert properties(doc, window.current_body_id)['mass_g'] == pytest.approx(.36)
         panel.set_body(window.current_body)
-        assert float(panel.fields['density_g_cm3'].text()) == .9
+        dialog = MaterialLibrary(panel, window.current_body.settings.material, settings)
+        assert dialog.entries[0]['density_g_cm3'] == dialog.saved[0]['density_g_cm3'] == .9
+        dialog.add.click()
+        dialog.editor.load(dialog.saved[0])
+        dialog.editor.fields['grade'].setText('test-missing-source')
         before = deepcopy(window.current_body.settings.material)
-        panel.fields['density_source'].clear()
-        with pytest.raises(ValueError, match='密度来源'):
-            panel.apply()
+        dialog.editor.fields['density_source'].clear()
+        dialog.commit()
+        assert '密度来源' in dialog.error.text() and not dialog.result()
         assert window.current_body.settings.material == before
     finally:
         close_window(window)

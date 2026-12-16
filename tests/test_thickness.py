@@ -3,6 +3,16 @@ from tests.cad_fixtures import plate, tube
 from ima.cad.topology import BodyGeometry, faces
 
 
+def test_small_budget_reaches_late_faces():
+    from ima.geometry.thickness import analyze_thickness
+    shape = plate()
+    geometry = BodyGeometry(shape, faces(shape))
+    result = analyze_thickness(geometry, max_samples=12)
+    assert result['attempted'] == 12 and result['sampled_faces'] == 6
+    assert result['unexamined_faces'] == 0
+    assert result['nominal_mm'] == pytest.approx(2)
+
+
 def test_plate_thickness_is_material_segment_not_nearby_air_gap():
     from ima.geometry.thickness import analyze_thickness
     shape = plate()

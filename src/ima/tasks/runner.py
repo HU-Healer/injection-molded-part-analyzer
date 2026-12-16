@@ -1,6 +1,6 @@
 from threading import Event
 import traceback
-from PySide6.QtCore import QObject, QThread, Signal, Slot
+from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
 from ima.geometry.thickness import AnalysisCancelled
 
@@ -74,6 +74,11 @@ class TaskRunner(QObject):
     @Slot()
     def _finished(self):
         thread = self.thread
+        # QThread.finished precedes thread-local cleanup in the CAD worker.
+        # Keep its owner alive until the native thread has actually returned.
+        if not thread.wait(0):
+            QTimer.singleShot(5, self._finished)
+            return
         self.thread = None
         self.worker = None
         thread.deleteLater()

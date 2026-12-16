@@ -78,6 +78,29 @@ def test_single_hole_in_flat_plate_is_not_boss_or_rib():
     assert recognize(shape) == []
 
 
+def test_joined_cylinder_patches_and_trimmed_rib():
+    # An attached web interrupts the outer cylinder, and its sides follow
+    # the cylindrical tangency instead of having rectangular boundaries.
+    base = box(-17, -12, 0, 34, 24, 2)
+    wall = BRepPrimAPI_MakeCylinder(5, 14).Shape()
+    web = box(4, -.5, 2, 10, 1, 8)
+    bore = BRepPrimAPI_MakeCylinder(3, 14).Shape()
+    shape = BRepAlgoAPI_Cut(fuse(base, wall, web), bore).Shape()
+    result = recognize(shape)
+    bosses = [f for f in result if f.kind == 'boss']
+    assert len(bosses) == 1
+    assert bosses[0].dimensions['wall_mm'] == pytest.approx(2)
+    assert any(f.kind == 'rib' for f in result)
+
+
+def test_step_notched_rib_does_not_require_exact_rectangles():
+    shape = BRepAlgoAPI_Cut(rib_shape(), box(9, 9, 7, 2, 2, 4)).Shape()
+    ribs = [f for f in recognize(shape) if f.kind == 'rib']
+    assert len(ribs) == 1
+    assert ribs[0].dimensions['thickness_mm'] == pytest.approx(1)
+    assert ribs[0].state == 'candidate'
+
+
 def test_independent_plate_has_no_rib_without_base():
     assert recognize(box(0, 0, 0, 20, 10, 1)) == []
 

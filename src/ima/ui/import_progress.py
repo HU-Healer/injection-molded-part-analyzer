@@ -131,12 +131,13 @@ class ImportProgressPanel(QWidget):
         self.timer.timeout.connect(self._tick)
         self.hide()
 
-    def start(self, source):
+    def start(self, source, preparing=False):
+        self._preparing = preparing
         self._collapse_timer.stop()
         self.summary.hide()
         self.details_expanded = True
         self.card.show()
-        self._set_state("running", "正在导入")
+        self._set_state("running", "正在校验工程几何" if preparing else "正在导入")
         self.filename.setText("文件：" + Path(source).name)
         self.filename.setToolTip(str(source))
         self.bar.setValue(0)
@@ -163,13 +164,14 @@ class ImportProgressPanel(QWidget):
         if self.property("state") != "running":
             return
         self._stop_clock()
-        self._set_state("succeeded", "导入完成")
+        title = "工程几何已就绪" if self._preparing else "导入完成"
+        self._set_state("succeeded", title)
         self.bar.setValue(100)
         self.bar.setFormat("已完成 · %p%")
         self.note.setText("全部导入阶段完成，可继续检查与分析模型。")
         if message:
             self.stage.setText(message)
-        self.summary_text.setText('导入完成 · ' + self.elapsed.text())
+        self.summary_text.setText(title + ' · ' + self.elapsed.text())
         self._collapse_timer.start(self._collapse_delay_ms)
 
     def fail(self, message):

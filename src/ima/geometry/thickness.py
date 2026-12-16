@@ -10,20 +10,20 @@ from collections import defaultdict
 
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepClass import BRepClass_FaceClassifier
-from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+from OCP.IntCurveSurface import IntCurveSurface_Out, IntCurveSurface_In
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
-from OCP.TopAbs import TopAbs_IN, TopAbs_OUT, TopAbs_SOLID
+from OCP.TopAbs import TopAbs_IN, TopAbs_REVERSED, TopAbs_SOLID
 from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec, gp_Dir, gp_Lin
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Plane
 
-from ima.cad.topology import BodyGeometry, area, bounds, explore
+from ima.cad.topology import BodyGeometry, area, explore
 
 
 from ima.domain.errors import TaskCancelled as AnalysisCancelled
 
 
-ALGORITHM_VERSION = "normal-chord-1.1"
+ALGORITHM_VERSION = "normal-chord-2.0"
 
 
 def _quantile(samples, q):
@@ -43,17 +43,11 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
     base = {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": ALGORITHM_VERSION}
     if len(explore(geometry.shape, TopAbs_SOLID)) != 1 or not BRepCheck_Analyzer(geometry.shape).IsValid():
         return {**base, "reason": "仅支持有效的单个封闭实体；曲面或无效 B-rep 无物理厚度"}
-    box = bounds(geometry.shape)
+    box = geometry.exact_bounds()
     diagonal = math.sqrt(sum((box[i + 3] - box[i]) ** 2 for i in range(3)))
     tolerance = max(1e-7, diagonal * 1e-9)
-    epsilon = max(2e-6, diagonal * 1e-7)
     intersector = IntCurvesFace_ShapeIntersector()
     intersector.Load(geometry.shape, tolerance)
-    classifier = BRepClass3d_SolidClassifier(geometry.shape)
-
-    def state(point):
-        classifier.Perform(point, tolerance)
-        return classifier.State()
 
     samples = []
     attempted = 0
@@ -80,6 +74,12 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
                 if BRepClass_FaceClassifier(face, gp_Pnt2d(u, v), tolerance).State() != TopAbs_IN:
                     continue
                 points.append((u, v))
+        # Share the budget across the complete body, including late faces.
+        # Use stratified UV positions and reassign unused slots to later faces.
+        remaining = len(geometry.faces) - face_id + 1
+        quota = math.ceil((max_samples - attempted) / remaining)
+        if len(points) > quota:
+            points = [points[int((i + .5) * len(points) / quota)] for i in range(quota)]
         weight = area(face) / max(1, len(points))
         surface_type = "cylinder" if surface.GetType() == GeomAbs_Cylinder else "plane" if surface.GetType() == GeomAbs_Plane else "curved"
         for u, v in points:
@@ -94,39 +94,24 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
             if normal.Magnitude() < 1e-12:
                 continue
             normal.Normalize()
-            for sign in (-1, 1):
-                vec = normal.Multiplied(sign)
-                # Query all near-origin intersections before choosing probes.
-                # A fixed epsilon can leap across a narrow internal void.
-                intersector.Perform(gp_Lin(p, gp_Dir(vec)), -tolerance, diagonal * 1.01)
-                if not intersector.IsDone():
-                    continue
-                self_hit = max(1e-10, diagonal * 1e-12)
-                distances = sorted(set(intersector.WParameter(k) for k in range(1, intersector.NbPnt() + 1) if intersector.WParameter(k) > self_hit))
-                if not distances:
-                    continue
-                distance = distances[0]
-                before = min(epsilon, distance / 4)
-                if before <= 2 * tolerance:
-                    ambiguous_paths += 1
-                    continue
-                if state(p.Translated(vec.Multiplied(before))) != TopAbs_IN:
-                    continue
-                after = min(epsilon, (distances[1] - distance) / 4) if len(distances) > 1 else epsilon
-                # Never skip an unconfirmed first boundary and accept a remote
-                # exit: ambiguous near intersections make this sample unknown.
-                if after <= 2 * tolerance:
-                    ambiguous_paths += 1
-                    break
-                if state(p.Translated(vec.Multiplied(distance - before))) != TopAbs_IN or state(p.Translated(vec.Multiplied(distance + after))) != TopAbs_OUT:
-                    ambiguous_paths += 1
-                    break
-                if not all(state(p.Translated(vec.Multiplied(distance * fraction))) == TopAbs_IN for fraction in (0.05, 0.25, 0.5, 0.75, 0.95)):
-                    ambiguous_paths += 1
-                    break
-                samples.append({"face_id": face_id, "start": list(p.Coord()), "end": list(p.Translated(vec.Multiplied(distance)).Coord()), "thickness_mm": distance, "weight": weight, "surface": surface_type})
-                sampled_faces.add(face_id)
-                break
+            vec = normal if face.Orientation() == TopAbs_REVERSED else normal.Reversed()
+            intersector.Perform(gp_Lin(p, gp_Dir(vec)), -tolerance, diagonal * 1.01)
+            # Require an entry on this exact face followed by an unambiguous
+            # exit. Never jump past a tangent, seam or unresolved thin void.
+            if not intersector.IsDone() or intersector.NbPnt() < 2:
+                ambiguous_paths += 1
+                continue
+            distance = intersector.WParameter(2)
+            if (abs(intersector.WParameter(1)) > tolerance
+                    or not intersector.Face(1).IsSame(face)
+                    or intersector.Transition(1) != IntCurveSurface_In
+                    or distance <= 2 * tolerance or intersector.State(2) != TopAbs_IN
+                    or intersector.Transition(2) != IntCurveSurface_Out
+                    or (intersector.NbPnt() > 2 and intersector.WParameter(3) - distance <= 2 * tolerance)):
+                ambiguous_paths += 1
+                continue
+            samples.append({"face_id": face_id, "start": list(p.Coord()), "end": list(p.Translated(vec.Multiplied(distance)).Coord()), "thickness_mm": distance, "weight": weight, "surface": surface_type})
+            sampled_faces.add(face_id)
     if not samples:
         return {**base, "status": "insufficient", "reason": "没有可确认的材料内法向路径", "attempted": attempted, "unsupported_face_ids": unsupported}
     bins = defaultdict(list)

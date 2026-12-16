@@ -51,14 +51,30 @@ def test_visible_real_progress_finishes_only_after_scene_and_controls_work(qt_ap
         assert events[-1].percent == 100
         assert [e.percent for e in events] == sorted(e.percent for e in events)
         assert window.document is window.viewport.document
+        compute = window.document._runtime_measurement_process
+        assert compute.process is None and compute.manifest.is_file()
+        assert not window.dirty and window.start_page.isHidden()
         assert window.import_button.isEnabled() and window.object_tree.isEnabled()
         assert len(ticks) >= 3
         assert max(ticks) < 0.25
         assert staged_picks == [0]  # Hidden staging must not intercept the old scene.
         body = window.document.project.bodies[0]
+        assert window.document.preview_only and not window.document.draft_candidates
+        assert not body.face_fingerprints and not body.thickness and not body.features
         assert window.viewport.context.IsDisplayed(window.viewport.actors[body.id])
         assert body.id in window.object_tree.body_items
+        window.workspace_combo.setCurrentIndex(1)
+        assert window.document.preview_only and not window.importer.busy
+        window.workspace_combo.setCurrentIndex(0)
+        body.settings.material = {"family": "PP"}
+        loop = QEventLoop()
+        window.importer.busy_changed.connect(lambda busy: None if busy else loop.quit())
+        QTimer.singleShot(15000, loop.quit)
         window.begin_pick("load")
+        assert window.importer.busy
+        loop.exec()
+        assert not window.document.preview_only and window.current_body.face_fingerprints
+        assert window.current_body.settings.material == {"family": "PP"}
         x, y = window.viewport.view.Convert(10.0, 5.0, 2.0)
         ratio = window.viewport.devicePixelRatioF()
         QTest.mouseClick(window.viewport, Qt.LeftButton, pos=QPoint(round(x / ratio), round(y / ratio)))

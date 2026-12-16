@@ -104,7 +104,8 @@ class BoundingBoxOverlay(QObject):
 
     def report(self):
         bodies = self._selected_bodies()
-        box = self._original_box(bodies)
+        lazy = not self.enabled and getattr(self.viewport.document, 'preview_only', False)
+        box = None if lazy else self._original_box(bodies)
         visible = bool(self.enabled and box is not None and
                        self.viewport.context is not None and
                        any(body.visible for body in bodies) and not self._exploded())

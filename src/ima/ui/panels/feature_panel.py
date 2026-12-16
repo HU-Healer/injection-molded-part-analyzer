@@ -20,7 +20,7 @@ class FeaturePanel(Panel):
         self.list.setMinimumHeight(140)
         self.list.currentRowChanged.connect(self._selected)
         self.outer.addWidget(self.list)
-        self.kind = self.combo("特征类型", [(v, k) for k, v in KIND.items() if k in {"boss", "rib", "snap"}])
+        self.kind = self.combo("特征类型", [(v, k) for k, v in KIND.items() if k in {"boss", "rib", "snap", "lip", "groove", "other"}])
         self.state = self.combo("确认状态", [("待人工确认", "candidate"), ("人工确认", "confirmed"), ("排除误识别", "rejected")])
         self.dimensions = DimensionEditor()
         self.outer.addWidget(self.dimensions)
@@ -65,6 +65,8 @@ class FeaturePanel(Panel):
 
     def _retype(self):
         values = self.body.features[self.list.currentRow()].dimensions if self.body and 0 <= self.list.currentRow() < len(self.body.features) else {}
+        if values and self.body.features[self.list.currentRow()].kind != self.kind.currentData():
+            values = {}
         self.dimensions.set_values(self.kind.currentData(), values)
 
     def apply_nominal(self):
@@ -87,7 +89,9 @@ class FeaturePanel(Panel):
             if not feature.original_dimensions:
                 feature.original_dimensions = deepcopy(feature.dimensions)
             feature.dimensions = values
-            feature.kind = self.kind.currentData()
+            if feature.kind != self.kind.currentData():
+                feature.evidence = "人工改类，原识别依据仅供追溯。" + feature.evidence
+                feature.kind = self.kind.currentData()
             feature.state = self.state.currentData()
             self.changed.emit()
 

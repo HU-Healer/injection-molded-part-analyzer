@@ -58,7 +58,7 @@ class Body:
     included: bool = True
     valid: bool = True
     bbox: list[float] = field(default_factory=list)
-    area_mm2: float = 0.0
+    area_mm2: float | None = 0.0
     volume_mm3: float | None = None
     face_count: int = 0
     face_fingerprints: list[str] = field(default_factory=list)

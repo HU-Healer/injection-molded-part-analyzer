@@ -44,6 +44,7 @@ class CadDocument:
     xde: object = None
     timings: dict = field(default_factory=dict)
     draft_candidates: dict[str, list[dict]] = field(default_factory=dict)
+    preview_only: bool = False
 
 
 def _entry(label):
@@ -59,7 +60,7 @@ def _name(label, fallback):
     return fallback
 
 
-def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, progress=None) -> CadDocument:
+def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, progress=None, preview=False) -> CadDocument:
     reporter = Reporter(progress, cancel)
     reporter.emit("read", 0, "检查文件并读取源数据")
     started = time.perf_counter()
@@ -169,14 +170,18 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
             body_id = "/".join(path_parts) + f"/{kind}:{index}"
             part_faces = faces(part)
             valid = BRepCheck_Analyzer(part).IsValid()
-            source_area = area(part)
-            source_volume = volume(part) if kind == "solid" and valid else None
+            source_area = None if preview else area(part)
+            source_volume = volume(part) if not preview and kind == "solid" and valid else None
             bounds_start = time.perf_counter()
-            source_bounds = bounds(part)
+            source_bounds = [] if preview else bounds(part)
             bounds_seconds = time.perf_counter() - bounds_start
             timings["source_bounds_s"] = timings.get("source_bounds_s", 0.0) + bounds_seconds
             body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=source_bounds, area_mm2=source_area, volume_mm3=source_volume, face_count=len(part_faces))
             geometries[body_id] = BodyGeometry(part, part_faces)
+            if preview:
+                project.bodies.append(body)
+                timings["properties_s"] += time.perf_counter() - property_start
+                continue
             geometries[body_id].seed_exact_bounds(source_bounds)
             geometries[body_id]._values_for(part)["source_bounds_s"] = bounds_seconds
             geometries[body_id].seed_exact_properties(area_mm2=source_area,
@@ -207,4 +212,4 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
     project.diagnostics.append("尺寸基准：世界坐标 AABB；内部单位 mm / N / MPa。名称来自 STEP/XDE，缺失时自动编号。")
     reporter.emit("properties", 65, f"属性完成：{len(project.bodies)} 个对象，{sum(b.face_count for b in project.bodies)} 张面", len(project.bodies), len(project.bodies))
     timings["reader_total_s"] = time.perf_counter() - started
-    return CadDocument(project, geometries, doc, timings)
+    return CadDocument(project, geometries, doc, timings, preview_only=preview)

@@ -101,7 +101,10 @@ def ready(value):
     if value:
         process=worker.process
         pid=process.pid if hasattr(process,'pid') else process.processId()
-        Path(sys.argv[2]).write_text(json.dumps({'pid':pid}))
+        marker=Path(sys.argv[2])
+        pending=marker.with_suffix('.tmp')
+        pending.write_text(json.dumps({'pid':pid}))
+        pending.replace(marker)
 worker.ready_changed.connect(ready)
 worker.start(sys.argv[1])
 QTimer.singleShot(15000,app.quit)
