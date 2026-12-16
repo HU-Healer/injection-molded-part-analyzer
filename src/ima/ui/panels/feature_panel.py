@@ -1,9 +1,9 @@
 from copy import deepcopy
-from PySide6.QtWidgets import QListWidget, QCheckBox
+from PySide6.QtWidgets import QComboBox, QCheckBox, QFormLayout, QWidget, QVBoxLayout
 from PySide6.QtCore import Signal
 from ima.domain.models import Feature
-from ima.ui.widgets import Panel, KIND, STATUS, number, set_text, select_combo
-from ima.ui.panels.feature_dimensions import DimensionEditor
+from ima.ui.widgets import Panel, KIND, number, select_combo
+from ima.ui.panels.feature_dimensions import DimensionEditor, display_mm
 
 
 class FeaturePanel(Panel):
@@ -11,47 +11,74 @@ class FeaturePanel(Panel):
 
     def __init__(self):
         super().__init__()
-        self.nominal = self.field("局部名义主壁 T / mm", "由采样提出，可人工修改")
-        self.nominal_confirmed = QCheckBox("确认此 T 适用于本次参考检查")
-        self.outer.addWidget(self.nominal_confirmed)
-        self.height_branch = self.combo("筋高参考分支", [("Covestro：h ≤ 3t_r", "3tr"), ("Eastman：h ≤ 3T", "3T")])
-        self.button("保存主壁与参考分支", self.apply_nominal)
-        self.list = QListWidget()
-        self.list.setMinimumHeight(140)
-        self.list.currentRowChanged.connect(self._selected)
-        self.outer.addWidget(self.list)
+        self.list = QComboBox()
+        self.list.setPlaceholderText('请先点击上方「识别」')
+        self.list.currentIndexChanged.connect(self._selected)
+        self.form.addRow('当前特征', self.list)
         self.kind = self.combo("特征类型", [(v, k) for k, v in KIND.items() if k in {"boss", "rib", "snap", "lip", "groove", "other"}])
         self.state = self.combo("确认状态", [("待人工确认", "candidate"), ("人工确认", "confirmed"), ("排除误识别", "rejected")])
         self.dimensions = DimensionEditor()
         self.outer.addWidget(self.dimensions)
         self.kind.currentIndexChanged.connect(self._retype)
-        self.evidence = self.note("自动输出仅为几何候选；未检出不表示确认不存在。选面补充需要人工尺寸与功能判断。")
-        self.button("保存选中特征修正（保留原始值）", self.apply_feature)
-        self.button("从模型选面补充特征", lambda: self.request_faces.emit("feature"))
-        self.button("删除人工补充特征", self.delete_manual)
+        self.save = self.button('保存修改', self.apply_feature)
+        self.save.setObjectName('primary')
+        self.more = self.button('更多设置', self.toggle_more)
+        self.more.setCheckable(True)
+        self.extra = QWidget()
+        self.outer.addWidget(self.extra)
+        self.extra.hide()
+        outer, form = self.outer, self.form
+        self.outer = QVBoxLayout(self.extra)
+        self.form = QFormLayout()
+        self.outer.addLayout(self.form)
+        self.nominal = self.field('主壁厚 / mm', '输入测量值')
+        self.nominal_confirmed = QCheckBox('用此壁厚检查筋位')
+        self.outer.addWidget(self.nominal_confirmed)
+        self.height_branch = self.combo('筋高参考', [('Covestro：h ≤ 3t_r', '3tr'), ('Eastman：h ≤ 3T', '3T')])
+        self.button('保存壁厚设置', self.apply_nominal)
+        self.evidence = self.note('')
+        self.outer, self.form = outer, form
         self.outer.addStretch()
+
+    def toggle_more(self):
+        self._show_coaxial()
+        self.extra.setVisible(self.more.isChecked())
+        self.more.setText('收起设置' if self.more.isChecked() else '更多设置')
+
+    def _show_coaxial(self):
+        if self.dimensions.coaxial is not None:
+            self.dimensions.coaxial.setVisible(self.more.isChecked())
 
     def set_body(self, body, geometry=None):
         super().set_body(body, geometry)
         self.list.blockSignals(True)
         self.list.clear()
         if body:
-            for feature in body.features:
-                self.list.addItem(f"{KIND.get(feature.kind, feature.kind)} · {feature.id.rsplit('/', 1)[-1]} · {STATUS.get(feature.state, feature.state)}")
+            for i, feature in enumerate(body.features, 1):
+                self.list.addItem(f"{i}  {KIND.get(feature.kind, feature.kind)}")
+        self.list.setCurrentIndex(0)
         self.list.blockSignals(False)
-        set_text(self.nominal, body.settings.nominal_thickness_mm if body else None)
+        self.nominal.setText(display_mm(body.settings.nominal_thickness_mm if body else None))
         self.nominal_confirmed.setChecked(bool(body and body.settings.nominal_confirmed))
         select_combo(self.height_branch, body.settings.rib_height_branch if body else "3tr")
         self.dimensions.clear()
+        self.evidence.clear()
+        for widget in (self.kind, self.state, self.save, self.list):
+            widget.setEnabled(bool(self.list.count()))
+        if self.list.count():
+            self._selected(0, highlight=False)
 
     def select_feature(self, feature_id):
         if self.body:
             for i, feature in enumerate(self.body.features):
                 if feature.id == feature_id:
-                    self.list.setCurrentRow(i)
+                    if self.list.currentIndex() == i:
+                        self._selected(i)
+                    else:
+                        self.list.setCurrentIndex(i)
                     break
 
-    def _selected(self, index):
+    def _selected(self, index, highlight=True):
         if not self.body or index < 0 or index >= len(self.body.features):
             return
         feature = self.body.features[index]
@@ -60,18 +87,23 @@ class FeaturePanel(Panel):
         self.kind.blockSignals(False)
         select_combo(self.state, feature.state)
         self.dimensions.set_values(feature.kind, feature.dimensions)
+        self._show_coaxial()
         self.evidence.setText(feature.evidence)
-        self.feature_selected.emit(feature)
+        if highlight:
+            self.feature_selected.emit(feature)
 
     def _retype(self):
-        values = self.body.features[self.list.currentRow()].dimensions if self.body and 0 <= self.list.currentRow() < len(self.body.features) else {}
-        if values and self.body.features[self.list.currentRow()].kind != self.kind.currentData():
+        values = self.body.features[self.list.currentIndex()].dimensions if self.body and 0 <= self.list.currentIndex() < len(self.body.features) else {}
+        if values and self.body.features[self.list.currentIndex()].kind != self.kind.currentData():
             values = {}
         self.dimensions.set_values(self.kind.currentData(), values)
+        self._show_coaxial()
 
     def apply_nominal(self):
         if self.body:
-            value = number(self.nominal.text(), "名义壁厚")
+            value = self.body.settings.nominal_thickness_mm
+            if self.nominal.text() != display_mm(value):
+                value = number(self.nominal.text(), "名义壁厚")
             if value is None and self.nominal_confirmed.isChecked():
                 raise ValueError("名义壁厚为空，不能标记为已确认；请先检查并输入测量候选")
             if value is not None and value <= 0:
@@ -82,7 +114,7 @@ class FeaturePanel(Panel):
             self.changed.emit()
 
     def apply_feature(self):
-        index = self.list.currentRow()
+        index = self.list.currentIndex()
         if self.body and 0 <= index < len(self.body.features):
             values = self.dimensions.read_values()
             feature = self.body.features[index]
@@ -94,6 +126,7 @@ class FeaturePanel(Panel):
                 feature.kind = self.kind.currentData()
             feature.state = self.state.currentData()
             self.changed.emit()
+            self.select_feature(feature.id)
 
     def add_manual(self, face_ids):
         if not self.body or not face_ids:
@@ -108,7 +141,7 @@ class FeaturePanel(Panel):
         self.select_feature(feature.id)
 
     def delete_manual(self):
-        index = self.list.currentRow()
+        index = self.list.currentIndex()
         if self.body and 0 <= index < len(self.body.features):
             feature = self.body.features[index]
             if feature.origin != "manual":

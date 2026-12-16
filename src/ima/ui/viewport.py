@@ -16,12 +16,12 @@ from OCP.TColStd import TColStd_ListOfInteger
 from OCP.Bnd import Bnd_Box
 from OCP.gp import gp_Pnt
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-from OCP.Graphic3d import Graphic3d_Camera
+from OCP.Graphic3d import Graphic3d_Camera, Graphic3d_ZLayerId_Topmost
 from OCP.TopLoc import TopLoc_Location
 from OCP.gp import gp_Trsf, gp_Vec
 from OCP.Prs3d import Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected
 from ima.cad.topology import center
-from ima.ui.render_style import configure_view, make_actor, apply_actor_style
+from ima.ui.render_style import edge_hover, configure_view, make_actor, apply_actor_style
 from ima.ui.display_preparation import DisplayPreparation
 from ima.ui.view_cube import ViewCubeController
 from ima.ui.scene_tools import SceneTools
@@ -57,6 +57,7 @@ class CadViewport(QWidget):
         self._last = None
         self._dragged = False
         self.selection_mode = "body"
+        self.hover_edge = None
         self.render_style = "clear"
         self.preparation = DisplayPreparation(self)
         self._retired = []
@@ -194,6 +195,7 @@ class CadViewport(QWidget):
         self.render_style = style
         if self.context:
             configure_view(self.context, self.view, style)
+            edge_hover(self.context, style, self.selection_mode == "edge")
             if self.document:
                 for body in self.document.project.bodies:
                     actor = self.actors[body.id]
@@ -273,9 +275,11 @@ class CadViewport(QWidget):
             self._rollback = None
 
     def set_selection_mode(self, mode, *, force=False):
+        self._edge_preview(None)
         self.selection_mode = mode
         if not self.context:
             return
+        edge_hover(self.context, self.render_style, mode == 'edge')
         selection = self._selection_number()
         visible = {body.id for body in self.document.project.bodies if body.visible} if self.document else set()
         modes = tuple(AIS_Shape.SelectionMode_s(kind) for kind in (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE)) if mode == 'auto' else (selection,)
@@ -478,6 +482,7 @@ class CadViewport(QWidget):
         return int(event.position().x() * ratio), int(event.position().y() * ratio)
 
     def mousePressEvent(self, event):
+        self._edge_preview(None)
         if not self.view:
             return
         self._press = self._last = self._xy(event)
@@ -513,6 +518,31 @@ class CadViewport(QWidget):
             self._last = x, y
         else:
             self.context.MoveTo(x, y, self.view, True)
+            if self.selection_mode == 'edge':
+                owner = self.context.DetectedOwner() if self.context.HasDetected() else None
+                shape = owner.Shape() if isinstance(owner, StdSelect_BRepOwner) else None
+                self._edge_preview(shape if shape and shape.ShapeType() == TopAbs_EDGE else None)
+
+    def leaveEvent(self, event):
+        self._edge_preview(None)
+        super().leaveEvent(event)
+
+    def _edge_preview(self, edge):
+        if self.hover_edge is not None:
+            if edge is not None and self.hover_edge.Shape().IsEqual(edge):
+                return
+            self.context.Remove(self.hover_edge, False)
+            self.hover_edge = None
+        elif edge is None:
+            return
+        if edge is not None:
+            actor = AIS_Shape(edge)
+            actor.SetColor(Quantity_Color(1., .012, .06, Quantity_TOC_RGB))
+            actor.SetWidth(5.)
+            actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
+            self.context.Display(actor, 0, -1, False)
+            self.hover_edge = actor
+        self.view.Redraw()
 
     def mouseReleaseEvent(self, event):
         if self._navigation_press:

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMainWindow, QWidget, QComboBox, QPushButton
 def workspace(qt_app):
     from ima.ui.workspace_layout import WorkspaceLayout
     host = QMainWindow()
+    host.review = SimpleNamespace(mode=None)
     host.resize(1480, 940)
     for name in ('step_bar', 'object_tree_host', 'panels', 'issue_container', 'report_button', 'analyze_button'):
         setattr(host, name, QWidget(host))

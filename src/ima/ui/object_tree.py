@@ -45,11 +45,13 @@ class ObjectTree(QTreeWidget):
                 item.setCheckState(1, Qt.Checked if body.visible else Qt.Unchecked)
                 item.setCheckState(2, Qt.Checked if body.included else Qt.Unchecked)
                 self.body_items[body.id] = item
-                for feature in body.features:
-                    child = QTreeWidgetItem(item, [f"{KIND.get(feature.kind, feature.kind)} · {feature.id.rsplit('/', 1)[-1]}"])
+                for index, feature in enumerate(body.features, 1):
+                    child = QTreeWidgetItem(item, [f"{index}  {KIND.get(feature.kind, feature.kind)}"])
                     child.setData(0, Qt.UserRole, (body.id, feature.id))
                     child.setToolTip(0, f"{STATUS.get(feature.state, feature.state)}\n{feature.evidence}")
             self.expandAll()
+            for item in self.body_items.values():
+                item.setExpanded(False)
         self.blockSignals(False)
 
     def select_body(self, body_id):

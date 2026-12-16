@@ -38,6 +38,8 @@ def verify_review(w, app, source, folder):
         raise RuntimeError('无法拾取模型面')
 
     def select_edge():
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtCore import QEvent
         from ima.cad.selection import subshapes
         from OCP.BRepAdaptor import BRepAdaptor_Curve
         from OCP.GeomAbs import GeomAbs_Line
@@ -50,8 +52,10 @@ def verify_review(w, app, source, folder):
                 options.append((c.LastParameter()-c.FirstParameter(), midpoint))
         for _, point in sorted(options, reverse=True):
             pos = QPoint(*(round(i/v.devicePixelRatioF()) for i in v.view.Convert(*point)))
-            QTest.mouseMove(v, pos)
-            QTest.qWait(50)
+            app.sendEvent(v, QMouseEvent(QEvent.MouseMove, pos, v.mapToGlobal(pos), Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            if v.hover_edge is None:
+                continue
+            capture('hover')
             QTest.mouseClick(v, Qt.LeftButton, pos=pos)
             if r.edge is not None:
                 return
@@ -78,6 +82,9 @@ def verify_review(w, app, source, folder):
                 capture('review')
                 r.reset()
                 w.workspace_combo.setCurrentIndex(1)
+                w.set_step(3)
+                w.panel_widgets[3].select_feature(b.features[1].id)
+                capture('feature')
                 w.set_step(1)
                 capture('conditions')
                 from PySide6.QtWidgets import QApplication
@@ -127,6 +134,16 @@ def verify_review(w, app, source, folder):
                 result['groups'] = {k:len(v) for k,v in r.report.groups.items()}
                 assert sum(result['groups'].values()) == w.current_body.face_count
                 capture('draft')
+                from PySide6.QtWidgets import QToolTip
+                from PySide6.QtGui import QEnterEvent
+                from ima.ui.review_tools import DRAFT_HELP
+                for key, item in r.legend.items():
+                    pos = item.rect().center()
+                    app.sendEvent(item, QEnterEvent(pos, item.mapTo(w,pos), item.mapToGlobal(pos)))
+                    assert r.details.text() == DRAFT_HELP[key] and DRAFT_HELP[key] in item.toolTip()
+                    capture('tooltip-' + key)
+                result['tips_checked'] = len(r.legend)
+                QToolTip.hideText()
                 pick()
                 result['picked'] = r.info.text()
                 click(r.legend['zero'])

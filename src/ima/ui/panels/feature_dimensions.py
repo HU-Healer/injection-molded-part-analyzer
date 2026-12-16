@@ -1,10 +1,14 @@
 """Engineering dimension fields; preserves unedited geometric evidence."""
 from copy import deepcopy
 from PySide6.QtWidgets import QWidget, QFormLayout, QLineEdit, QCheckBox
-from ima.ui.widgets import number, set_text
+from ima.ui.widgets import number
 
 LABELS = {"outer_diameter_mm": "外径 / mm", "inner_diameter_mm": "内径 / mm", "height_mm": "高度 / mm", "wall_mm": "柱壁厚 / mm", "thickness_mm": "厚度 / mm", "length_mm": "长度 / mm", "effective_length_mm": "有效臂长 / mm", "width_mm": "宽度 / mm", "hook_height_mm": "钩高 / mm", "hook_length_mm": "钩长 / mm"}
 DEFAULTS = {"boss": ["outer_diameter_mm", "inner_diameter_mm", "height_mm", "wall_mm"], "rib": ["thickness_mm", "height_mm", "length_mm"], "snap": ["effective_length_mm", "length_mm", "width_mm", "thickness_mm", "hook_height_mm", "hook_length_mm"]}
+
+
+def display_mm(value):
+    return '' if value is None else f'{value:.4f}'.rstrip('0').rstrip('.')
 
 
 class DimensionEditor(QWidget):
@@ -28,7 +32,7 @@ class DimensionEditor(QWidget):
         for key in keys:
             field = QLineEdit()
             field.setPlaceholderText("未测量 / 未指定")
-            set_text(field, values.get(key))
+            field.setText(display_mm(values.get(key)))
             self.form.addRow(LABELS[key], field)
             self.fields[key] = field
         if kind == "boss":
@@ -39,6 +43,8 @@ class DimensionEditor(QWidget):
     def read_values(self):
         values = deepcopy(self.baseline)
         for key, field in self.fields.items():
+            if field.text() == display_mm(self.baseline.get(key)):
+                continue
             value = number(field.text(), LABELS[key])
             if value is None:
                 values.pop(key, None)
@@ -51,4 +57,4 @@ class DimensionEditor(QWidget):
         return values
 
     def clear(self):
-        self.set_values("boss", {})
+        self.set_values(None, {})
