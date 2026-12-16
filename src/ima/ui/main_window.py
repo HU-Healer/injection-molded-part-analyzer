@@ -107,6 +107,8 @@ class MainWindow(QMainWindow):
         self.workspace_combo.addItem('工程分析（高级）', 'engineering')
         self.workspace_combo.currentIndexChanged.connect(lambda: self.workspace.set_mode(self.workspace_combo.currentData()))
         toolbar.addWidget(self.workspace_combo)
+        self.review_button = self._tool_button(toolbar, "识别", lambda: self.review.start("review"))
+        self.draft_button = self._tool_button(toolbar, "拔模检查", lambda: self.review.start("draft"))
         self.issues_button = self._tool_button(toolbar, '问题', lambda: self.workspace.set_issues_visible(self.issues_button.isChecked()))
         self.issues_button.setCheckable(True)
         stretch = QWidget()
@@ -182,6 +184,9 @@ class MainWindow(QMainWindow):
         from ima.ui.feature_overlay import FeatureOverlay
         self.feature_overlay = FeatureOverlay(self.viewport)
         view_layout.addWidget(self.feature_overlay)
+        from ima.ui.review_tools import ReviewTools
+        self.review = ReviewTools(self)
+        view_layout.addWidget(self.review)
         view_layout.addWidget(self.viewport, 1)
         pick_row = QHBoxLayout()
         self.pick_label = QLabel('')
@@ -313,6 +318,7 @@ class MainWindow(QMainWindow):
             return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
 
     def set_document(self, document, prepared=False):
+        self.review.reset(False)
         self.feature_overlay.elapsed.clear()
         previous = self.current_body_id
         self.document = document
@@ -341,6 +347,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(document.project.diagnostics[0], 8000)
 
     def select_body(self, body_id):
+        self.review.reset(False)
         if self.pick_mode and self.pick_body_id != body_id:
             self.statusBar().showMessage("选面模式限定当前实体；请先完成或取消")
             return
@@ -379,6 +386,7 @@ class MainWindow(QMainWindow):
             self.feature_overlay.display("all", feature)
 
     def _visible(self, body_id, visible):
+        self.review.reset()
         body = next(b for b in self.document.project.bodies if b.id == body_id)
         if body.visible == visible:
             return
@@ -437,6 +445,7 @@ class MainWindow(QMainWindow):
     def begin_pick(self, mode):
         if not self.current_body or self.runner.busy or self.importer.busy:
             return
+        self.review.reset()
         if mode == 'measurement':
             self.view_tools.start_measurement('distance', 'face')
             return
@@ -456,6 +465,9 @@ class MainWindow(QMainWindow):
         self.pick_label.show()
 
     def _picked(self, body_id, face_id):
+        if self.review.mode and body_id == self.current_body_id and face_id:
+            self.review.pick(face_id)
+            return
         if self.pick_mode:
             if body_id != self.pick_body_id or face_id < 1:
                 self.statusBar().showMessage("请选择当前实体的有效面；不会串用其他实例")
@@ -506,6 +518,7 @@ class MainWindow(QMainWindow):
             self.viewport.set_selection_mode(self.selection_combo.currentData())
 
     def _escape_tools(self):
+        self.review.reset()
         self.view_tools.escape()
 
     def locate_minimum(self):
@@ -662,6 +675,7 @@ class MainWindow(QMainWindow):
                 self.show_error(str(error))
 
     def analyze(self):
+        self.review.reset()
         if self.document and not self.runner.busy and not self.importer.busy:
             ids = [b.id for b in self.document.project.bodies if b.included]
             if not ids:
@@ -675,6 +689,16 @@ class MainWindow(QMainWindow):
             self.set_step(5)
 
     def _analysis_ready(self, document):
+        from ima.features.draft_check import DraftReport
+        if isinstance(document, DraftReport):
+            self.review.show_result(document)
+            self.statusBar().clearMessage()
+            return
+        if isinstance(document, tuple) and document[0] == 'review':
+            self.current_body_id = document[1]
+            self.set_document(document[2])
+            self.review.open_mode('review')
+            return
         self.set_document(document)
         elapsed = time.perf_counter() - self._analysis_start
         document.timings['analysis_total_s'] = elapsed
@@ -684,6 +708,8 @@ class MainWindow(QMainWindow):
 
     def _busy(self, busy):
         busy = self.runner.busy or self.importer.busy
+        for widget in (self.review_button, self.draft_button, self.review):
+            widget.setEnabled(not busy)
         if self.document is None:
             # No editable panels or active viewer tools on the start page.
             self.import_button.setEnabled(not busy)
@@ -694,6 +720,9 @@ class MainWindow(QMainWindow):
             widget.setEnabled(not busy)
         self.workspace._visible(self.cancel_button, busy)
         self.view_tools.set_busy(busy)
+        if not busy and self.review.mode:
+            self.selection_combo.setEnabled(False)
+            self.viewport.set_selection_mode("face")
         self._refresh_preview()
         if not busy:
             self._update_analyze_label()

@@ -25,6 +25,25 @@ class ApplicationService:
         return read_step(path, unit_override, cancel=cancel, progress=progress)
 
     def analyze_preview(self, preview, body_ids, cancel, progress):
+        exact = self.prepare_original(preview, cancel, progress)
+        return self.analyze(exact, body_ids, cancel, progress)
+
+    def recognize_only(self, doc, body_id, cancel, progress):
+        from ima.features.recognizer import recognize
+        if doc.preview_only:
+            doc = self.prepare_original(doc, cancel, progress)
+        project = Project.from_dict(doc.project.to_dict())
+        body = next(b for b in project.bodies if b.id == body_id)
+        progress('正在查找候选结构…')
+        if not body.features:
+            body.features = recognize(body, doc.geometries[body_id])
+            if body.features:
+                self.invalidate(body)
+        if cancel():
+            raise AnalysisCancelled('识别已取消')
+        return CadDocument(project, doc.geometries, doc.xde, dict(doc.timings), doc.draft_candidates)
+
+    def prepare_original(self, preview, cancel, progress):
         """Analyze a fresh original CAD root without a binary round trip.
 
         No preview face indices or meshes enter engineering computations.
@@ -45,7 +64,7 @@ class ApplicationService:
                 raise AnalysisCancelled("分析已取消")
             exact.draft_candidates[body.id] = recommend(body, exact.geometries[body.id])
         exact.timings['engineering_s'] = time.perf_counter() - started
-        return self.analyze(exact, body_ids, cancel, progress)
+        return exact
 
     def open_project(self, path, cache_dir, *, cancel=lambda: False, progress=None):
         from ima.storage.project import load_project

@@ -157,6 +157,8 @@ class ViewToolsController(QObject):
             self.overlay.buttons[name].setChecked(False)
             self.notify('请先导入STEP模型')
             return
+        if getattr(self.window, 'review', None):
+            self.window.review.reset()
         self.window.workspace.set_mode('preview')
         if name == 'bbox' and self.viewport.bounding_box.enabled:
             self.auxiliary.toggle_bbox()

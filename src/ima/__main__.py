@@ -12,6 +12,7 @@ def main(argv=None):
     parser.add_argument("--smoke-dir", type=Path, help="原生窗口/保存恢复/报告交付验证目录")
     parser.add_argument("--verify-import", type=Path, help="对明确指定的本机STEP执行完整导入/拾取验证")
     parser.add_argument("--verify-analysis", type=Path, help="在本机验证含筋位和柱位的 STEP 并保存私有截图")
+    parser.add_argument("--verify-review", type=Path, help="本机验证结构确认与拔模检查")
     parser.add_argument('--verify-performance', type=Path, help='对明确指定的本机STEP计时首次/重复导入与原生测量')
     parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
     parser.add_argument("--verify-viewer", type=Path, help="合成查看工具与应用图标验证输出目录")
@@ -19,6 +20,8 @@ def main(argv=None):
     parser.add_argument('--measurement-server', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--bounds-worker', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.verify_review and not args.verify_output:
+        parser.error("--verify-review 需要 --verify-output")
     if args.verify_analysis and not args.verify_output:
         parser.error("--verify-analysis 需要 --verify-output 本地输出目录")
     if args.verify_import and not args.verify_output:
@@ -50,9 +53,12 @@ def main(argv=None):
     app = QApplication.instance() or QApplication([])
     from ima.ui.app_identity import configure_application
     configure_application(app)
-    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance or args.verify_analysis))
+    window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance or args.verify_analysis or args.verify_review))
     window.show()
-    if args.verify_analysis:
+    if args.verify_review:
+        from ima.review_verification import verify_review
+        verify_review(window, app, args.verify_review, args.verify_output)
+    elif args.verify_analysis:
         from ima.analysis_verification import verify_analysis
         verify_analysis(window, app, args.verify_analysis, args.verify_output)
     elif args.verify_viewer:

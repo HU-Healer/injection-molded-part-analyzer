@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QFormLayout, QLineEd
 
 STATUS = {"candidate": "待确认候选", "reference": "候选参考", "exceeds_reference": "超出候选建议", "incomplete": "资料不足", "needs_confirmation": "待人工确认", "not_applicable": "不适用", "within_model": "所选模型条件内满足", "exceeds": "超出所选模型限值", "error": "分析错误", "confirmed": "人工确认", "rejected": "已排除", "sampled": "法向采样估计"}
 KIND = {"solid": "实体 Solid", "surface": "曲面 Surface", "boss": "BOSS 柱", "rib": "加强筋 Rib", "snap": "卡扣 Snap-fit"}
+KIND.update(lip="正止口", groove="反止口", other="其他")
 
 
 def number(text, label, optional=True):

@@ -11,6 +11,8 @@ from OCP.Aspect import Aspect_TOL_SOLID
 
 COLORS = {"rib": (.015, .47, .94), "boss": (1., .25, .018), "snap": (.1, .72, .28)}
 NAMES = {"rib": "筋位", "boss": "BOSS 柱", "snap": "卡扣"}
+NAMES.update(lip="正止口", groove="反止口", other="其他")
+COLORS.update(lip=(.56,.15,.89), groove=(.01,.72,.7), other=(.95,.62,.04))
 
 
 class FeatureOverlay(QWidget):
@@ -56,6 +58,12 @@ class FeatureOverlay(QWidget):
         for f in ([selected] if selected else self.features):
             if f.kind in COLORS and key in ("all", f.kind):
                 groups.setdefault((f.body_id, f.kind), set()).update(f.face_ids)
+        self.paint(groups, COLORS)
+
+    def paint(self, groups, palette):
+        view = self.viewport
+        if not view.context:
+            return
         builder = BRep_Builder()
         for (body_id, kind), ids in groups.items():
             shape = TopoDS_Compound()
@@ -64,10 +72,10 @@ class FeatureOverlay(QWidget):
             for face_id in sorted(ids):
                 builder.Add(shape, geometry.face(face_id))
             actor = AIS_Shape(shape)
-            actor.SetColor(Quantity_Color(*COLORS[kind], Quantity_TOC_RGB))
+            actor.SetColor(Quantity_Color(*palette[kind], Quantity_TOC_RGB))
             actor.Attributes().SetFaceBoundaryDraw(True)
             actor.Attributes().SetFaceBoundaryAspect(Prs3d_LineAspect(
-                Quantity_Color(*(v * .38 for v in COLORS[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
+                Quantity_Color(*(v * .38 for v in palette[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
             actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
             view.context.Display(actor, 1, -1, False)
             view.context.Deactivate(actor)
