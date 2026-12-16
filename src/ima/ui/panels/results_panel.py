@@ -11,6 +11,7 @@ class ResultsPanel(Panel):
     def __init__(self):
         super().__init__()
         self.details = QTextBrowser()
+        self.details.setStyleSheet('QTextBrowser {background:#f8fafd; border:0; padding:3px; font-size:13px;}')
         self.details.setOpenLinks(False)
         self.details.anchorClicked.connect(self.follow)
         self.outer.addWidget(self.details, 1)

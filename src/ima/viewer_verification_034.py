@@ -222,7 +222,7 @@ def verify_extended_viewer(window, directory):
         _require(last not in tools.record_ids and tools.record_ids == original[1:-1], 'Viewport delete changed another record')
         _require(not checks.window.picked_faces and checks.window.pick_mode is None, 'Record close leaked to engineering selection')
         checks.open_tool('measure')
-        _click(panel.measure_nav.clear_button)
+        _click(panel.clear_measure_button)
         _require(not tools.record_ids and not tools.annotations.actors, 'Grouped clear left native records')
         _click(panel.measure_nav.back_button)
         _require(panel.measure_nav.current_group is None, 'Back did not return to measurement groups')

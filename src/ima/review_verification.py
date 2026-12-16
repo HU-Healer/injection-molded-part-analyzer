@@ -168,7 +168,7 @@ def verify_review(w, app, source, folder):
             v.standard_view((.42,1.,.33))
             click(panel.buttons['measure'])
             QTest.qWait(300)
-            click(panel.measure_nav.group_buttons['distance'])
+            assert tools.workflow.tool == 'smart_distance'
             click(panel.measure_nav.tool_buttons['smart_distance'])
             assert tools.workflow.tool == 'smart_distance' and v.selection_mode == 'auto'
             for vertex in subshapes(w.document.geometries[w.current_body_id], 'vertex'):
@@ -194,6 +194,15 @@ def verify_review(w, app, source, folder):
             label = next(iter(tools.annotations.labels.values()))
             result['measure'] = label.text()
             capture('smart')
+            result['options'] = [panel.candidate_combo.itemText(i) for i in range(panel.candidate_combo.count())]
+            for i, choice in enumerate(tools.workflow.choices):
+                if choice.tool == 'maximum_distance':
+                    panel.candidate_combo.setCurrentIndex(i)
+                    assert tools.workflow.selected_choice == choice
+                    capture('maximum')
+                    panel.candidate_combo.setCurrentIndex(0)
+                    label = next(iter(tools.annotations.labels.values()))
+                    break
             before = label.pos()
             pt = label.rect().center()
             QTest.mousePress(label,Qt.LeftButton,pos=pt)
@@ -203,6 +212,8 @@ def verify_review(w, app, source, folder):
             click(panel.confirm_measure_button)
             capture('drag')
             assert next(iter(tools.annotations.labels.values())).pos() == after
+            click(panel.clear_measure_button)
+            assert not tools.measurements and not tools.annotations.labels
             tools.close_panel()
             start = time.perf_counter()
             click(w.analyze_button)
@@ -224,7 +235,7 @@ def verify_review(w, app, source, folder):
             browser = w.panel_widgets[5].details
             def follow(prefix):
                 for y in range(4, browser.viewport().height(), 4):
-                    point = QPoint(12, y)
+                    point = QPoint(32, y)
                     if browser.anchorAt(point).startswith(prefix):
                         QTest.mouseClick(browser.viewport(), Qt.LeftButton, pos=point)
                         QTest.qWait(200)

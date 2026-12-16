@@ -183,6 +183,10 @@ def resolve_pick(document, pick):
     return shape
 
 
+class FaceMiss(ValueError):
+    """Display tolerance selected a face without an exact point."""
+
+
 def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_point=None):
     """Resolve a half ray to exact CAD geometry in original assembly space.
 
@@ -261,7 +265,7 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
         if accept_point is not None:
             hits = [i for i in hits if accept_point(tuple(intersection.Pnt(i).Coord()))]
         if not hits:
-            raise ValueError("射线没有命中所选修剪 CAD 面；请重新选择")
+            raise FaceMiss("射线没有命中所选修剪 CAD 面；请重新选择")
         exact = intersection.Pnt(hits[0])
     if kind == "vertex" and accept_point is not None and not accept_point(tuple(exact.Coord())):
         raise ValueError("射线定位的 CAD 点在当前剖切下不可见；请重新选择")

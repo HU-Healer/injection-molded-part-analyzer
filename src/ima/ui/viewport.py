@@ -33,6 +33,7 @@ from ima.ui.model_appearance import ModelAppearance
 class CadViewport(QWidget):
     selected = Signal(str, int)
     geometry_selected = Signal(object)
+    measurement_hint = Signal(str)
     error = Signal(str)
     initialized = Signal()
     display_scale_changed = Signal()
@@ -579,7 +580,10 @@ class CadViewport(QWidget):
                             if not self.tool_selection:
                                 self.selected.emit(body_id, pick.index if pick.kind == 'face' else 0)
                         except (ValueError, RuntimeError) as error:
-                            self.error.emit(str(error))
+                            if getattr(self, 'smart_distance', False):
+                                self.measurement_hint.emit('没有选准，请移到可见面内或高亮的边、顶点再点一次')
+                            else:
+                                self.error.emit(str(error))
                         break
         self._press = None
 

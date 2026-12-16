@@ -22,7 +22,7 @@ QFrame#viewerCard QPushButton { padding:4px 7px; min-height:18px; }
 QFrame#viewerCard QComboBox { padding:3px; }
 QFrame#viewerCard QDoubleSpinBox { border:1px solid #bccbd7; padding:3px; background:white; }
 QFrame#viewerCard QTextBrowser { background:#f4f8fb; border:1px solid #d9e4ec; border-radius:4px; font-size:12px; }
-QFrame#viewerMeasureControls { background:#f7f9fc; border:0; }
+QFrame#viewerMeasureControls { background:#dfedfc; border:0; border-left:4px solid #0769b5; }
 QFrame#viewerMeasureControls QPushButton { padding:2px 5px; min-height:20px; }
 QFrame#viewerMeasureControls QComboBox { padding:2px; min-height:20px; }
 QFrame#viewerMeasureControls QLabel { background:transparent; padding:0; }
@@ -215,12 +215,13 @@ class ViewerToolsOverlay(QObject):
         self.measure_button.setToolTip('开始测量或重新开始当前工具')
         self.cancel_measure_button = QPushButton('停止')
         self.cancel_measure_button.setToolTip('停止选择；保留已经确认的记录')
-        self.clear_measure_button = QPushButton('清空')
+        self.clear_measure_button = QPushButton('全部清除')
+        self.clear_measure_button.setStyleSheet('QPushButton {color:#992b20; background:#fff2ee; border:1px solid #e9b7ac;}')
         for button in (self.measure_button, self.cancel_measure_button, self.clear_measure_button):
             row.addWidget(button)
         self.confirm_measure_button = QPushButton('确认')
         self.confirm_measure_button.setToolTip('确认此测量，保存为一条记录')
-        self.retry_measure_button = QPushButton('重选')
+        self.retry_measure_button = QPushButton('清除当前')
         row.addWidget(self.confirm_measure_button)
         row.addWidget(self.retry_measure_button)
         self.details_button = QPushButton('记录 ▸')
@@ -302,10 +303,17 @@ class ViewerToolsOverlay(QObject):
             widget.setMaximumWidth(120 if inline else 16777215)
         self.candidate_combo.setMaximumWidth(160 if inline else 220)
         self.candidate_combo.setSizePolicy(QSizePolicy.Minimum if inline else QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.clear_measure_button.setVisible(not inline)
-        self.measure_button.setVisible(not inline or not (self._measurement_ready or self._measurement_computing))
+        smart = self.measure_tool_combo.currentData() == 'smart_distance'
+        self.measure_tool_combo.setVisible(not smart)
+        self.clear_measure_button.setVisible(not inline or smart)
+        self.measure_button.setVisible(not smart and (not inline or not (self._measurement_ready or self._measurement_computing)))
         for widget in (self.selection_kind_combo, self.reference_combo):
-            widget.setVisible(not inline or not (self._measurement_ready or self._measurement_computing))
+            widget.setVisible(not smart and (not inline or not (self._measurement_ready or self._measurement_computing)))
+        if smart:
+            self.candidate_combo.setMaximumWidth(180 if inline else 310)
+            self.candidate_combo.setMinimumWidth(145 if inline else 240)
+        else:
+            self.candidate_combo.setMinimumWidth(90)
 
     def set_measurement_details(self, expanded):
         self._measurement_details = bool(expanded)

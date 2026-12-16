@@ -17,7 +17,12 @@ class MeasurementChoice:
 def explicit_choice(document, tool, picks, reference='finite', label=None, order=None):
     original = tuple(picks)
     order = tuple(range(len(original))) if order is None else tuple(order)
-    results = tuple(measure(document, tool, [original[index] for index in order], reference=reference))
+    ordered = [original[index] for index in order]
+    if tool in ('center_face', 'maximum_distance'):
+        from ima.cad.distance_extremes import extra_distance
+        results = tuple(extra_distance(document, tool, ordered))
+    else:
+        results = tuple(measure(document, tool, ordered, reference=reference))
     label = label or results[0].label
     if order != tuple(range(len(original))):
         role = '→'.join(str(index + 1) for index in order)
@@ -71,7 +76,11 @@ def smart_choices(document, group, picks):
                 offer(tool, 'support', '延伸支承直线 / 平面的距离', order)
         if not proposals:
             offer('distance', 'finite', '有限CAD形状集合的最短距离')
-        offer('point_distance', 'finite', '两次确切点击位置的点到点距离')
+        if set(kinds) <= {'face','edge','point','vertex'} and not set(kinds) <= points:
+            offer('maximum_distance', 'finite', '最长距离')
+        if set(kinds) == {'edge', 'face'}:
+            offer('center_face', 'finite', '圆心到面', (kinds.index('edge'), kinds.index('face')))
+        offer('point_distance', 'finite', '点击点间距')
         if kinds == ('edge', 'edge'):
             offer('center_distance', 'finite', '两个圆 / 圆弧的三维圆心距')
         for order in ((0, 1), (1, 0)):

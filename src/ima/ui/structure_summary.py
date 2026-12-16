@@ -34,22 +34,38 @@ def structure_summary(body, expanded=''):
         if tr and t and tr > .6*t+1e-10:
             flag('筋偏厚', '根部堆料可能导致外观面缩印。核对能否减薄。', mm(tr)+' mm')
         elif tr and t and tr < .4*t-1e-10:
-            flag('筋偏薄', '检查末端能否充满。', mm(tr))
+            flag('筋偏薄', '检查末端能否充满。', mm(tr)+' mm')
         if h and limit and h > limit+1e-10:
-            flag('筋高需确认', '先确认是否为隔板，再核对筋高方向。若确实偏高，考虑降低或分段。', f'{mm(h)} mm（参考上限 {mm(limit)} mm）')
+            flag('筋高需确认', '先排除隔板。筋位偏高时，可考虑降低或分段。', f'{mm(h)} mm（参考上限 {mm(limit)} mm）')
         if not (tr and t and h and limit):
             flag('缺少尺寸', '先测量根部和主壁厚。', '待测')
-    html = [f'<h3>建议复核 {len(rows)} 处筋位</h3>', f'找到 {ribs} 处筋位、{len(bosses)} 处柱位。点编号定位，数值单位为 mm。']
+    def card(bg, accent, title, text):
+        return (f'<table width="100%" cellspacing="0" cellpadding="10" bgcolor="{bg}"><tr>'
+                f'<td><span style="color:{accent};font-size:16px"><b>{title}</b></span>'
+                f'<p style="margin-top:6px;margin-bottom:0;color:#314860">{text}</p></td>'
+                '</tr></table><div style="font-size:6px">&nbsp;</div>')
+
+    info = f'筋位 {ribs} 处　·　柱位 {len(bosses)} 处　·　候选待核对'
     if t:
-        state = '已确认' if body.settings.nominal_confirmed else '估算，需核对局部壁厚'
-        html.append(f'<p>主壁厚 {mm(t)} mm（{state}）<br>筋厚参考 {mm(.4*t)}–{mm(.6*t)} mm</p>')
-    html.append('同一处可能有多项提示。请先确认类型和根部尺寸。')
+        state = '已确认' if body.settings.nominal_confirmed else '估算，需核对'
+        info += f'<br>主壁厚 <b>{mm(t)} mm</b>（{state}）<br>筋厚参考 <b>{mm(.4*t)}–{mm(.6*t)} mm</b>'
+    html = [card('#deedff', '#114e94', f'建议复核 {len(rows)} 处筋位', info)]
+    height = 'Covestro 第 26 页，筋厚的 3 倍' if branch == '3tr' else 'Eastman，主壁厚的 3 倍'
+    back = '<a href="summary">‹ 返回检查建议</a><br><br>'
+    if expanded == 'rules':
+        return back + card('#deedff', '#114e94', '参考依据 · R-02 / R-03',
+            f'Protolabs 筋厚为主壁厚的 40%–60%。<br>筋高参考 {height}。<br>实际需结合树脂和成型条件。')
+
     def section(key, title, suggestion, links):
+        palette = {'柱壁厚度': ('#e0f5f0', '#006758'), '筋高需确认': ('#eeeaff', '#59399b'),
+                   '缺少尺寸': ('#eef1f5', '#465367')}
+        colors = palette.get(title, ('#fff0dc', '#994509'))
+        heading = f'{title}　·　{len(links)} 处'
         if expanded == key:
-            return f'<a href="summary">‹ 返回检查建议</a><h3>{title}</h3>{suggestion}<p>' + '</p><p>'.join(links) + '</p>'
-        html.append(f'<h3>{title} · {len(links)} 处</h3>{suggestion}<p>{links[0]}</p>')
-        if len(links) > 1:
-            html.append(f'<a href="group:{key}">查看全部 {len(links)} 处 ›</a>')
+            return back + card(*colors, heading, suggestion) + '<p>' + '</p><p>'.join(links) + '</p>'
+        more = f'<a href="group:{key}">查看全部 {len(links)} 处 ›</a>' if len(links) > 1 else links[0]
+        html.append(card(*colors, heading, f'{suggestion}<p style="margin-top:8px">{more}</p>'))
+
     for j, ((title, suggestion), links) in enumerate(sorted(groups.items())):
         detail = section(str(j), title, suggestion, links)
         if detail:
@@ -60,6 +76,5 @@ def structure_summary(body, expanded=''):
         detail = section('boss', '柱壁厚度', '检查柱根是否堆料。螺钉强度需另算。', bosses)
         if detail:
             return detail
-    height = 'Covestro 第 26 页，筋厚的 3 倍' if branch == '3tr' else 'Eastman，主壁厚的 3 倍'
-    html.append(f'<p>参考 R-02 / R-03 · Protolabs 筋厚为主壁厚的 40%–60%。筋高参考 {height}。实际需结合树脂和成型条件。</p>')
-    return ''.join(html)+'<a href="details">查看采样和计算明细</a>'
+    return ''.join(html) + ('<span style="color:#50627a">同一处可有多项提示，请核对类型和尺寸。</span>'
+                            '<p><a href="group:rules">参考依据</a>　 |　 <a href="details">查看采样和计算明细</a></p>')

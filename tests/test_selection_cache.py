@@ -104,8 +104,8 @@ def test_ray_and_smart_candidates_share_only_successful_native_point_proofs(monk
     b = pick_from_ray(doc, 'synthetic', 'face', top, (2, 3, 5), (0, 0, -1))
     choices = smart_choices(doc, 'distance', [a, b])
     assert [(item.tool, item.reference) for item in choices] == [
-        ('face_face', 'finite'), ('face_face', 'support'), ('point_distance', 'finite')]
-    assert all(item.results[0].value == pytest.approx(2) for item in choices)
+        ('face_face', 'finite'), ('face_face', 'support'), ('maximum_distance', 'finite'), ('point_distance', 'finite')]
+    assert [item.results[0].value for item in choices] == pytest.approx([2, 2, 168**.5, 2])
     assert counts['bounds'] == 1
     assert counts['selection_extrema'] == 2
     assert counts['reference_extrema'] == 1

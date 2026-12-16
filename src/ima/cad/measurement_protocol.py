@@ -13,7 +13,10 @@ from ima.cad.selection import GeometryPick
 from ima.ui.view_tools.measurement_catalog import GEOMETRY, POINTS, TOOLS
 
 
+_FINITE = ('point', 'vertex', 'edge', 'face')
 _DERIVED = {
+    'maximum_distance': ((_FINITE, _FINITE), ('finite',)),
+    'center_face': ((('edge',), ('face',)), ('finite',)),
     'edge_length': ((('edge',),), ('finite',)),
     'wire_perimeter': ((('wire',),), ('finite',)),
     'face_outer_perimeter': ((('face',),), ('finite',)),
@@ -21,7 +24,7 @@ _DERIVED = {
     'axis_axis': ((('face', 'edge'), ('face', 'edge')), ('support',)),
 }
 _ANGLES = {'angle', 'point_angle', 'line_angle', 'face_angle', 'line_plane_angle'}
-_PATH_REQUIRED = {'distance', 'point_distance', 'point_line', 'point_face', 'line_line',
+_PATH_REQUIRED = {'maximum_distance', 'center_face', 'distance', 'point_distance', 'point_line', 'point_face', 'line_line',
                   'line_face', 'face_face', 'center_distance', 'axis_point', 'axis_line',
                   'axis_face', 'axis_axis', 'radius', 'diameter'}
 
