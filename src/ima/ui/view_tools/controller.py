@@ -190,6 +190,8 @@ class ViewToolsController(QObject):
 
     def normal_selection_changed(self, *_):
         self.cancel_selection()
+        if self.window.current_body:
+            self.window._body_summary(self.window.current_body)
         if self.active_tool == 'properties':
             self.close_panel()
 

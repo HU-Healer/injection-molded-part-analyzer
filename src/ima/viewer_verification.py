@@ -195,9 +195,22 @@ class _ViewerChecks:
         self.picks = []
         self.viewport.geometry_selected.connect(self.picks.append)
 
+    def click_tool(self, name):
+        button = self.panel.buttons[name]
+        if button.isVisible():
+            _click(button)
+            return
+        overflow = self.panel.toolbar_overflow_button
+        _require(overflow.isVisible() and overflow.isEnabled(), 'More tools unavailable')
+        menu = overflow.menu()
+        menu.aboutToShow.emit()
+        action = next(a for a in menu.actions() if a.data() == name)
+        _require(action.isEnabled(), f'{name} menu action unavailable')
+        action.trigger()
+
     def open_tool(self, name):
         if self.tools.active_tool != name or not self.panel.card.isVisible():
-            _click(self.panel.buttons[name])
+            self.click_tool(name)
         _require(self.tools.active_tool == name and self.panel.card.isVisible(), f'{name} panel did not open')
 
     def start_measurement(self, tool, kind):
@@ -280,7 +293,7 @@ class _ViewerChecks:
         before = camera.Center().Coord(), camera.Scale(), camera.Direction().Coord(), camera.Up().Coord()
         for orthographic in (False, True):
             if camera.IsOrthographic() != orthographic:
-                _click(self.panel.buttons['projection'])
+                self.click_tool('projection')
             _require(camera.IsOrthographic() == orthographic, 'Projection button did not change camera type')
             after = camera.Center().Coord(), camera.Scale(), camera.Direction().Coord(), camera.Up().Coord()
             for actual, expected in zip(after, before):

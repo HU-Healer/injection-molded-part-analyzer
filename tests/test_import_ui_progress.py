@@ -51,6 +51,9 @@ def test_visible_real_progress_finishes_only_after_scene_and_controls_work(qt_ap
         assert events[-1].percent == 100
         assert [e.percent for e in events] == sorted(e.percent for e in events)
         assert window.document is window.viewport.document
+        compute = window.document._runtime_measurement_process
+        assert compute.process is None and compute.manifest.is_file()
+        assert not window.dirty and window.start_page.isHidden()
         assert window.import_button.isEnabled() and window.object_tree.isEnabled()
         assert len(ticks) >= 3
         assert max(ticks) < 0.25

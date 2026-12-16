@@ -23,6 +23,7 @@ from ima.ui.theme import STYLE
 from ima import __version__
 from ima.ui.app_identity import application_icon
 from ima.ui.workspace_layout import WorkspaceLayout
+from ima.ui.preview_start import PreviewStart, dropped_model
 
 
 class MainWindow(QMainWindow):
@@ -72,27 +73,37 @@ class MainWindow(QMainWindow):
         self.viewer_toolbar_host.layout().addWidget(self.style_combo)
         self.statusBar().setFixedHeight(22)
         self.statusBar().setSizeGripEnabled(False)
-        self.statusBar().showMessage("准备就绪 · 本地几何与工程参考 · 内部 mm / N / MPa")
+        self.start_page = PreviewStart(self)
+        self.setAcceptDrops(True)
+        self.workspace.changed.connect(self._refresh_preview)
+        self._refresh_preview()
+        self.statusBar().showMessage("本地文件   ·   STEP / STP / IMA-PROJECT")
 
     def _build(self):
         toolbar = QToolBar()
+        self.project_toolbar = toolbar
         toolbar.setObjectName('projectToolbar')
-        toolbar.setStyleSheet('QToolBar#projectToolbar { padding:1px 4px; spacing:4px; } QToolBar#projectToolbar QPushButton { padding:2px 6px; min-height:20px; } QToolBar#projectToolbar QComboBox { padding:2px; min-height:20px; }')
-        toolbar.setFixedHeight(30)
+        toolbar.setStyleSheet("""
+            QToolBar#projectToolbar { padding:4px 8px; spacing:6px; }
+            QToolBar#projectToolbar QPushButton { padding:3px 9px; min-height:20px; }
+            QToolBar#projectToolbar QComboBox { padding:3px 6px; min-height:20px; }
+        """)
+        toolbar.setFixedHeight(38)
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
         self.title_label = QLabel("  ◇  注塑零件分析工具    ", self)
         self.title_label.hide()
         self.title_label.setObjectName("title")
         self.title_label.setMaximumWidth(440)
-        self.import_button = self._tool_button(toolbar, "导入 STEP", self.import_dialog)
+        self.import_button = self._tool_button(toolbar, "打开 STEP", self.import_dialog)
+        self.import_button.setObjectName("primary")
         self.open_button = self._tool_button(toolbar, "打开项目", self.open_dialog)
         self.save_button = self._tool_button(toolbar, "保存项目", self.save_dialog)
-        self.objects_button = self._tool_button(toolbar, '对象', lambda: self.workspace.set_objects_visible(self.objects_button.isChecked()))
+        self.objects_button = self._tool_button(toolbar, '零件列表', lambda: self.workspace.set_objects_visible(self.objects_button.isChecked()))
         self.objects_button.setCheckable(True)
         self.workspace_combo = QComboBox()
-        self.workspace_combo.addItem('模型预览', 'preview')
-        self.workspace_combo.addItem('工程分析', 'engineering')
+        self.workspace_combo.addItem('三维看图', 'preview')
+        self.workspace_combo.addItem('工程分析（高级）', 'engineering')
         self.workspace_combo.currentIndexChanged.connect(lambda: self.workspace.set_mode(self.workspace_combo.currentData()))
         toolbar.addWidget(self.workspace_combo)
         self.issues_button = self._tool_button(toolbar, '问题', lambda: self.workspace.set_issues_visible(self.issues_button.isChecked()))
@@ -133,7 +144,7 @@ class MainWindow(QMainWindow):
         objects_layout = QVBoxLayout(self.object_tree_host)
         objects_layout.setContentsMargins(0, 0, 0, 0)
         object_actions = QHBoxLayout()
-        for label, command in [('隔离当前', self.isolate), ('显示全部', self.show_all)]:
+        for label, command in [('只看当前', self.isolate), ('显示全部', self.show_all)]:
             button = QPushButton(label)
             button.clicked.connect(command)
             object_actions.addWidget(button)
@@ -149,7 +160,7 @@ class MainWindow(QMainWindow):
         view_tools.setContentsMargins(0, 0, 0, 0)
         view_tools.setSpacing(3)
         self.selection_combo = QComboBox()
-        self.selection_combo.addItem("选实体", "body")
+        self.selection_combo.addItem("选零件", "body")
         self.selection_combo.addItem("选面 / 孔壁", "face")
         self.style_combo = QComboBox()
         self.style_combo.addItem("清晰灰色", "clear")
@@ -158,8 +169,13 @@ class MainWindow(QMainWindow):
         self.viewer_context_host = QWidget()
         view_layout.addWidget(self.viewer_context_host)
         self.viewer_context_host.hide()
-        self.selection_label = QLabel("   空项目 · 请导入 STEP")
+        self.selection_label = QLabel()
         self.selection_label.setObjectName("muted")
+        self.selection_label.setTextFormat(Qt.PlainText)
+        self.selection_label.setMinimumWidth(0)
+        self.selection_label.setSizePolicy(self.selection_label.sizePolicy().Policy.Ignored,
+                                           self.selection_label.sizePolicy().Policy.Preferred)
+        self.statusBar().addWidget(self.selection_label, 1)
         self.selection_label.hide()
         self.viewport = CadViewport()
         view_layout.addWidget(self.viewport, 1)
@@ -217,6 +233,36 @@ class MainWindow(QMainWindow):
         escape.setShortcut(QKeySequence("Esc"))
         escape.triggered.connect(self._escape_tools)
         self.addAction(escape)
+        open_step = QAction(self)
+        open_step.setShortcut(QKeySequence.Open)
+        open_step.triggered.connect(self.import_button.click)
+        self.addAction(open_step)
+
+    def _refresh_preview(self):
+        loaded = self.document is not None
+        engineering = self.workspace.mode == 'engineering'
+        self.start_page.setVisible(not loaded)
+        self.start_page.setEnabled(not self.importer.busy)
+        self.project_toolbar.setVisible(loaded)
+        self.viewer_toolbar_host.setVisible(loaded)
+        self.selection_label.setVisible(loaded)
+        self.workspace._visible(self.issues_button, engineering)
+        self.object_tree.setColumnHidden(2, not engineering)
+        self.object_tree.headerItem().setText(0, '对象 / 范围' if engineering else '零件名称')
+        if loaded:
+            self.objects_button.setText(f'零件列表 ({len(self.document.project.bodies)})')
+
+    def dragEnterEvent(self, event):
+        if not self.runner.busy and not self.importer.busy and dropped_model(event.mimeData()):
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event):
+        path = dropped_model(event.mimeData())
+        if path and not self.runner.busy and not self.importer.busy:
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+            self.load_path(path)
 
     def _tool_button(self, toolbar, label, command):
         button = QPushButton(label)
@@ -277,13 +323,17 @@ class MainWindow(QMainWindow):
         self.title_label.setToolTip(document.project.source_name)
         self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版 · {document.project.source_name}")
         self._update_analyze_label()
-        self.dirty = self.pending_action != "open"
+        self.dirty = self.pending_action not in ("open", "import")
         if self.pending_action == "open":
             self.project_path = self.pending_path
         elif self.pending_action == "import":
             self.project_path = None
         self.pending_action = self.pending_path = None
-        self.statusBar().showMessage(f"{len(document.project.bodies)} 个对象；源单位 {', '.join(document.project.source_units)}，已归一化 mm。" + " ".join(document.project.diagnostics[:1]))
+        self._refresh_preview()
+        self.statusBar().clearMessage()
+        self.statusBar().setToolTip('\n'.join(document.project.diagnostics))
+        if document.project.diagnostics and not document.project.diagnostics[0].startswith("尺寸基准："):
+            self.statusBar().showMessage(document.project.diagnostics[0], 8000)
 
     def select_body(self, body_id):
         if self.pick_mode and self.pick_body_id != body_id:
@@ -303,8 +353,14 @@ class MainWindow(QMainWindow):
                 panel.set_body(body, geometry)
         if self.panels.currentIndex() == 4:
             self.viewport.show_loads(body)
-        self.selection_label.setText(f"   {body.name} · {KIND[body.kind]} · {'需重算' if body.stale else '已分析' if body.thickness else '未分析'}")
+        self._body_summary(body)
         self.view_tools.current_body_changed()
+
+    def _body_summary(self, body):
+        dims = " × ".join(f"{d:.2f}" for d in body.dimensions)
+        size = f"    外形约 {dims} mm" if dims else ""
+        self.selection_label.setText(f"   {KIND[body.kind]}{size}    {body.name}")
+        self.selection_label.setToolTip(f'{body.name}\n外形尺寸按装配坐标 X、Y、Z 方向计算')
 
     def select_feature(self, body_id, feature_id):
         self.select_body(body_id)
@@ -318,6 +374,8 @@ class MainWindow(QMainWindow):
 
     def _visible(self, body_id, visible):
         body = next(b for b in self.document.project.bodies if b.id == body_id)
+        if body.visible == visible:
+            return
         body.visible = visible
         self.viewport.set_visible(body_id, visible)
         self.dirty = True
@@ -407,7 +465,9 @@ class MainWindow(QMainWindow):
         if face_id:
             info = face_info(self.document.geometries[body_id], face_id)
             self.panel_widgets[0].show_face(info)
-            self.selection_label.setText(f"   {self.current_body.name} / F{face_id} · {info['type']} · {info['area_mm2']:.3f} mm²")
+            self.selection_label.setText(f"   面 {face_id}    面积 {info['area_mm2']:.3f} mm²    {self.current_body.name}")
+        elif self.current_body:
+            self._body_summary(self.current_body)
 
     def complete_pick(self):
         if not self.pick_mode or not self.picked_faces:
@@ -480,7 +540,8 @@ class MainWindow(QMainWindow):
         is_project = str(path).lower().endswith(".ima-project")
         self.pending_action = "open" if is_project else "import"
         self.pending_path = str(path)
-        self.end_pick()
+        if self.pick_mode:
+            self.end_pick()
         self.import_view_fit.cancel()
         self.import_progress.start(path)
         from ima.cad.session_import_cache import cache_hint
@@ -572,10 +633,17 @@ class MainWindow(QMainWindow):
 
     def _busy(self, busy):
         busy = self.runner.busy or self.importer.busy
+        if self.document is None:
+            # No editable panels or active viewer tools on the start page.
+            self.import_button.setEnabled(not busy)
+            self._refresh_preview()
+            self.task_busy_changed.emit(busy)
+            return
         for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree, self.style_combo, self.selection_combo):
             widget.setEnabled(not busy)
         self.workspace._visible(self.cancel_button, busy)
         self.view_tools.set_busy(busy)
+        self._refresh_preview()
         if not busy:
             self._update_analyze_label()
         self.task_busy_changed.emit(busy)
@@ -585,7 +653,7 @@ class MainWindow(QMainWindow):
             self.viewport.preparation.cancel()
             self.import_progress.cancel("导入已取消，保留原项目与保存位置")
         self.pending_action = self.pending_path = None
-        self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置")
+        self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置", 5000)
 
     def show_error(self, text):
         self.pending_action = self.pending_path = None

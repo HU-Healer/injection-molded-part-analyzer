@@ -157,7 +157,9 @@ class ImportController(QObject):
             if self.prepare_measurements:
                 from ima.tasks.measurement_process import MeasurementProcess
                 self._pending_measurements = MeasurementProcess(self)
-                self._pending_measurements.start(self.directory / 'geometry' / 'manifest.json')
+                # The first exact measurement starts its worker via request().
+                # Browsing a STEP file only needs the display cache.
+                self._pending_measurements.manifest = self.directory / 'geometry' / 'manifest.json'
             self.loader.start(lambda cancel, progress: load_display_cache(self.directory / "geometry" / "manifest.json", cancel=cancel, progress=progress))
 
     def _process_error(self, error):

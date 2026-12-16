@@ -2,7 +2,7 @@
 from pathlib import Path
 
 
-def create_demo(path):
+def create_demo(path, *, shell_only=False):
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
@@ -33,7 +33,10 @@ def create_demo(path):
     tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
     root = tool.NewShape()
     TDataStd_Name.Set_s(root, TCollection_ExtendedString("合成教学装配 / Synthetic example", True))
-    for name, shape in (("壳体（合成教学样件）", shell), ("盖板（合成教学样件）", cover), ("参考平面（无物理厚度）", plane)):
+    parts = [("壳体（合成教学样件）", shell)]
+    if not shell_only:
+        parts.extend([("盖板（合成教学样件）", cover), ("参考平面（无物理厚度）", plane)])
+    for name, shape in parts:
         part = tool.AddShape(shape, False)
         TDataStd_Name.Set_s(part, TCollection_ExtendedString(name, True))
         component = tool.AddComponent(root, part, TopLoc_Location())

@@ -81,23 +81,30 @@ class ViewerToolsOverlay(QObject):
         layout.setContentsMargins(3, 1, 3, 1)
         layout.setSpacing(1)
         self.buttons = {}
-        for name, title in (('fit', '适合'), ('iso', '等轴'), ('projection', '正交'),
-                            ('measure', '测量'), ('bbox', '包围盒'), ('appearance', '外观'),
-                            ('properties', '属性'), ('explode', '爆炸'), ('section', '剖切')):
+        for name, title, hint in (
+                ('fit', '完整显示', '将可见零件居中并缩放到窗口大小'),
+                ('iso', '初始视角', '恢复正等轴视图'),
+                ('measure', '测量', '测距离、长度、孔径和角度'),
+                ('section', '剖切', '切开视图，查看内部结构'),
+                ('bbox', '外形尺寸', '查看沿 X、Y、Z 方向的包围盒尺寸'),
+                ('explode', '爆炸视图', '将装配中的零件分开显示'),
+                ('properties', '模型属性', '查看面积、体积和模型信息'),
+                ('appearance', '外观', '调整透明度和边线'),
+                ('projection', '正交', '切换正交与透视投影')):
             button = QToolButton()
             button.setText(title)
             button.setIcon(tool_icon(name))
             button.setIconSize(QSize(20, 20))
             button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
             button.setCheckable(name in {'measure', 'properties', 'explode', 'section', 'projection', 'bbox', 'appearance'})
-            button.setToolTip(title)
+            button.setToolTip(f'{title} · {hint}')
             button.clicked.connect(lambda checked=False, key=name: self.tool_requested.emit(key))
             layout.addWidget(button, 1)
             self.buttons[name] = button
         self.toolbar_overflow_button = QToolButton()
-        self.toolbar_overflow_button.setText('⋯')
+        self.toolbar_overflow_button.setText('更多')
         self.toolbar_overflow_button.setToolTip('更多查看工具')
-        self.toolbar_overflow_button.setFixedWidth(28)
+        self.toolbar_overflow_button.setFixedWidth(60)
         self.toolbar_overflow_button.setPopupMode(QToolButton.InstantPopup)
         self.toolbar_overflow_menu = QMenu(self.toolbar_overflow_button)
         self.toolbar_overflow_button.setMenu(self.toolbar_overflow_menu)
@@ -451,15 +458,14 @@ class ViewerToolsOverlay(QObject):
         self.card.raise_()
 
     def _style_toolbar(self):
-        style = Qt.ToolButtonIconOnly if self.toolbar.width() < 660 else Qt.ToolButtonTextBesideIcon
+        style = Qt.ToolButtonIconOnly if self.toolbar.width() < 380 else Qt.ToolButtonTextBesideIcon
         for button in self.buttons.values():
             button.setToolButtonStyle(style)
-        shown = set(self.buttons)
-        available = self.toolbar.width() - 8
-        total = sum(button.sizeHint().width() + 1 for button in self.buttons.values())
+        shown = {'fit', 'iso', 'measure', 'section', 'bbox'}
+        available = self.toolbar.width() - 9 - self.toolbar_overflow_button.width()
+        total = sum(self.buttons[name].sizeHint().width() + 1 for name in shown)
         if total > available:
-            total += 29
-            for name in ('bbox', 'appearance', 'properties', 'explode', 'section', 'projection', 'iso', 'fit'):
+            for name in ('bbox', 'iso', 'section', 'fit'):
                 if total <= available:
                     break
                 shown.remove(name)
@@ -474,7 +480,8 @@ class ViewerToolsOverlay(QObject):
         self.toolbar_overflow_menu.clear()
         for name in self._hidden_toolbar_tools:
             button = self.buttons[name]
-            action = self.toolbar_overflow_menu.addAction(button.icon(), button.text())
+            label = button.text() if name != 'projection' else ('切换到正交' if button.isChecked() else '切换到透视')
+            action = self.toolbar_overflow_menu.addAction(button.icon(), label)
             action.setData(name)
             action.setCheckable(button.isCheckable())
             action.setChecked(button.isChecked())
