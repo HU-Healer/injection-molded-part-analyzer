@@ -366,14 +366,20 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
         common = adjacent[a.id] & adjacent[b.id]
         if not common:
             continue
-        if min(a.area,b.area) < .5 * max(a.area,b.area) or exterior(a) or exterior(b):
+        if exterior(a) or exterior(b):
             continue
         u, v = a.tangent, _axis(_cross(n, a.tangent))
         spans = []
         for axis in (u, v):
             x, y = _span(a.points, axis), _span(b.points, axis)
             spans.append((max(x[0], y[0]), min(x[1], y[1])))
-        if min(map(_width, spans)) < 2.4 * t:
+        narrow, long = sorted(map(_width, spans))
+        overlap = narrow * long
+        if narrow < 1.5*t or (narrow < 2.4*t and long < 7*t):
+            continue
+        # A rib can end at a crossing on only one side. Require broad overlap
+        # of the smaller face before accepting an asymmetric pair.
+        if min(a.area,b.area) < .5 * max(a.area,b.area) and overlap < .85 * min(a.area,b.area):
             continue
         # Require actual material between both side faces, clear space outside,
         # and a wider supporting wall at one end of the shared section.
@@ -393,7 +399,7 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
                         continue
                     if all(inside(nc, root - sign*t*.25) for nc in (bottom-.15*t, middle, top+.15*t)):
                         valid.append(wc)
-                if len(valid) >= 2:
+                if len(valid) >= (3 if narrow < 2.4*t else 2):
                     ok = True
                     break
             if ok:

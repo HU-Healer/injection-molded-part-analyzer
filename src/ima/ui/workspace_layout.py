@@ -34,7 +34,7 @@ class WorkspaceLayout(QObject):
         window.panels.setVisible(engineering and self.parameters_visible and not window.review.mode)
         window.issue_container.setVisible(engineering and self.issue_count > 0 and self.issues_visible)
         self._visible(window.report_button, engineering)
-        self._visible(window.analyze_button, engineering)
+        self._visible(window.analyze_button, engineering or getattr(window, 'document', None) is not None)
         for widget, checked in ((window.objects_button, self.objects_visible),
                                 (window.issues_button, engineering and self.issue_count > 0 and self.issues_visible)):
             blocker = QSignalBlocker(widget)
@@ -54,7 +54,7 @@ class WorkspaceLayout(QObject):
             engineering = mode == 'engineering'
             self.objects_visible = engineering and self.window.width() >= 1000
             self.parameters_visible = engineering
-            self.issues_visible = engineering and self.issue_count > 0
+            self.issues_visible = False
         self._apply()
 
     def set_objects_visible(self, visible):
@@ -91,6 +91,4 @@ class WorkspaceLayout(QObject):
     def show_engineering_step(self, index):
         self.set_mode('engineering')
         self.set_parameters_visible(True)
-        if index == 5 and self.issue_count:
-            self.issues_visible = True
         self._apply()

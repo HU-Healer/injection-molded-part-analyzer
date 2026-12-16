@@ -107,9 +107,10 @@ class MainWindow(QMainWindow):
         self.workspace_combo.addItem('工程分析（高级）', 'engineering')
         self.workspace_combo.currentIndexChanged.connect(lambda: self.workspace.set_mode(self.workspace_combo.currentData()))
         toolbar.addWidget(self.workspace_combo)
-        self.review_button = self._tool_button(toolbar, "识别", lambda: self.review.start("review"))
+        self.review_button = self._tool_button(toolbar, "找筋位和柱", lambda: self.review.start("review"))
+        self.review_button.setToolTip('查找可能的筋位和 BOSS 柱，逐处确认类型。要看设计建议，请点结构检查。')
         self.draft_button = self._tool_button(toolbar, "拔模检查", lambda: self.review.start("draft"))
-        self.issues_button = self._tool_button(toolbar, '问题', lambda: self.workspace.set_issues_visible(self.issues_button.isChecked()))
+        self.issues_button = self._tool_button(toolbar, '检查明细', lambda: self.workspace.set_issues_visible(self.issues_button.isChecked()))
         self.issues_button.setCheckable(True)
         stretch = QWidget()
         stretch.setSizePolicy(stretch.sizePolicy().Policy.Expanding, stretch.sizePolicy().Policy.Preferred)
@@ -128,7 +129,9 @@ class MainWindow(QMainWindow):
         nav.setContentsMargins(8, 3, 8, 3)
         self.step_buttons = []
         for index, label in enumerate(("模型与实体", "材料与工况", "出模方向", "特征确认", "载荷与约束", "分析结果")):
-            button = QPushButton(f"{index + 1}  {label}")
+            button = QPushButton('5  检查建议' if index == 5 else f"{index + 1}  {label}")
+            if index == 4:
+                button.hide()
             button.setCheckable(True)
             button.setAutoExclusive(True)
             button.clicked.connect(lambda checked, i=index: self.set_step(i))
@@ -303,6 +306,8 @@ class MainWindow(QMainWindow):
         self.panel_widgets[2].choose.clicked.connect(self._choose_direction)
         self.panel_widgets[2].inspect.clicked.connect(lambda: self.review.start('draft'))
         self.panel_widgets[3].feature_selected.connect(self._feature_highlight)
+        self.panel_widgets[5].locate_feature.connect(self._locate_structure)
+        self.panel_widgets[5].loads.clicked.connect(lambda: self.set_step(4))
         self.panel_widgets[5].locate_minimum.connect(self.locate_minimum)
         self.finish_pick.clicked.connect(self.complete_pick)
         self.cancel_pick.clicked.connect(self.end_pick)
@@ -389,6 +394,34 @@ class MainWindow(QMainWindow):
         self.set_step(3)
         self.panel_widgets[3].select_feature(feature_id)
 
+    def _locate_structure(self, feature):
+        body = self.current_body
+        if not body or not body.visible:
+            self.statusBar().showMessage('请在零件列表中显示当前零件后再定位')
+            return
+        self._feature_highlight(feature)
+        v = self.viewport
+        point = feature.dimensions.get('center')
+        if feature.kind != 'rib' or not v.view or not point or not body.bbox:
+            return
+        from OCP.AIS import AIS_Shape
+        from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
+        from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+        from math import dist
+        center = [(a+b)/2 for a,b in zip(body.bbox[:3],body.bbox[3:])]
+        scale = max(dist(center, point), 1.)
+        direction = v.view.Camera().Direction().Coord()
+        v.standard_view(tuple(-d + .52*(c-p)/scale for d,c,p in zip(direction,center,point)))
+        for index in feature.face_ids:
+            outline = AIS_Shape(self.document.geometries[body.id].face(index))
+            outline.SetColor(Quantity_Color(.01,.22,1.,Quantity_TOC_RGB))
+            outline.SetWidth(3.)
+            outline.SetZLayer(Graphic3d_ZLayerId_Topmost)
+            v.context.Display(outline, 0, -1, False)
+            v._register_overlay(outline, body.id)
+        v.view.Redraw()
+        self.statusBar().showMessage('蓝色轮廓标出所选筋位，遮挡部分也显示轮廓。')
+
     def _feature_highlight(self, feature):
         body = self.current_body
         if body and body.visible:
@@ -437,7 +470,7 @@ class MainWindow(QMainWindow):
         stale = sum(b.stale for b in self.document.project.bodies)
         excluded = sum(not b.included for b in self.document.project.bodies)
         self.issue_label.setText(f"问题与待确认 · {self.issue_table.rowCount()} 条记录 · {stale} 个需重算 · {excluded} 个排除分析")
-        self.workspace.set_issue_count(self.issue_table.rowCount(), reveal=self.workspace.mode == 'engineering')
+        self.workspace.set_issue_count(self.issue_table.rowCount())
 
     def _issue_selected(self, row, column):
         finding = self.issue_table.item(row, 0).data(Qt.UserRole)
@@ -449,7 +482,8 @@ class MainWindow(QMainWindow):
 
     def _update_analyze_label(self):
         count = sum(b.included for b in self.document.project.bodies) if self.document else 0
-        self.analyze_button.setText(f"分析纳入 {count} 个对象")
+        self.analyze_button.setText('结构检查' if count == 1 else f'结构检查（{count} 件）')
+        self.analyze_button.setToolTip('检查壁厚、加强筋和柱位，给出修改建议。无需填写载荷。')
 
     def begin_pick(self, mode):
         if not self.current_body or self.runner.busy or self.importer.busy:
@@ -693,11 +727,14 @@ class MainWindow(QMainWindow):
                 self.show_error("尚无纳入分析的对象")
                 return
             self.end_pick()
+            self.view_tools.before_engineering_pick()
             self._analysis_start = time.perf_counter()
             doc = self.document
             analyze = self.service.analyze_preview if doc.preview_only else self.service.analyze
             self.runner.start(lambda cancel, progress: analyze(doc, ids, cancel, progress))
             self.set_step(5)
+            self.workspace.set_issues_visible(False)
+            self.panel_widgets[5].details.setPlainText('正在检查壁厚、筋位和柱位…')
 
     def _analysis_ready(self, document):
         from ima.features.draft_check import DraftReport

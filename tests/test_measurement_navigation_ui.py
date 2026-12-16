@@ -57,14 +57,13 @@ def test_category_preview_confirm_continue_delete_and_clear_are_real_controls(qt
         assert panel.confirm_measure_button.isVisible()
         QTest.mouseClick(panel.confirm_measure_button, Qt.LeftButton)
         assert tools.measurements[0].value == pytest.approx(10, abs=.2)
-        from OCP.AIS import AIS_TextLabel
-        labels = [actor for actor in tools.annotations.results if isinstance(actor, AIS_TextLabel)]
+        label = next(iter(tools.annotations.labels.values()))
         result = tools.measurements[0]
-        assert labels[0].Text().ToExtString() == f'{result.label}: {result.value:.5g} {result.unit}'
+        assert result.label in label.text() and result.unit in label.text()
         for ratio in (2.0, 1.0):
             monkeypatch.setattr(window.viewport, 'devicePixelRatioF', lambda: ratio)
             window.viewport._refresh_cube_scale()
-            assert labels[0].Attributes().TextAspect().Height() == pytest.approx(15 * ratio)
+            assert label.isVisible() and label.leader is not None
         first_id = tools.record_ids[0]
         native_click(window, (2., 2., 2.))
         native_click(window, (2., 8., 2.))

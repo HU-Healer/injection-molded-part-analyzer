@@ -12,7 +12,7 @@ class FeaturePanel(Panel):
     def __init__(self):
         super().__init__()
         self.list = QComboBox()
-        self.list.setPlaceholderText('请先点击上方「识别」')
+        self.list.setPlaceholderText('请先点击上方「找筋位和柱」')
         self.list.currentIndexChanged.connect(self._selected)
         self.form.addRow('当前特征', self.list)
         self.kind = self.combo("特征类型", [(v, k) for k, v in KIND.items() if k in {"boss", "rib", "snap", "lip", "groove", "other"}])

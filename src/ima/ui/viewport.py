@@ -279,7 +279,7 @@ class CadViewport(QWidget):
         self.selection_mode = mode
         if not self.context:
             return
-        edge_hover(self.context, self.render_style, mode == 'edge')
+        edge_hover(self.context, self.render_style, mode in ('edge', 'auto', 'point', 'vertex'))
         selection = self._selection_number()
         visible = {body.id for body in self.document.project.bodies if body.visible} if self.document else set()
         modes = tuple(AIS_Shape.SelectionMode_s(kind) for kind in (TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE)) if mode == 'auto' else (selection,)
@@ -518,10 +518,13 @@ class CadViewport(QWidget):
             self._last = x, y
         else:
             self.context.MoveTo(x, y, self.view, True)
-            if self.selection_mode == 'edge':
+            if self.selection_mode in ('edge', 'vertex', 'auto', 'point'):
                 owner = self.context.DetectedOwner() if self.context.HasDetected() else None
                 shape = owner.Shape() if isinstance(owner, StdSelect_BRepOwner) else None
-                self._edge_preview(shape if shape and shape.ShapeType() == TopAbs_EDGE else None)
+                if shape and shape.ShapeType() == TopAbs_FACE and self.selection_mode == 'point':
+                    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+                    shape = BRepBuilderAPI_MakeVertex(gp_Pnt(*self.view.ConvertWithProj(x,y)[:3])).Vertex()
+                self._edge_preview(shape if shape and shape.ShapeType() in (TopAbs_EDGE,TopAbs_VERTEX) else None)
 
     def leaveEvent(self, event):
         self._edge_preview(None)
@@ -539,6 +542,10 @@ class CadViewport(QWidget):
             actor = AIS_Shape(edge)
             actor.SetColor(Quantity_Color(1., .012, .06, Quantity_TOC_RGB))
             actor.SetWidth(5.)
+            if edge.ShapeType() == TopAbs_VERTEX:
+                from OCP.Prs3d import Prs3d_PointAspect
+                from OCP.Aspect import Aspect_TOM_BALL
+                actor.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, Quantity_Color(1.,.01,.06,Quantity_TOC_RGB), 9.))
             actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
             self.context.Display(actor, 0, -1, False)
             self.hover_edge = actor

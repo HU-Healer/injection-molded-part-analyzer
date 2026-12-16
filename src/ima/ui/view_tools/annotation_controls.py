@@ -9,6 +9,7 @@ class AnnotationControls(QObject):
     def __init__(self, viewport, overlay):
         super().__init__(viewport)
         self.viewport, self.overlay = viewport, overlay
+        self.annotations = None
         self.buttons = {}
         self.records = []
         self.enabled = True
@@ -73,12 +74,23 @@ class AnnotationControls(QObject):
                 continue
             x, y = viewport.view.Convert(*anchor)
             point = QPoint(round(x / ratio) + 10, round(y / ratio) - 24)
+            if self.annotations:
+                for actor, label in self.annotations.labels.items():
+                    if self.annotations._records.get(actor) == key:
+                        point = label.geometry().topRight() + QPoint(2, 0)
+                        break
             target = button.rect().translated(point)
             reserved = list(self.overlay.reserved_rects())
             cube = getattr(viewport, 'cube', None)
             if cube is not None and callable(getattr(cube, 'logical_rect', None)):
                 reserved.append(cube.logical_rect())
             blocked = any(rect.intersects(target) for rect in reserved)
+            if self.annotations and (blocked or not viewport.rect().contains(target)):
+                for candidate in (QPoint(12, viewport.height()//2), QPoint(viewport.width()-32, viewport.height()//2)):
+                    rect = button.rect().translated(candidate)
+                    if viewport.rect().contains(rect) and not any(r.intersects(rect) for r in reserved):
+                        point, target, blocked = candidate, rect, False
+                        break
             if blocked or not viewport.rect().contains(target):
                 button.hide()
                 continue
