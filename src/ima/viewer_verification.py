@@ -218,20 +218,24 @@ class _ViewerChecks:
         self.open_tool('measure')
         navigation = self.panel.measure_nav
         group = TOOLS[tool].group
-        if not navigation.scroll_area.isVisible():
-            _combo(self.panel.measure_tool_combo, tool)
-            _combo(self.panel.selection_kind_combo, kind)
-            _click(self.panel.measure_button)
-            _require(self.tools.measurement_tool == tool and self.viewport.tool_selection,
-                     f'{tool} did not enter compact viewer selection')
-            return
+        def choose(button, label):
+            if button.isVisible():
+                _click(button)
+            else:
+                menu = navigation.more_menu
+                action = next(a for a in menu.actions() if a.text() == label)
+                menu.popup(navigation.more_button.mapToGlobal(QPoint()))
+                QTest.qWait(40)
+                QTest.mouseClick(menu, Qt.LeftButton, pos=menu.actionGeometry(action).center())
         if navigation.current_group != group:
             if navigation.current_group is not None:
                 _click(navigation.back_button)
-            _click(navigation.group_buttons[group])
-        _click(navigation.tool_buttons[tool])
-        _combo(self.panel.selection_kind_combo, kind)
-        _click(self.panel.measure_button)
+            button = navigation.group_buttons[group]
+            choose(button, button.text())
+        choose(navigation.tool_buttons[tool], TOOLS[tool].label)
+        if tool != 'smart_distance':
+            _combo(self.panel.selection_kind_combo, kind)
+            _click(self.panel.measure_button)
         _require(self.tools.measurement_tool == tool and self.viewport.tool_selection,
                  f'{tool} did not enter viewer selection')
 

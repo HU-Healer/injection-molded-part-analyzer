@@ -113,6 +113,10 @@ def test_narrow_measurement_has_one_line_and_no_empty_record_card(qt_app, surfac
     assert not panel.selection_kind_combo.isVisible() and not panel.reference_combo.isVisible()
     panel.set_measurement_state(ready=False)
     settle(qt_app)
+    assert not panel.selection_kind_combo.isVisible() and not panel.reference_combo.isVisible()
+    panel.measure_tool_combo.setCurrentIndex(panel.measure_tool_combo.findData('point_face'))
+    panel.set_measurement_state(ready=False)
+    settle(qt_app)
     assert panel.selection_kind_combo.isVisible() and panel.reference_combo.isVisible()
 
 

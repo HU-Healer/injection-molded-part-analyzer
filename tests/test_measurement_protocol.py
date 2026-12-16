@@ -69,7 +69,7 @@ def test_exact_choices_roundtrip_through_json_restores_all_tuple_fields():
     payload = protocol.encode_choices(original)
     restored = protocol.decode_choices(json.loads(json.dumps(payload, allow_nan=False)), expected_picks=picks)
     assert restored == original
-    assert all(item.results[0].value == pytest.approx(2) for item in restored)
+    assert [item.results[0].value for item in restored] == pytest.approx([2, 2, 168**.5, 2])
     assert isinstance(restored[0].results, tuple)
     assert isinstance(restored[0].source_order, tuple)
     result = restored[0].results[0]

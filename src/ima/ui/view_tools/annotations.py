@@ -98,7 +98,8 @@ class MeasurementAnnotations:
             marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*position)))
             marker.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
             self._add(marker, pending=pending, bodies=bodies, anchor=position, record_id=record_id)
-            self.labels[id(marker)] = Callout(self.viewport, position, measurements, len(self.labels))
+            self.labels[id(marker)] = Callout(self.viewport, position, measurements, len(self.labels),
+                                              getattr(self, 'dismiss_preview', None) if pending else None)
         self.synchronize_clip()
 
     def remove_record(self, record_id):

@@ -172,7 +172,9 @@ class ViewToolsController(QObject):
         self.window.end_pick()
         self.active_tool = name
         self.overlay.show_tool(name)
-        if name == 'properties':
+        if name == 'measure':
+            self.measurement.start('smart_distance', require_confirmation=True)
+        elif name == 'properties':
             self.configure_property_selection()
         elif name == 'section':
             self.configure_section(enabled=True)

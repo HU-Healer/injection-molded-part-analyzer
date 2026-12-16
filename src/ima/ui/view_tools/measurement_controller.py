@@ -50,6 +50,12 @@ class MeasurementToolController(QObject):
         panel.measure_nav.clear_requested.connect(self.clear)
         panel.measurement_text.delete_requested.connect(self.delete)
         self.controls.delete_requested.connect(self.delete)
+        from PySide6.QtGui import QShortcut
+        self.clear_current = QShortcut('Delete', panel.measurement_controls)
+        self.clear_current.activated.connect(self.retry)
+        self.clear_current.setAutoRepeat(False)
+        self.viewport.measurement_hint.connect(self.owner.notify)
+        self.annotations.dismiss_preview = self.retry
         self.configure_kinds()
 
     def start_from_panel(self):
@@ -169,6 +175,8 @@ class MeasurementToolController(QObject):
 
     def update_mode(self):
         active = bool(self.workflow.tool) and not self.owner.busy
+        self.viewport.smart_distance = active and self.workflow.tool == 'smart_distance'
+        self.clear_current.setEnabled(active)
         self.viewport.tool_selection = active
         self.viewport.selection_enabled = not self.owner.busy and not self.computing
         self.panel.selection_kind_combo.setEnabled(not self.computing)
@@ -185,6 +193,8 @@ class MeasurementToolController(QObject):
         if self.computing:
             return
         try:
+            if self.workflow.preview and self.workflow.tool == 'smart_distance':
+                self.retry()
             deferred = self._use_background_solver()
             ready = self.workflow.add(pick, compute=not deferred)
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
@@ -340,7 +350,21 @@ class MeasurementToolController(QObject):
         blocker = QSignalBlocker(panel.candidate_combo)
         panel.candidate_combo.clear()
         for choice in flow.choices:
-            panel.candidate_combo.addItem(choice.label, choice.key)
+            label = choice.label
+            if flow.tool == 'smart_distance':
+                if choice.tool in ('center_distance', 'maximum_distance', 'center_face', 'point_distance'):
+                    label = {'center_distance':'圆心距', 'maximum_distance':'最长距离',
+                             'center_face':'圆心到面', 'point_distance':'点击点间距'}[choice.tool]
+                elif choice.tool.startswith('axis'):
+                    label = choice.results[0].label + ('（延伸）' if choice.reference == 'support' else '')
+                    if choice.tool in ('axis_face', 'axis_line'):
+                        label += f' · 第{choice.source_order[0]+1}项为轴'
+                elif choice.reference == 'support':
+                    label = '延伸线或平面间距'
+                else:
+                    label = '圆边到面 · 最短距离' if any(c.tool == 'center_face' for c in flow.choices) else '最短距离'
+                label += f'   {choice.results[0].value:.4f} mm'
+            panel.candidate_combo.addItem(label, choice.key)
         if flow.selected_choice:
             panel.candidate_combo.setCurrentIndex(panel.candidate_combo.findData(flow.selected_choice.key))
         del blocker
@@ -348,6 +372,8 @@ class MeasurementToolController(QObject):
             f'{item.label}：{item.value:.6g} {item.unit}\n{item.definition}' for item in flow.preview))
         summary = '；'.join(f'{item.label} {item.value:.6g} {item.unit}' for item in flow.preview)
         panel.instruction.setText((summary + '\n' if summary else '') + flow.instruction)
+        if flow.tool == 'smart_distance' and ready:
+            panel.instruction.setText('切换距离方式，或直接点下一组  ·  Delete 清除当前')
         if self.computing:
             status = '正在后台精确计算' if self.compute.is_ready else '正在准备后台精确计算上下文'
             panel.instruction.setText(status + '；可旋转/缩放，Esc或停止选择取消。结果返回后方可确认。')

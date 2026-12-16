@@ -2,7 +2,7 @@
 import math
 from OCP.TopAbs import TopAbs_FACE, TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
 
-from ima.cad.selection import subshapes, pick_from_ray
+from ima.cad.selection import subshapes, pick_from_ray, FaceMiss, GeometryPick
 
 
 def original_pick(viewport, body_id, selected_shape, x, y):
@@ -38,5 +38,11 @@ def original_pick(viewport, body_id, selected_shape, x, y):
     eye = camera.Eye().Coord()
     along = sum((eye[i] - ray[i]) * direction[i] for i in range(3))
     origin = tuple(ray[i] + along * direction[i] - offset[i] for i in range(3))
-    return pick_from_ray(viewport.document, body_id, kind, index, origin, direction,
-                         accept_point=lambda point: viewport.scene.visible_point(tuple(point[i] + offset[i] for i in range(3))))
+    try:
+        return pick_from_ray(viewport.document, body_id, kind, index, origin, direction,
+                             accept_point=lambda point: viewport.scene.visible_point(tuple(point[i] + offset[i] for i in range(3))))
+    except FaceMiss:
+        if (kind == 'face' and viewport.selection_mode == 'auto' and getattr(viewport, 'smart_distance', False)
+                and viewport.scene.clip_plane is None):
+            return GeometryPick(body_id, kind, index)
+        raise

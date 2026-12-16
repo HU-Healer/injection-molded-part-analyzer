@@ -252,3 +252,38 @@ def test_failed_import_restores_appearance_bbox_and_pending_support_reference(qt
     finally:
         window.dirty = False
         window.close()
+
+
+def test_direct_smart_clear_and_missed_face(qt_app, tmp_path, monkeypatch):
+    from ima.cad.selection import FaceMiss
+    from ima.ui import cad_picking
+    window, _ = create_window(tmp_path)
+    try:
+        window.show()
+        QTest.qWait(200)
+        window.activateWindow()
+        tools = window.view_tools
+        panel = tools.overlay
+        panel.buttons['measure'].click()
+        assert tools.workflow.tool == 'smart_distance'
+        def miss(*args, **kwargs):
+            raise FaceMiss('miss')
+        with monkeypatch.context() as patch:
+            patch.setattr(cad_picking, 'pick_from_ray', miss)
+            native_click(window, (5., 5., 2.))
+        assert tools.pending[0].point is None
+        native_click(window, (15., 5., 0.), (0,0,-1))
+        assert tools.workflow.preview[0].value == pytest.approx(2)
+        assert all(choice.tool != 'point_distance' for choice in tools.workflow.choices)
+        label = next(iter(tools.annotations.labels.values()))
+        QTest.mouseClick(label.close_preview, Qt.LeftButton)
+        assert not tools.pending and not tools.annotations.labels
+        native_click(window, (5., 5., 2.))
+        native_click(window, (15., 5., 0.), (0,0,-1))
+        assert tools.workflow.preview
+        QTest.keyClick(window.viewport, Qt.Key_Delete)
+        assert not tools.pending and not tools.annotations.labels
+        assert tools.workflow.tool == 'smart_distance'
+    finally:
+        window.dirty = False
+        window.close()

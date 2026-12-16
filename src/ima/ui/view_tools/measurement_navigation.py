@@ -10,18 +10,18 @@ from ima.ui.view_tools.measurement_catalog import GROUPS, GROUP_LABELS, TOOLS
 
 STYLE = """
 QFrame#measurementNavigationSurface { background:#eeeeee; border:0; }
-QFrame#measurementNavigation { background:white; border:1px solid #bacbd8; border-radius:9px; }
+QFrame#measurementNavigation { background:#dfedfc; border:1px solid #bacbd8; border-radius:9px; }
 QFrame#measurementNavigation QToolButton {
     background:transparent; border:1px solid transparent; border-radius:5px;
     padding:4px 5px; font-size:12px;
 }
 QFrame#measurementNavigation QToolButton:hover { background:#edf5fb; border-color:#a5c5de; }
 QFrame#measurementNavigation QToolButton:checked {
-    background:#e2f0fc; border-color:#8db7d8; color:#0067c0;
+    background:#075fa9; border-color:#075fa9; color:white;
 }
 QFrame#measurementNavigation QToolButton:disabled { color:#8b98a3; }
-QScrollArea#measurementNavigationScroll { background:white; border:0; }
-QWidget#measurementNavigationContents { background:white; }
+QScrollArea#measurementNavigationScroll { background:#dfedfc; border:0; }
+QWidget#measurementNavigationContents { background:#dfedfc; }
 QScrollArea#measurementNavigationScroll QScrollBar:horizontal { height:14px; }
 """
 
@@ -124,7 +124,10 @@ class MeasurementNavigation(QFrame):
         for button in self.group_buttons.values():
             button.setVisible(group is None)
         for key, button in self.tool_buttons.items():
-            button.setVisible(key in GROUPS.get(group, ()))
+            visible = key in GROUPS.get(group, ())
+            if self._compact and group == 'distance':
+                visible = key in ('smart_distance','radius','diameter')
+            button.setVisible(visible)
         self._tools_layout.invalidate()
         self._contents.setMinimumWidth(self._tools_layout.sizeHint().width())
         self._contents.adjustSize()
@@ -147,7 +150,9 @@ class MeasurementNavigation(QFrame):
 
     def set_inline(self, inline):
         self.scroll_area.setVisible(not inline)
-        self.clear_button.setVisible(not inline)
+        self.clear_button.setVisible(not self._compact and not inline)
+        self.more_button.setText('⋯' if inline else '更多测量')
+        self.more_button.setFixedWidth(30 if inline else 86)
         self.back_button.setFixedWidth(44 if inline else 60)
         self.setMinimumWidth(78 if inline else 156)
         self.setMaximumWidth(78 if inline else 16777215)

@@ -82,3 +82,30 @@ def test_point_angles_reject_nonfinite_native_vertices(coordinate):
         measure(doc, 'point_angle', picks)
     with pytest.raises(ValueError, match='有限|坐标|适用'):
         smart_choices(doc, 'angle', picks)
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_circle_to_trimmed_face_options(reverse):
+    from ima.cad.measurement_protocol import encode_choices, decode_choices
+    circle = BRepBuilderAPI_MakeEdge(gp_Circ(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), 2)).Edge()
+    plane = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(5, 0, 0), gp_Dir(1, 0, 0)), -3, 3, -4, 4).Face()
+    doc = document(circle, plane)
+    picks = [pick(0, 'edge'), pick(1, 'face')]
+    if reverse:
+        picks.reverse()
+    options = smart_choices(doc, 'distance', picks)
+    assert decode_choices(encode_choices(options), picks) == options
+    results = {c.tool:c.results[0] for c in options if c.reference == 'finite'}
+    assert results['line_face'].value == pytest.approx(3)
+    assert results['center_face'].value == pytest.approx(5)
+    assert results['center_face'].paths[0][int(reverse)] == pytest.approx((0,0,0))
+    assert results['maximum_distance'].value == pytest.approx(math.hypot(math.hypot(5,4)+2,3))
+    assert 'point_distance' not in results
+
+
+def test_parallel_circle_extremes_and_centers():
+    circles = [BRepBuilderAPI_MakeEdge(gp_Circ(gp_Ax2(gp_Pnt(x, 0, 0), gp_Dir(0, 0, 1)), r)).Edge()
+               for x,r in [(0,2), (10,3)]]
+    options = smart_choices(document(*circles), 'distance', [pick(0,'edge'), pick(1,'edge')])
+    values = {c.tool:c.results[0].value for c in options if c.reference == 'finite'}
+    assert [values[t] for t in ('line_line','center_distance','maximum_distance')] == pytest.approx([5,10,15])

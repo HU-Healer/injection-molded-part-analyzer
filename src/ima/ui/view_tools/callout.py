@@ -9,7 +9,7 @@ from OCP.gp import gp_Pnt
 
 
 class Callout(QLabel):
-    def __init__(self, view, anchor, batch, index):
+    def __init__(self, view, anchor, batch, index, dismiss=None):
         super().__init__(view)
         self.v, self.anchor = view, anchor
         self.leader = self.press = self.last = None
@@ -18,7 +18,18 @@ class Callout(QLabel):
         self.setCursor(Qt.SizeAllCursor)
         self.setToolTip('按住左键拖动数值，引线指向测量位置')
         self.setText('\n'.join(f'{m.label}  {m.value:.4f}'.rstrip('0').rstrip('.') + ' '+m.unit for m in batch))
+        if dismiss:
+            from PySide6.QtWidgets import QToolButton
+            self.setContentsMargins(0, 0, 28, 0)
+            self.close_preview = QToolButton(self)
+            self.close_preview.setText('×')
+            self.close_preview.setCursor(Qt.PointingHandCursor)
+            self.close_preview.setToolTip('清除本次测量 (Delete)')
+            self.close_preview.setStyleSheet('QToolButton {color:#b63425; background:#ffebe6; border:0; border-radius:4px; padding:0; font:bold 17px;}')
+            self.close_preview.clicked.connect(dismiss)
         self.adjustSize()
+        if dismiss:
+            self.close_preview.setGeometry(self.width()-27, (self.height()-22)//2, 22, 22)
         x,y = view.view.Convert(*anchor)
         left = x <= view.width()*view.devicePixelRatioF()/2
         self.move(14 if left else view.width()-self.width()-38, min(180, view.height()//2) + index*(self.height()+8))
