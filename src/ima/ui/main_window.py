@@ -300,12 +300,21 @@ class MainWindow(QMainWindow):
             panel.request_faces.connect(self.begin_pick)
             panel.error.connect(self.show_error)
         self.panel_widgets[0].measure_requested.connect(lambda: self.begin_pick("measurement"))
+        self.panel_widgets[2].choose.clicked.connect(self._choose_direction)
+        self.panel_widgets[2].inspect.clicked.connect(lambda: self.review.start('draft'))
         self.panel_widgets[3].feature_selected.connect(self._feature_highlight)
         self.panel_widgets[5].locate_minimum.connect(self.locate_minimum)
         self.finish_pick.clicked.connect(self.complete_pick)
         self.cancel_pick.clicked.connect(self.end_pick)
 
+    def _choose_direction(self):
+        self.review.start('draft')
+        if self.review.mode == 'draft':
+            self.review.begin_edge()
+
     def set_step(self, index):
+        if hasattr(self, 'review') and self.review.mode:
+            self.review.reset()
         self.workspace.show_engineering_step(index)
         self.panels.setCurrentIndex(index)
         self.step_buttons[index].setChecked(True)
@@ -465,6 +474,8 @@ class MainWindow(QMainWindow):
         self.pick_label.show()
 
     def _picked(self, body_id, face_id):
+        if self.review.mode == 'draft' and not face_id:
+            return
         if self.review.mode and body_id == self.current_body_id and face_id:
             self.review.pick(face_id)
             return

@@ -1,11 +1,28 @@
 import math
-from PySide6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QCheckBox, QPushButton, QWidget, QVBoxLayout, QFormLayout
 from ima.ui.widgets import Panel, number, set_text
 
 
 class DraftPanel(Panel):
     def __init__(self):
         super().__init__()
+        self.summary = self.note('尚未确认方向')
+        self.choose = QPushButton('从模型选直边')
+        self.choose.setObjectName('primary')
+        self.outer.addWidget(self.choose)
+        self.inspect = QPushButton('拔模检查')
+        self.outer.addWidget(self.inspect)
+        more = QPushButton('高级设置')
+        more.setCheckable(True)
+        self.outer.addWidget(more)
+        advanced = QWidget()
+        self.outer.addWidget(advanced)
+        self.outer.addStretch()
+        self.outer = QVBoxLayout(advanced)
+        self.form = QFormLayout()
+        self.outer.addLayout(self.form)
+        advanced.hide()
+        more.toggled.connect(advanced.setVisible)
         self.candidates = self.combo("出模轴候选", [("导入后推荐", None)])
         self.axis = self.field("轴向 X, Y, Z", "例如 0, 0, 1")
         self.explanation = self.note("按平面/曲面法向面积估计轴候选；不求解模具可达性、分型面和滑块。正反方向需人工选择。")
@@ -28,6 +45,7 @@ class DraftPanel(Panel):
         self.candidates.blockSignals(False)
         set_text(self.axis, ", ".join(str(v) for v in body.settings.draft_axis) if body and body.settings.draft_axis else None)
         self.confirmed.setChecked(bool(body and body.settings.draft_confirmed))
+        self.summary.setText('已确认方向    ' + self.axis.text() if self.confirmed.isChecked() else '尚未确认方向')
 
     def use_candidate(self):
         candidate = self.candidates.currentData()

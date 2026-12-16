@@ -1,8 +1,9 @@
-"""Non-selectable, depth-sorted copies of the original feature faces."""
+"""Non-selectable highlights respecting the scene depth buffer."""
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QLabel
 from OCP.BRep import BRep_Builder
 from OCP.TopoDS import TopoDS_Compound
-from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
+from OCP.Graphic3d import Graphic3d_ZLayerId_Top
+from OCP.Aspect import Aspect_POM_Fill
 from OCP.AIS import AIS_Shape
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.Prs3d import Prs3d_LineAspect
@@ -22,7 +23,7 @@ class FeatureOverlay(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(6, 4, 6, 4)
         row.setSpacing(6)
-        row.addWidget(QLabel("候选透视"))
+        row.addWidget(QLabel("结构高亮"))
         self.buttons = {}
         for key, title in {"all": "全部", **NAMES, "off": "隐藏"}.items():
             button = self.buttons[key] = QPushButton(title)
@@ -57,7 +58,10 @@ class FeatureOverlay(QWidget):
         groups = {}
         for f in ([selected] if selected else self.features):
             if f.kind in COLORS and key in ("all", f.kind):
-                groups.setdefault((f.body_id, f.kind), set()).update(f.face_ids)
+                ids = groups.setdefault((f.body_id, f.kind), set())
+                ids.update(f.face_ids)
+                if f.kind == 'boss':
+                    ids.update(boss_caps(view.document.geometries[f.body_id], f))
         self.paint(groups, COLORS)
 
     def paint(self, groups, palette):
@@ -76,8 +80,36 @@ class FeatureOverlay(QWidget):
             actor.Attributes().SetFaceBoundaryDraw(True)
             actor.Attributes().SetFaceBoundaryAspect(Prs3d_LineAspect(
                 Quantity_Color(*(v * .38 for v in palette[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
-            actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
+            actor.SetZLayer(Graphic3d_ZLayerId_Top)
+            # Slope bias can push grazing cylinder triangles through the housing.
+            actor.SetPolygonOffsets(int(Aspect_POM_Fill), 0., -4.)
             view.context.Display(actor, 1, -1, False)
             view.context.Deactivate(actor)
             view._register_overlay(actor, body_id)
         view.view.Redraw()
+
+
+def boss_caps(geometry, feature):
+    """Display only annular ends touching both cylinder walls, never a base plate."""
+    from math import pi
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.GeomAbs import GeomAbs_Plane, GeomAbs_Cylinder
+    from OCP.TopAbs import TopAbs_EDGE
+    from ima.cad.topology import explore, area
+    outer = feature.dimensions.get('outer_diameter_mm')
+    inner = feature.dimensions.get('inner_diameter_mm')
+    if not outer or not inner or outer <= inner:
+        return
+    edges = [set(), set()]
+    for index in feature.face_ids:
+        face = geometry.face(index)
+        surface = BRepAdaptor_Surface(face)
+        if surface.GetType() == GeomAbs_Cylinder:
+            large = surface.Cylinder().Radius() > (outer+inner)/4
+            edges[large].update(hash(e) for e in explore(face, TopAbs_EDGE))
+    for i, face in enumerate(geometry.faces, 1):
+        if BRepAdaptor_Surface(face).GetType() != GeomAbs_Plane:
+            continue
+        boundary = {hash(e) for e in explore(face, TopAbs_EDGE)}
+        if all(group & boundary for group in edges) and area(face) <= pi*(outer**2-inner**2)*.26:
+            yield i

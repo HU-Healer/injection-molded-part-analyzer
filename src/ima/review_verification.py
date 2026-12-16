@@ -37,6 +37,26 @@ def verify_review(w, app, source, folder):
                 return
         raise RuntimeError('无法拾取模型面')
 
+    def select_edge():
+        from ima.cad.selection import subshapes
+        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from OCP.GeomAbs import GeomAbs_Line
+        v = w.viewport
+        options = []
+        for edge in subshapes(w.document.geometries[w.current_body_id], 'edge'):
+            c = BRepAdaptor_Curve(edge)
+            if c.GetType() == GeomAbs_Line and abs(c.Line().Direction().Y()) > .99:
+                midpoint = c.Value((c.LastParameter()+c.FirstParameter())/2).Coord()
+                options.append((c.LastParameter()-c.FirstParameter(), midpoint))
+        for _, point in sorted(options, reverse=True):
+            pos = QPoint(*(round(i/v.devicePixelRatioF()) for i in v.view.Convert(*point)))
+            QTest.mouseMove(v, pos)
+            QTest.qWait(50)
+            QTest.mouseClick(v, Qt.LeftButton, pos=pos)
+            if r.edge is not None:
+                return
+        raise RuntimeError('直边拾取失败')
+
     def check():
         nonlocal start
         try:
@@ -45,7 +65,37 @@ def verify_review(w, app, source, folder):
                 result['counts'] = {k:sum(f.kind == k for f in b.features) for k in ('rib','boss')}
                 assert all(result['counts'].values()) and not b.thickness
                 w.viewport.standard_view((.42,1.,.33))
+                w.feature_overlay.display('boss')
+                capture('boss')
+                w.viewport.standard_view((-.48, 1., .39))
+                w.viewport.view.SetZoom(1.17)
+                w.viewport.view.Redraw()
+                capture('boss_inside')
+                w.viewport.standard_view((.42, -1., .33))
+                capture('boss_outside')
+                w.viewport.standard_view((.42, 1., .33))
+                r.focus_item(1)
                 capture('review')
+                r.reset()
+                w.workspace_combo.setCurrentIndex(1)
+                w.set_step(1)
+                capture('conditions')
+                from PySide6.QtWidgets import QApplication
+                def library():
+                    dialog = QApplication.activeModalWidget()
+                    dialog.grab().save(str(folder/'materials.png'))
+                    click(dialog.add)
+                    dialog.grab().save(str(folder/'add.png'))
+                    dialog.reject()
+                QTimer.singleShot(400, library)
+                click(w.panel_widgets[1].choose)
+                w.set_step(2)
+                capture('direction')
+                click(w.panel_widgets[2].choose)
+                assert r.picking_edge
+                r.reset()
+                w.workspace_combo.setCurrentIndex(0)
+                click(w.review_button)
                 click(r.next)
                 assert b.features[0].state == 'candidate'
                 click(r.types['lip'])
@@ -60,7 +110,17 @@ def verify_review(w, app, source, folder):
                 assert b.features == restored.project.bodies[0].features
                 result['roundtrip'] = True
                 click(w.draft_button)
-                r.axis.setCurrentText('+Y')
+                click(r.edge_button)
+                QTest.qWait(350)
+                select_edge()
+                result['edge'] = r.axis.currentData()
+                capture('edge')
+                click(r.flip)
+                result['reversed'] = r.axis.currentData()
+                assert result['reversed'] == [-v for v in result['edge']]
+                capture('reverse')
+                click(r.save_axis)
+                assert b.settings.draft_axis == result['reversed'] and b.settings.draft_confirmed
                 start = time.perf_counter()
                 click(r.run)
             else:
@@ -72,7 +132,7 @@ def verify_review(w, app, source, folder):
                 click(r.legend['zero'])
                 capture('zero')
                 r.limit.setValue(2.)
-                assert r.report is None and not w.viewport.overlays
+                assert r.report is None and len(w.viewport.overlays) == 3
                 finish()
         except Exception:
             import traceback

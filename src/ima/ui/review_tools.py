@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QPushButton,
 from ima.ui.feature_overlay import NAMES
 from ima.features.draft_check import check_draft
 from ima.domain.models import Feature
+from ima.ui.pull_direction import straight_edge, show_arrow
 
 
 LEGEND = {'blocked': ('疑似遮挡', '#e33b39'), 'zero': ('近零度', '#ff9b13'),
@@ -58,13 +59,19 @@ class ReviewTools(QWidget):
         box = QVBoxLayout(self.draft)
         box.setContentsMargins(0, 0, 0, 0)
         line = row(box)
-        line.addWidget(QLabel('出模方向'))
+        self.edge_button = button(line, '选直边', self.begin_edge)
+        self.edge_button.setCheckable(True)
+        self.anchor = self.edge = None
+        self.picking_edge = False
+        self.w.viewport.geometry_selected.connect(self.edge_picked)
         self.axis = QComboBox()
-        self.axis.addItem('请选择')
+        self.axis.addItem('坐标轴')
         for i, name in enumerate('XYZ'):
             for sign in (1, -1):
                 self.axis.addItem(('+' if sign == 1 else '-')+name, [int(j == i)*sign for j in range(3)])
         line.addWidget(self.axis)
+        self.flip = button(line, '反向', self.reverse)
+        self.save_axis = button(line, '确认方向', self.confirm_axis)
         line.addWidget(QLabel('目标斜度'))
         self.limit = QDoubleSpinBox()
         self.limit.setRange(.02, 89.99)
@@ -75,6 +82,7 @@ class ReviewTools(QWidget):
         self.run = button(line, '开始检查', self.check)
         self.run.setObjectName('primary')
         self.info = QLabel()
+        self.info.setWordWrap(True)
         line.addWidget(self.info, 1)
         button(line, '关闭', lambda: self.reset())
         line = row(box)
@@ -88,12 +96,16 @@ class ReviewTools(QWidget):
         self.details = QLabel()
         self.details.setWordWrap(True)
         box.addWidget(self.details)
-        self.axis.currentIndexChanged.connect(self.clear_result)
+        self.axis.currentIndexChanged.connect(self.axis_changed)
         self.limit.valueChanged.connect(self.clear_result)
         self.hide()
 
     def reset(self, restore=True):
         if self.mode:
+            self.picking_edge = False
+            self.w.selection_combo.show()
+            self.edge_button.setChecked(False)
+            self.anchor = self.edge = None
             self.mode = self.report = None
             self.hide()
             self.w.viewport.clear_overlays()
@@ -142,7 +154,8 @@ class ReviewTools(QWidget):
             self.items.blockSignals(False)
             self.focus_item(self.items.currentIndex())
         else:
-            if self.axis.count() > 7:
+            self.axis.blockSignals(True)
+            while self.axis.count() > 7:
                 self.axis.removeItem(7)
             s = w.current_body.settings
             if s.draft_confirmed and s.draft_axis:
@@ -150,7 +163,81 @@ class ReviewTools(QWidget):
                 self.axis.setCurrentIndex(7)
             else:
                 self.axis.setCurrentIndex(0)
+            self.axis.blockSignals(False)
+            self.axis_changed()
+
+    def axis_changed(self):
+        self.anchor = self.edge = None
+        self.finish_edge()
+        self.clear_result()
+
+    def begin_edge(self):
+        if self.picking_edge:
+            self.finish_edge()
             self.clear_result()
+            return
+        self.clear_result()
+        self.w.viewport.clear_overlays()
+        self.picking_edge = True
+        self.edge_button.setChecked(True)
+        self.w.viewport.set_selection_mode('edge')
+        self.w.selection_combo.setVisible(False)
+        self.info.setText('等待选取直边')
+        self.details.setText('')
+        for item in (self.run, self.flip, self.save_axis, self.limit):
+            item.setEnabled(False)
+
+    def finish_edge(self):
+        self.picking_edge = False
+        self.edge_button.setChecked(False)
+        self.limit.setEnabled(True)
+        self.w.selection_combo.show()
+        self.w.viewport.set_selection_mode('face')
+
+    def edge_picked(self, pick):
+        if not self.picking_edge or pick.kind != 'edge':
+            return
+        if pick.body_id != self.w.current_body_id:
+            self.info.setText('请选当前零件的直边')
+            return
+        try:
+            direction, self.anchor, self.edge = straight_edge(self.w.document.geometries[pick.body_id], pick.index)
+        except ValueError as exc:
+            self.info.setText(str(exc))
+            return
+        self.finish_edge()
+        self.set_axis(f'边 {pick.index}', direction)
+
+    def set_axis(self, title, direction):
+        self.axis.blockSignals(True)
+        while self.axis.count() > 7:
+            self.axis.removeItem(7)
+        self.axis.addItem(title, direction)
+        self.axis.setCurrentIndex(7)
+        self.axis.blockSignals(False)
+        self.clear_result()
+
+    def reverse(self):
+        i = self.axis.currentIndex()
+        if 1 <= i <= 6:
+            self.axis.setCurrentIndex(i+1 if i%2 else i-1)
+        elif self.axis.currentData():
+            title = self.axis.currentText().replace('已确认方向', '自定义')
+            self.set_axis(title.removesuffix(' · 反') if title.endswith(' · 反') else title+' · 反',
+                          [-v for v in self.axis.currentData()])
+
+    def confirm_axis(self):
+        w = self.w
+        b = w.current_body
+        b.settings.draft_axis = list(self.axis.currentData())
+        b.settings.draft_confirmed = True
+        w.service.invalidate(b)
+        w.dirty = True
+        w.panel_widgets[2].set_body(b, w.document.geometries[b.id], w.document.draft_candidates.get(b.id))
+        w.panel_widgets[5].set_body(b, w.document.geometries[b.id])
+        w._refresh_issues()
+        self.save_axis.setEnabled(False)
+        self.info.setText('已确认当前零件的出模方向')
 
     def advance(self):
         self.items.setCurrentIndex(self.items.currentIndex() % (self.items.count()-1) + 1)
@@ -219,9 +306,15 @@ class ReviewTools(QWidget):
     def clear_result(self):
         self.report = None
         self.w.viewport.clear_overlays()
-        self.run.setEnabled(bool(self.axis.currentData()))
-        self.info.setText('1° 为示例，请按实际要求设置')
-        self.details.setText('仅检查当前实体沿所选轴的两个开模方向。分型面、滑块和其他零件需另行复核。')
+        direction = self.axis.currentData()
+        for item in (self.run, self.flip, self.save_axis):
+            item.setEnabled(bool(direction))
+        self.info.setText('未选方向' if not direction else '方向  ' + ', '.join(
+            '0' if abs(v) < 1e-9 else f'{v:.3g}' for v in direction))
+        self.details.clear()
+        self.details.hide()
+        if direction:
+            show_arrow(self.w.viewport, self.w.current_body, direction, self.anchor, self.edge)
         for item in [*self.legend.values(), self.all_faces]:
             item.hide()
 
@@ -235,6 +328,7 @@ class ReviewTools(QWidget):
         if self.mode != 'draft' or report.body_id != self.w.current_body_id:
             return
         self.report = report
+        self.details.show()
         self.w.statusBar().clearMessage()
         for k, item in self.legend.items():
             item.setText(f'{LEGEND[k][0]}  {len(report.groups.get(k, []))}')
