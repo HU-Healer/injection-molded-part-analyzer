@@ -31,7 +31,7 @@ class WorkspaceLayout(QObject):
         engineering = self.mode == 'engineering'
         window.step_bar.setVisible(engineering)
         window.object_tree_host.setVisible(self.objects_visible)
-        window.panels.setVisible(engineering and self.parameters_visible)
+        window.panels.setVisible(engineering and self.parameters_visible and not window.review.mode)
         window.issue_container.setVisible(engineering and self.issue_count > 0 and self.issues_visible)
         self._visible(window.report_button, engineering)
         self._visible(window.analyze_button, engineering)

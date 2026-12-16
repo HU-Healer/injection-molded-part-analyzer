@@ -7,6 +7,10 @@ from ima.ui.viewport import CadViewport
 
 
 class FakeContext:
+    def HighlightStyle(self, kind):
+        from OCP.Prs3d import Prs3d_Drawer
+        return Prs3d_Drawer()
+
     def __init__(self):
         self.active = {}
         self.activations = 0
@@ -49,6 +53,9 @@ def host():
                             cube=SimpleNamespace(activate=lambda: None), selection_mode='body',
                             _selection_state=None, _scene_selection_state=None)
     value._selection_number = lambda: CadViewport._selection_number(value)
+    value.render_style = 'clear'
+    value.hover_edge = None
+    value._edge_preview = lambda edge: CadViewport._edge_preview(value, edge)
     return value
 
 

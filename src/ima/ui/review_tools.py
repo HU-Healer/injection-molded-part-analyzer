@@ -1,4 +1,5 @@
 """Single-body, explicit classification and straight-pull review tools."""
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QPushButton,
                                QComboBox, QLabel, QDoubleSpinBox)
 from ima.ui.feature_overlay import NAMES
@@ -10,6 +11,17 @@ from ima.ui.pull_direction import straight_edge, show_arrow
 LEGEND = {'blocked': ('疑似遮挡', '#e33b39'), 'zero': ('近零度', '#ff9b13'),
           'low': ('斜度不足', '#ecc800'), 'mixed': ('跨方向', '#9247ce'),
           'plus': ('正向', '#27b593'), 'minus': ('反向', '#408ae2'), 'unknown': ('未判定', '#8290a0')}
+
+
+DRAFT_HELP = {
+    'blocked': '沿开模方向移动时，部分位置可能被同一零件挡住。请检查是否有倒扣，或是否需要侧向抽芯。',
+    'zero': '局部斜度在 ±0.01° 以内，几乎没有拔模。脱模时可能擦伤表面，建议检查侧壁。',
+    'low': '局部斜度小于你设置的目标。请核对该处是否需要加大斜度。',
+    'mixed': '同一张面有的地方朝正向，有的朝反向。请检查分型线是否需要经过这张面。',
+    'plus': '这张面朝箭头方向，采样斜度达到目标。仍需结合分型位置判断能否脱模。',
+    'minus': '这张面朝箭头的反方向，采样斜度达到目标。反向本身不代表倒扣。',
+    'unknown': '这张面没有取得可靠的角度数据。请放大查看或手动测量，不能按合格处理。',
+}
 
 
 def row(layout):
@@ -90,8 +102,11 @@ class ReviewTools(QWidget):
         for key, (title, color) in LEGEND.items():
             item = button(line, title, lambda checked=False, k=key: self.paint(k))
             item.setStyleSheet(f'QPushButton{{border-bottom:4px solid {color}}}')
+            item.setToolTip(f'<div style="width:240px"><b>{title}</b><br>{DRAFT_HELP[key]}<br>数字是面数，点击只看这一类。</div>')
             self.legend[key] = item
+            item.installEventFilter(self)
         self.all_faces = button(line, '全部', self.paint)
+        self.all_faces.setToolTip('恢复显示所有类别的颜色')
         line.addStretch()
         self.details = QLabel()
         self.details.setWordWrap(True)
@@ -100,6 +115,14 @@ class ReviewTools(QWidget):
         self.limit.valueChanged.connect(self.clear_result)
         self.hide()
 
+    def eventFilter(self, obj, event):
+        if self.report and event.type() in (QEvent.Enter, QEvent.Leave):
+            for key, item in self.legend.items():
+                if obj is item:
+                    self.details.setText(DRAFT_HELP[key] if event.type() == QEvent.Enter else self.summary)
+                    break
+        return super().eventFilter(obj, event)
+
     def reset(self, restore=True):
         if self.mode:
             self.picking_edge = False
@@ -107,6 +130,7 @@ class ReviewTools(QWidget):
             self.edge_button.setChecked(False)
             self.anchor = self.edge = None
             self.mode = self.report = None
+            self.w.workspace._apply()
             self.hide()
             self.w.viewport.clear_overlays()
             self.w.selection_combo.setEnabled(not self.w.runner.busy and not self.w.importer.busy)
@@ -136,6 +160,7 @@ class ReviewTools(QWidget):
         w.selection_combo.setCurrentIndex(w.selection_combo.findData('face'))
         w.selection_combo.setEnabled(False)
         self.mode = mode
+        w.workspace._apply()
         w.feature_overlay.hide()
         w.viewport.clear_overlays()
         w.viewport.set_selection_mode('face')
@@ -182,7 +207,7 @@ class ReviewTools(QWidget):
         self.edge_button.setChecked(True)
         self.w.viewport.set_selection_mode('edge')
         self.w.selection_combo.setVisible(False)
-        self.info.setText('等待选取直边')
+        self.info.setText('移到直边上，亮起后点击')
         self.details.setText('')
         for item in (self.run, self.flip, self.save_axis, self.limit):
             item.setEnabled(False)
@@ -336,7 +361,8 @@ class ReviewTools(QWidget):
         self.all_faces.show()
         self.info.setText('点模型查看面角度，点颜色单独高亮')
         warning = '存在疑似遮挡，请复核倒扣' if report.groups.get('blocked') else '采样未检出直线遮挡'
-        self.details.setText(warning + '。每面按优先级归一类，近零度为 ±0.01° 以内。正反向对应两侧开模，采样无法保证出模。')
+        self.summary = warning + '。悬停看说明，点击筛选。结果仅供初步检查。'
+        self.details.setText(self.summary)
         self.paint()
 
     def paint(self, key=None):

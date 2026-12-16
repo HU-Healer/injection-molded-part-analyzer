@@ -61,3 +61,15 @@ def test_direction_panel_reverses_and_saves(qt_app, tmp_path):
     w.draft_button.click()
     assert r.axis.currentData() == [-x for x in axis]
     w.close()
+
+
+def test_feature_precision_and_edit(qt_app):
+    from ima.ui.panels.feature_dimensions import DimensionEditor
+    editor = DimensionEditor()
+    values = dict(outer_diameter_mm=6.0000000000564, inner_diameter_mm=2.50000000005226,
+                  height_mm=12.900000000003, wall_mm=1.756789, coaxial_same_section=True)
+    editor.set_values('boss', values)
+    assert [f.text() for f in editor.fields.values()] == ['6', '2.5', '12.9', '1.7568']
+    assert editor.read_values() == values
+    editor.fields['height_mm'].setText('13.25')
+    assert editor.read_values() == dict(values, height_mm=13.25)

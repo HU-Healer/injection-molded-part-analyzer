@@ -75,6 +75,14 @@ def _set_edges(drawer, rgb: RGB, width: float) -> None:
     drawer.SetIsoOnTriangulation(False)
 
 
+def edge_hover(context, style, enabled):
+    appearance = _resolve_style(style)
+    drawer = context.HighlightStyle(Prs3d_TypeOfHighlight_LocalDynamic)
+    rgb = (1., .012, .06) if enabled else appearance.hover_color
+    drawer.SetColor(_color(rgb))
+    _set_edges(drawer, rgb, 5. if enabled else appearance.hover_width)
+
+
 def configure_view(context, view, style: str | RenderStyle = "clear") -> None:
     """Configure background, CAD edges, and wire-only hover/selection.
 
