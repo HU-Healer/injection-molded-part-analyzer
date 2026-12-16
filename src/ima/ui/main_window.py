@@ -47,7 +47,7 @@ class MainWindow(QMainWindow):
         self.pending_path = None
         self._after_prepare = None
         self.runner = TaskRunner(self)
-        self.runner.succeeded.connect(self.set_document)
+        self.runner.succeeded.connect(self._analysis_ready)
         self.runner.failed.connect(self.show_error)
         self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
         self.runner.busy_changed.connect(self._busy)
@@ -179,6 +179,9 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.selection_label, 1)
         self.selection_label.hide()
         self.viewport = CadViewport()
+        from ima.ui.feature_overlay import FeatureOverlay
+        self.feature_overlay = FeatureOverlay(self.viewport)
+        view_layout.addWidget(self.feature_overlay)
         view_layout.addWidget(self.viewport, 1)
         pick_row = QHBoxLayout()
         self.pick_label = QLabel('')
@@ -310,6 +313,7 @@ class MainWindow(QMainWindow):
             return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
 
     def set_document(self, document, prepared=False):
+        self.feature_overlay.elapsed.clear()
         previous = self.current_body_id
         self.document = document
         self.end_pick()
@@ -356,6 +360,7 @@ class MainWindow(QMainWindow):
             self.viewport.show_loads(body)
         self._body_summary(body)
         self.view_tools.current_body_changed()
+        self.feature_overlay.bind(self.document)
 
     def _body_summary(self, body):
         dims = " × ".join(f"{d:.2f}" for d in body.dimensions)
@@ -371,7 +376,7 @@ class MainWindow(QMainWindow):
     def _feature_highlight(self, feature):
         body = self.current_body
         if body and body.visible:
-            self.viewport.highlight_faces(feature.body_id, feature.face_ids)
+            self.feature_overlay.display("all", feature)
 
     def _visible(self, body_id, visible):
         body = next(b for b in self.document.project.bodies if b.id == body_id)
@@ -379,6 +384,7 @@ class MainWindow(QMainWindow):
             return
         body.visible = visible
         self.viewport.set_visible(body_id, visible)
+        self.feature_overlay.bind(self.document)
         self.dirty = True
 
     def _included(self, body_id, included):
@@ -662,10 +668,19 @@ class MainWindow(QMainWindow):
                 self.show_error("尚无纳入分析的对象")
                 return
             self.end_pick()
-            if self._prepare_engineering(self.analyze):
-                return
-            self.runner.start(lambda cancel, progress: self.service.analyze(self.document, ids, cancel, progress))
+            self._analysis_start = time.perf_counter()
+            doc = self.document
+            analyze = self.service.analyze_preview if doc.preview_only else self.service.analyze
+            self.runner.start(lambda cancel, progress: analyze(doc, ids, cancel, progress))
             self.set_step(5)
+
+    def _analysis_ready(self, document):
+        self.set_document(document)
+        elapsed = time.perf_counter() - self._analysis_start
+        document.timings['analysis_total_s'] = elapsed
+        self.feature_overlay.elapsed.setText(f"分析用时 {elapsed:.1f} 秒")
+        if not self.feature_overlay.features:
+            self.statusBar().showMessage(f"分析完成 · {elapsed:.1f} 秒 · 未找到可显示的候选", 6000)
 
     def _busy(self, busy):
         busy = self.runner.busy or self.importer.busy

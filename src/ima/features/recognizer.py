@@ -6,8 +6,8 @@ rectangular cantilevers with a root and a one-sided rectangular end hook. Plane
 frames follow straight CAD edges, so a rigid world rotation does not change these
 measurements. Sampled solid membership rejects air and standalone plates.
 
-These deliberately conservative tests do not cover split/partial cylinders,
-conical or notched BOSS, filleted/tapered/curved/intersecting ribs, curved hooks,
+Split circular patches and trimmed webs with a common boundary are screened
+separately. Tests do not cover conical BOSS, tapered/curved ribs, curved hooks,
 or arbitrary topology. Membership sampling is screening rather than a proof of
 every interior path. A cylindrical annulus may be an ordinary ring, and a hooked
 ledge may have another purpose. All results need manual review; no probability,
@@ -28,7 +28,7 @@ from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Line, GeomAbs_Plane
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_IN, TopAbs_SOLID, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_IN, TopAbs_SOLID, TopAbs_VERTEX, TopAbs_REVERSED
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pnt
 
@@ -90,6 +90,7 @@ class _Plane:
     points: list
     tangent: tuple
     area: float
+    outward: tuple
 
 
 class _Solid:
@@ -120,7 +121,9 @@ def _planes(geometry):
             continue
         normal = _axis(surf.Plane().Axis().Direction().Coord())
         directions.sort(key=lambda item: (-round(item[0], 6), tuple(round(x, 6) for x in item[1])))
-        result.append(_Plane(index, normal, _dot(points[0], normal), points, directions[0][1], area(face)))
+        sign = -1 if face.Orientation() == TopAbs_REVERSED else 1
+        outward = tuple(sign * c for c in surf.Plane().Axis().Direction().Coord())
+        result.append(_Plane(index, normal, _dot(points[0], normal), points, directions[0][1], area(face), outward))
     return result
 
 
@@ -258,10 +261,12 @@ def _snaps(solid, planes):
 
 
 def _cylinders(geometry):
-    result = []
+    # STEP exporters can split both sides at seams, intersections and webs.
+    # Keep separated axial intervals distinct even on a common spindle.
+    groups = []
     for index, face in enumerate(geometry.faces, 1):
         surf = BRepAdaptor_Surface(face, True)
-        if surf.GetType() != GeomAbs_Cylinder or abs(surf.LastUParameter() - surf.FirstUParameter() - 2 * math.pi) > TOL:
+        if surf.GetType() != GeomAbs_Cylinder:
             continue
         cylinder = surf.Cylinder()
         direction = cylinder.Axis().Direction().Coord()
@@ -271,12 +276,24 @@ def _cylinders(geometry):
         values = [surf.FirstVParameter(), surf.LastVParameter()]
         if not all(math.isfinite(x) for x in values):
             continue
-        if abs(area(face) - 2 * math.pi * radius * abs(values[1] - values[0])) > 1e-5 * max(1, area(face)):
-            continue
         axial = sorted(_dot(origin, axis) + value * _dot(axis, direction) for value in values)
         radial_origin = _sub(origin, _point((axis, _dot(origin, axis))))
-        result.append((index, axis, radial_origin, radius, axial))
-    return result
+        bore = face.Orientation() == TopAbs_REVERSED
+        for ids, direction, origin, r, span, is_bore in groups:
+            if (is_bore == bore and abs(radius - r) < TOL and _dot(direction, axis) > 1 - TOL
+                    and _norm(_sub(origin, radial_origin)) < TOL
+                    and min(span[1], axial[1]) > max(span[0], axial[0]) + TOL):
+                ids.append(index)
+                span[:] = min(span[0], axial[0]), max(span[1], axial[1])
+                break
+        else:
+            groups.append(([index], axis, radial_origin, radius, axial, bore))
+    for ids, axis, origin, radius, axial, bore in groups:
+        if _width(axial) <= TOL:
+            continue
+        coverage = sum(area(geometry.face(i)) for i in ids) / (math.tau * radius * _width(axial))
+        if coverage >= (.94 if bore else .45):
+            yield ids, axis, origin, radius, axial, bore, coverage
 
 
 def _bosses(solid, geometry):
@@ -285,6 +302,8 @@ def _bosses(solid, geometry):
         if _dot(a[1], b[1]) < 1 - TOL or _norm(_sub(a[2], b[2])) > TOL:
             continue
         inner, outer = (a, b) if a[3] < b[3] else (b, a)
+        if not inner[5] or outer[5]:
+            continue
         wall = outer[3] - inner[3]
         zr = max(a[4][0], b[4][0]), min(a[4][1], b[4][1])
         if wall <= TOL or _width(zr) <= TOL:
@@ -297,25 +316,94 @@ def _bosses(solid, geometry):
         def radial(radius, z, angle):
             return tuple(origin[i] + axis[i] * z + radius * (math.cos(angle) * u[i] + math.sin(angle) * v[i]) for i in range(3))
 
-        epsilon = min(wall / 10, max(TOL * 20, wall * 1e-4))
-        angles = [i * math.pi / 4 for i in range(8)]
+        epsilon = min(wall / 10, max(TOL * 20, wall * .01))
+        angles = [(i + .5) * math.pi / 4 for i in range(8)]
         zmid = _mid(zr)
-        boundary_ok = all(solid.inside(radial(inner[3] + epsilon, zmid, angle))
-                          and not solid.inside(radial(inner[3] - epsilon, zmid, angle))
-                          and solid.inside(radial(outer[3] - epsilon, zmid, angle))
-                          and not solid.inside(radial(outer[3] + epsilon, zmid, angle)) for angle in angles)
-        if not boundary_ok:
+        if not all(not solid.inside(radial(inner[3] - epsilon, zmid, angle))
+                   and solid.inside(radial(inner[3] + epsilon, zmid, angle))
+                   and solid.inside(radial(outer[3] - epsilon, zmid, angle)) for angle in angles):
             continue
-        if not all(solid.inside(radial(inner[3] + f * wall, zr[0] + g * _width(zr), angle))
-                   for f, g, angle in itertools.product((0.25, 0.5, 0.75), (0.25, 0.5, 0.75), angles)):
+        exposed = sum(not solid.inside(radial(outer[3] + epsilon, zmid, angle)) for angle in angles)
+        if exposed < 4 or not all(solid.inside(radial(inner[3] + .5 * wall, zr[0] + g * _width(zr), angle))
+                                  for g, angle in itertools.product((.25, .5, .75), angles)):
             continue
         center = [origin[i] + axis[i] * zmid for i in range(3)]
-        result.append(("boss", sorted([a[0], b[0]]), {"outer_diameter_mm": outer[3] * 2,
+        result.append(("boss", sorted(a[0] + b[0]), {"outer_diameter_mm": outer[3] * 2,
                        "inner_diameter_mm": inner[3] * 2, "height_mm": _width(zr), "wall_mm": wall,
                        "axis": list(axis), "center": center, "axial_interval_mm": list(zr), "coaxial_same_section": True},
-                       "完整同轴圆柱内外边界、共同轴向区间及材内截面采样成立；内外径在同高度配对。"
+                       f"同轴柱面归组，内外径在同高度配对，8 个方位中有 {exposed} 个外壁露出，环壁截面材内采样成立。"
                        "高度为内外圆柱面的重叠区间，非螺钉啮合长度。可能为普通环孔，BOSS/紧固用途待确认；缺口、圆锥和复杂过渡未测。"))
     return result
+
+
+def _trimmed_ribs(body, geometry, planes, solid, known):
+    """Find webs joined to the shell, with trimmed sides sharing an end or tip."""
+    edges = {}
+    adjacent = {i: set() for i in range(1, len(geometry.faces) + 1)}
+    for i, face in enumerate(geometry.faces, 1):
+        for edge in explore(face, TopAbs_EDGE):
+            other = edges.setdefault(hash(edge), i)
+            if i != other:
+                adjacent[i].add(other)
+                adjacent[other].add(i)
+    draft = body.settings.draft_axis if body.settings.draft_confirmed else None
+    vertices = [p for plane in planes for p in plane.points]
+    extremes = {}
+    def exterior(plane):
+        key = tuple(round(c, 7) for c in plane.outward)
+        if key not in extremes:
+            extremes[key] = max(_dot(p, plane.outward) for p in vertices)
+        return extremes[key] - _dot(plane.points[0], plane.outward) < 1e-4
+    used = {idx for pair in known for idx in pair}
+    for a, b in itertools.combinations(planes, 2):
+        if a.id in used or b.id in used or _dot(a.outward, b.outward) > -1 + TOL:
+            continue
+        n = a.outward
+        top, bottom = _dot(a.points[0], n), _dot(b.points[0], n)
+        t = top - bottom
+        if t <= TOL or t*t*6 > min(a.area, b.area):
+            continue
+        common = adjacent[a.id] & adjacent[b.id]
+        if not common:
+            continue
+        if min(a.area,b.area) < .5 * max(a.area,b.area) or exterior(a) or exterior(b):
+            continue
+        u, v = a.tangent, _axis(_cross(n, a.tangent))
+        spans = []
+        for axis in (u, v):
+            x, y = _span(a.points, axis), _span(b.points, axis)
+            spans.append((max(x[0], y[0]), min(x[1], y[1])))
+        if min(map(_width, spans)) < 2.4 * t:
+            continue
+        # Require actual material between both side faces, clear space outside,
+        # and a wider supporting wall at one end of the shared section.
+        middle = (top + bottom) / 2
+        for h, hr, w, wr in ((v, spans[1], u, spans[0]), (u, spans[0], v, spans[1])):
+            if draft and abs(_dot(h, draft)) < 1 - TOL:
+                continue
+            ok = False
+            for root, sign in ((hr[0], 1), (hr[1], -1)):
+                valid = []
+                for fraction in (.2, .5, .8):
+                    wc = wr[0] + _width(wr) * fraction
+                    def inside(nc, hc):
+                        return solid.inside(_point((n, nc), (h, hc), (w, wc)))
+                    hc = root + sign * min(1.5*t, _width(hr)*.4)
+                    if not inside(middle, hc) or inside(top + t*.12, hc) or inside(bottom - t*.12, hc):
+                        continue
+                    if all(inside(nc, root - sign*t*.25) for nc in (bottom-.15*t, middle, top+.15*t)):
+                        valid.append(wc)
+                if len(valid) >= 2:
+                    ok = True
+                    break
+            if ok:
+                used.update((a.id,b.id))
+                center = _point((n, middle), (h, _mid(hr)), (w, _mid(wr)))
+                yield ("rib", [a.id, b.id], {"thickness_mm": t, "height_mm": _width(hr),
+                    "length_mm": _width(wr), "height_axis": [sign*x for x in h], "center": list(center)},
+                    "相对平行侧面有共同邻面，截面材内与加宽基座采样成立。可能为隔板或连接筋，待确认。"
+                    "厚度为侧面间距，高度和长度为侧面公共投影范围，局部缺口和圆角需复核。")
+                break
 
 
 def recognize(body: Body, geometry: BodyGeometry) -> list[Feature]:
@@ -325,6 +413,8 @@ def recognize(body: Body, geometry: BodyGeometry) -> list[Feature]:
         return []
     solid, planes = _Solid(solids[0]), _planes(geometry)
     candidates = _bosses(solid, geometry) + _ribs(body, solid, planes) + _snaps(solid, planes)
+    known = {tuple(c[1]) for c in candidates if c[0] == "rib"}
+    candidates.extend(_trimmed_ribs(body, geometry, planes, solid, known))
     candidates.sort(key=lambda c: (c[0], tuple(round(x, 6) for x in c[2].get("center", [])), c[1]))
     counts, seen, result = {}, set(), []
     for kind, face_ids, dimensions, evidence in candidates:

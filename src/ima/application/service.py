@@ -1,4 +1,6 @@
 from pathlib import Path
+import time
+import hashlib
 
 from ima.cad.step_reader import read_step, CadDocument
 from ima.domain.models import Project, Finding
@@ -21,6 +23,29 @@ class ApplicationService:
 
     def import_step(self, path, unit_override=None, *, cancel=lambda: False, progress=None):
         return read_step(path, unit_override, cancel=cancel, progress=progress)
+
+    def analyze_preview(self, preview, body_ids, cancel, progress):
+        """Analyze a fresh original CAD root without a binary round trip.
+
+        No preview face indices or meshes enter engineering computations.
+        The previous scene stays live until the complete transaction succeeds.
+        """
+        from ima.features.draft import recommend
+        source = Path(preview.project.source_path)
+        progress("正在核对源文件和工程几何…")
+        with source.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != preview.project.source_sha256:
+                raise ValueError("源文件已变化，请重新打开 STEP")
+        started = time.perf_counter()
+        exact = self.import_step(source, preview.project.unit_override, cancel=cancel,
+                                 progress=lambda event: progress(event.message))
+        self.carry_preview_settings(preview, exact)
+        for body in exact.project.bodies:
+            if cancel():
+                raise AnalysisCancelled("分析已取消")
+            exact.draft_candidates[body.id] = recommend(body, exact.geometries[body.id])
+        exact.timings['engineering_s'] = time.perf_counter() - started
+        return self.analyze(exact, body_ids, cancel, progress)
 
     def open_project(self, path, cache_dir, *, cancel=lambda: False, progress=None):
         from ima.storage.project import load_project
@@ -54,6 +79,9 @@ class ApplicationService:
         from ima.rules.engine import evaluate
         from ima.calculations.engine import calculate
         project = Project.from_dict(document.project.to_dict())
+        timings = dict(document.timings)
+        if any(b.included and b.id in body_ids for b in project.bodies):
+            timings.update(thickness_s=0., recognition_s=0.)
         for body in project.bodies:
             if body.id not in body_ids or not body.included:
                 continue
@@ -62,10 +90,15 @@ class ApplicationService:
             progress(f"{body.name}：壁厚与特征")
             geometry = document.geometries[body.id]
             try:
+                start = time.perf_counter()
                 if body.thickness.get("algorithm_version") != ALGORITHM_VERSION:
                     body.thickness = analyze_thickness(geometry, cancel)
+                timings['thickness_s'] += time.perf_counter() - start
+                progress(f"{body.name}：识别筋位和 BOSS 柱…")
+                start = time.perf_counter()
                 if not body.features and body.kind == "solid" and body.valid:
                     body.features = recognize(body, geometry)
+                timings['recognition_s'] += time.perf_counter() - start
                 if body.settings.nominal_thickness_mm is None:
                     body.settings.nominal_thickness_mm = body.thickness.get("nominal_mm")
                     body.settings.nominal_confirmed = False
@@ -87,4 +120,4 @@ class ApplicationService:
             except Exception as error:
                 body.stale = True
                 body.findings = [Finding(id=body.id + "/error", body_id=body.id, title="此实体分析失败", status="error", suggestion=str(error))]
-        return CadDocument(project, document.geometries, document.xde, dict(document.timings), document.draft_candidates)
+        return CadDocument(project, document.geometries, document.xde, timings, document.draft_candidates)
