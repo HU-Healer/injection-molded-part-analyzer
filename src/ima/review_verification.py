@@ -67,7 +67,7 @@ def verify_review(w, app, source, folder):
             if r.mode == 'review':
                 b = w.current_body
                 result['counts'] = {k:sum(f.kind == k for f in b.features) for k in ('rib','boss')}
-                assert all(result['counts'].values()) and not b.thickness
+                assert all(result['counts'].values())
                 w.viewport.standard_view((.42,1.,.33))
                 w.feature_overlay.display('boss')
                 capture('boss')
@@ -155,18 +155,101 @@ def verify_review(w, app, source, folder):
             import traceback
             finish(traceback.format_exc())
 
+    def measure():
+        nonlocal start
+        try:
+            from OCP.BRep import BRep_Tool
+            from OCP.TopAbs import TopAbs_VERTEX
+            from ima.cad.selection import subshapes
+            from PySide6.QtCore import QEvent
+            from PySide6.QtGui import QMouseEvent
+            tools, v = w.view_tools, w.viewport
+            panel = tools.overlay
+            v.standard_view((.42,1.,.33))
+            click(panel.buttons['measure'])
+            QTest.qWait(300)
+            click(panel.measure_nav.group_buttons['distance'])
+            click(panel.measure_nav.tool_buttons['smart_distance'])
+            assert tools.workflow.tool == 'smart_distance' and v.selection_mode == 'auto'
+            for vertex in subshapes(w.document.geometries[w.current_body_id], 'vertex'):
+                xyz = BRep_Tool.Pnt_s(vertex).Coord()
+                pos = QPoint(*(round(a/v.devicePixelRatioF()) for a in v.view.Convert(*xyz)))
+                app.sendEvent(v, QMouseEvent(QEvent.MouseMove,pos,v.mapToGlobal(pos),Qt.NoButton,Qt.NoButton,Qt.NoModifier))
+                if v.hover_edge and v.hover_edge.Shape().ShapeType() == TopAbs_VERTEX:
+                    result['vertex'] = [pos.x(), pos.y()]
+                    capture('vertex')
+                    break
+            assert 'vertex' in result
+            for x in (.36,.64,.42,.56,.5):
+                pos = QPoint(round(v.width()*x), v.height()//2)
+                app.sendEvent(v, QMouseEvent(QEvent.MouseMove,pos,v.mapToGlobal(pos),Qt.NoButton,Qt.NoButton,Qt.NoModifier))
+                QTest.mouseClick(v, Qt.LeftButton, pos=pos)
+                if len(tools.workflow.pending)==2:
+                    break
+            for _ in range(250):
+                if tools.workflow.preview:
+                    break
+                QTest.qWait(100)
+            assert tools.workflow.preview, panel.instruction.text()
+            label = next(iter(tools.annotations.labels.values()))
+            result['measure'] = label.text()
+            capture('smart')
+            before = label.pos()
+            pt = label.rect().center()
+            QTest.mousePress(label,Qt.LeftButton,pos=pt)
+            QTest.mouseRelease(label,Qt.LeftButton,pos=pt+QPoint(0,180))
+            assert label.pos() != before
+            after = label.pos()
+            click(panel.confirm_measure_button)
+            capture('drag')
+            assert next(iter(tools.annotations.labels.values())).pos() == after
+            tools.close_panel()
+            start = time.perf_counter()
+            click(w.analyze_button)
+        except Exception:
+            import traceback
+            finish(traceback.format_exc())
+
     def launch():
         nonlocal start
         start = time.perf_counter()
         click(w.review_button)
+        if r.mode == 'review':
+            QTimer.singleShot(500, check)
+
+    def analyzed():
+        try:
+            capture('summary')
+            assert w.current_body.thickness and w.panels.currentIndex()==5
+            browser = w.panel_widgets[5].details
+            def follow(prefix):
+                for y in range(4, browser.viewport().height(), 4):
+                    point = QPoint(12, y)
+                    if browser.anchorAt(point).startswith(prefix):
+                        QTest.mouseClick(browser.viewport(), Qt.LeftButton, pos=point)
+                        QTest.qWait(200)
+                        return
+                raise RuntimeError(prefix)
+            follow('group:')
+            follow('part:')
+            capture('location')
+            follow('summary')
+            w.viewport.standard_view((-.3,1.,.32))
+            w.feature_overlay.display('rib')
+            capture('ribs')
+            result['ribs'] = sum(f.kind=='rib' for f in w.current_body.features)
+            launch()
+        except Exception:
+            import traceback
+            finish(traceback.format_exc())
 
     def ready(doc):
-        result[str(r.mode)+'_s'] = round(time.perf_counter()-start, 2)
-        QTimer.singleShot(700, check)
+        result[(r.mode or 'structure')+'_s'] = round(time.perf_counter()-start, 2)
+        QTimer.singleShot(700, analyzed if r.mode is None else check)
 
     w.importer.failed.connect(finish)
     w.runner.failed.connect(finish)
-    w.import_finished.connect(lambda doc: QTimer.singleShot(900, launch))
+    w.import_finished.connect(lambda doc: QTimer.singleShot(900, measure))
     w.runner.succeeded.connect(ready)
-    QTimer.singleShot(180000, lambda: finish('timeout'))
+    QTimer.singleShot(300000, lambda: finish('timeout'))
     QTimer.singleShot(200, lambda: w.load_path(source))

@@ -29,6 +29,7 @@ class MeasurementToolController(QObject):
         self.annotations = MeasurementAnnotations(self.viewport)
         self.viewport.display_scale_changed.connect(self.annotations.refresh_scale)
         self.controls = AnnotationControls(self.viewport, self.panel)
+        self.controls.annotations = self.annotations
         self.measurements, self.batches, self.record_ids = [], [], []
         self.next_id = 1
         self.group = None
@@ -39,6 +40,7 @@ class MeasurementToolController(QObject):
         panel.confirm_measure_button.clicked.connect(self.confirm)
         panel.retry_measure_button.clicked.connect(self.retry)
         panel.measure_tool_combo.currentIndexChanged.connect(self.configure_kinds)
+        panel.measure_tool_combo.activated.connect(lambda _: self.start_from_panel())
         panel.selection_kind_combo.currentIndexChanged.connect(self.kind_changed)
         panel.reference_combo.currentIndexChanged.connect(self.reference_changed)
         panel.candidate_combo.currentIndexChanged.connect(self.candidate_changed)
@@ -63,6 +65,9 @@ class MeasurementToolController(QObject):
         self.group = group
         self._populate_tools(group)
         self.configure_kinds()
+        if group == 'distance':
+            self.start('smart_distance', require_confirmation=True)
+            return
         self.owner.notify('请选择子工具；预览核对定义后确认。返回与清空位于子栏两端。')
 
     def _populate_tools(self, group, selected=None):
@@ -139,6 +144,8 @@ class MeasurementToolController(QObject):
     def start(self, tool, selection_kind=None, *, reference=None, require_confirmation=False):
         if not self.owner.document or self.owner.busy:
             return
+        self.window.review.reset()
+        self.window.feature_overlay.display('off')
         self.window.end_pick()
         self.cancel()
         self.window.workspace.set_mode('preview')
@@ -357,6 +364,8 @@ class MeasurementToolController(QObject):
     def confirm(self):
         if not self.workflow.preview or self.owner.busy:
             return
+        labels = self.annotations.labels
+        pos = next((labels[id(a)].pos() for a in self.annotations.pending if id(a) in labels), None)
         batch = self.workflow.confirm()
         record_id, self.next_id = self.next_id, self.next_id + 1
         self.batches.append(batch)
@@ -364,6 +373,10 @@ class MeasurementToolController(QObject):
         self.measurements.extend(batch)
         self.annotations.clear_pending()
         self.annotations.add_results(batch, record_id=record_id)
+        if pos is not None and labels:
+            label = next(reversed(labels.values()))
+            label.move(pos)
+            label.sync()
         self.render()
         self.update_mode()
         self.owner.notify('测量已确认；可继续下一组。' + self.workflow.instruction)

@@ -61,6 +61,8 @@ class MeasurementWorkflow:
         selected = f'{len(self.pending)}/{count}'
         if self.preview:
             return f'已选 {selected}，预览已生成；核对识别结果与定义后确认，或重选。'
+        if self.tool == 'smart_distance':
+            return f'已选 {selected} · 点击第 {step} 个点、边或面，自动计算距离'
         kinds = ' / '.join(KINDS[kind] for kind in self.allowed_kinds)
         return f'已选 {selected} · 第{step}次请选择{kinds}；采用原装配坐标，Esc停止。'
 

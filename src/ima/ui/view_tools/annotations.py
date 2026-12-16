@@ -1,19 +1,23 @@
 """Unselectable CAD-space measurement marks, excluded from camera fitting."""
 import math
 
-from OCP.AIS import AIS_Shape, AIS_Point, AIS_TextLabel
+from OCP.AIS import AIS_Shape, AIS_Point
+from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
+from OCP.Prs3d import Prs3d_PointAspect
+from OCP.Aspect import Aspect_TOM_BALL
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
 from OCP.Geom import Geom_CartesianPoint
 from OCP.gp import gp_Pnt
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
-from OCP.TCollection import TCollection_ExtendedString
 
 from ima.cad.selection import resolve_pick
+from ima.ui.view_tools.callout import Callout
 
 
 class MeasurementAnnotations:
     def __init__(self, viewport):
         self.viewport = viewport
+        self.labels = {}
         self.results = []
         self.pending = []
         self._clips = {}
@@ -26,6 +30,10 @@ class MeasurementAnnotations:
         return self.results + self.pending
 
     def _add(self, actor, pending=False, bodies=(), anchor=None, record_id=None):
+        if isinstance(actor, AIS_Point):
+            actor.SetMarker(Aspect_TOM_BALL)
+            actor.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, Quantity_Color(1.,.12,.005,Quantity_TOC_RGB), 10.))
+            actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
         actor.SetInfiniteState(True)
         self.viewport.context.Display(actor, 0, -1, False)
         self.viewport.context.Deactivate(actor)
@@ -38,6 +46,9 @@ class MeasurementAnnotations:
         for actor in collection:
             if self.viewport.context:
                 self.viewport.context.Remove(actor, False)
+            label = self.labels.pop(id(actor), None)
+            if label:
+                label.dispose()
             self._clips.pop(id(actor), None)
             self._owners.pop(id(actor), None)
             self._anchors.pop(id(actor), None)
@@ -77,7 +88,8 @@ class MeasurementAnnotations:
                 position = tuple((a + b) / 2 for a, b in zip(start, end))
                 if math.dist(start, end) > 1e-9:
                     actor = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*start), gp_Pnt(*end)).Shape())
-                    actor.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
+                    actor.SetColor(Quantity_Color(.93, .12, .005, Quantity_TOC_RGB))
+                    actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
                     actor.SetWidth(3.)
                     self._add(actor, pending=pending, bodies=bodies, record_id=record_id)
             if position is None:
@@ -86,13 +98,7 @@ class MeasurementAnnotations:
             marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*position)))
             marker.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
             self._add(marker, pending=pending, bodies=bodies, anchor=position, record_id=record_id)
-            text = AIS_TextLabel()
-            text.SetText(TCollection_ExtendedString('\n'.join(f'{result.label}: {result.value:.5g} {result.unit}' for result in measurements), True))
-            text.SetFont('Microsoft YaHei')
-            text.SetHeight(15. * self.viewport.devicePixelRatioF())
-            text.SetColor(Quantity_Color(.54, .22, .02, Quantity_TOC_RGB))
-            text.SetPosition(gp_Pnt(*position))
-            self._add(text, pending=pending, bodies=bodies, anchor=position, record_id=record_id)
+            self.labels[id(marker)] = Callout(self.viewport, position, measurements, len(self.labels))
         self.synchronize_clip()
 
     def remove_record(self, record_id):
@@ -102,10 +108,8 @@ class MeasurementAnnotations:
         self._redraw()
 
     def refresh_scale(self):
-        for actor in self.actors:
-            if isinstance(actor, AIS_TextLabel):
-                actor.SetHeight(15. * self.viewport.devicePixelRatioF())
-                self.viewport.context.Redisplay(actor, False)
+        for label in self.labels.values():
+            label.sync()
         self._redraw()
 
     def synchronize_clip(self):
@@ -121,6 +125,13 @@ class MeasurementAnnotations:
                 self._clips[id(actor)] = clip
             anchor = self._anchors.get(id(actor))
             visible = self._owners[id(actor)] <= visible_bodies and (anchor is None or self.viewport.scene.visible_point(anchor))
+            label = self.labels.get(id(actor))
+            if label:
+                label.setVisible(visible)
+                if visible:
+                    label.sync()
+                else:
+                    label.remove_line()
             if visible and not self.viewport.context.IsDisplayed(actor):
                 self.viewport.context.Display(actor, 0, -1, False)
                 self.viewport.context.Deactivate(actor)
