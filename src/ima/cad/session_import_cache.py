@@ -45,7 +45,7 @@ def cache_hint(document):
     return {'manifest_path': str(path), 'manifest_sha256': digest}
 
 
-def reuse_step_cache(source, hint, directory, *, progress=None):
+def reuse_step_cache(source, hint, directory, *, progress=None, preview=False):
     """Return False on a cache miss; never publish an unchecked manifest."""
     started = time.perf_counter()
     try:
@@ -62,7 +62,8 @@ def reuse_step_cache(source, hint, directory, *, progress=None):
             return False
         data = json.loads(raw.decode('utf-8'))
         project = data['project']
-        if (data['format'] != 'ima-display-cache-3' or data.get('session_import') != _context()
+        from ima.cad.import_cache import FULL_FORMAT, PREVIEW_FORMAT
+        if (data['format'] != (PREVIEW_FORMAT if preview else FULL_FORMAT) or data.get('session_import') != _context()
                 or project['geometry_version'] != geometry_version()
                 or len(data['items']) != len(project['bodies']) or not data['items']):
             return False

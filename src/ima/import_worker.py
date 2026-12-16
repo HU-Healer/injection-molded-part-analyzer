@@ -30,11 +30,13 @@ def run_request(request_path):
             if request["kind"] == "project":
                 document = service.open_project(request["source"], request["source_cache"], progress=report)
             elif request["kind"] == "step":
+                preview = request.get('preview') is True
                 if reuse_step_cache(request['source'], request.get('reuse_cache'),
-                                    request_path.parent / 'geometry', progress=report):
+                                    request_path.parent / 'geometry', progress=report, preview=preview):
                     send('ready', worker_s=time.perf_counter() - started)
                     return 0
-                document = service.import_step(request["source"], progress=report)
+                from ima.cad.step_reader import read_step
+                document = read_step(request["source"], progress=report, preview=preview)
             else:
                 raise ValueError("未知导入类型")
             manifest = prepare_display_cache(document, request_path.parent / "geometry", progress=report,

@@ -48,7 +48,7 @@ def run_server(init_json_path) -> int:
     try:
         init_path = Path(init_json_path).resolve(strict=True)
         init = json.loads(init_path.read_text(encoding='utf-8'))
-        if (not isinstance(init, dict) or set(init) != {'job_id', 'manifest_path'}
+        if (not isinstance(init, dict) or set(init) - {'preview_digest'} != {'job_id', 'manifest_path'}
                 or not isinstance(init['manifest_path'], str) or not init['manifest_path']):
             return 2
         job_id = _identifier(init['job_id'])
@@ -77,8 +77,9 @@ def run_server(init_json_path) -> int:
             manifest = Path(init['manifest_path'])
             if not manifest.is_absolute():
                 manifest = directory / manifest
-            # Keep all source-version, binary and decoded face identity checks.
-            document = load_display_cache(manifest)
+            # Preview picks refer only to this session's identical decoded binary.
+            digest = init.get('preview_digest')
+            document = load_display_cache(manifest, preview=digest is not None, expected_digest=digest)
             send('ready')
         except Exception as exception:
             error(exception)

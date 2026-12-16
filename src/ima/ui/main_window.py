@@ -45,6 +45,7 @@ class MainWindow(QMainWindow):
         self.picked_faces = []
         self.pending_action = None
         self.pending_path = None
+        self._after_prepare = None
         self.runner = TaskRunner(self)
         self.runner.succeeded.connect(self.set_document)
         self.runner.failed.connect(self.show_error)
@@ -433,6 +434,8 @@ class MainWindow(QMainWindow):
         if mode == 'measurement':
             self.view_tools.start_measurement('distance', 'face')
             return
+        if self._prepare_engineering(lambda: self.begin_pick(mode)):
+            return
         self.view_tools.before_engineering_pick()
         if not self.current_body.visible:
             self.show_error("当前对象已隐藏，请先勾选显示再选面")
@@ -545,26 +548,44 @@ class MainWindow(QMainWindow):
         self.import_view_fit.cancel()
         self.import_progress.start(path)
         from ima.cad.session_import_cache import cache_hint
-        self.importer.start(path, reuse_cache=cache_hint(self.document))
+        self.importer.start(path, reuse_cache=cache_hint(self.document), preview=not is_project)
+
+    def _prepare_engineering(self, action):
+        if not self.document.preview_only:
+            return False
+        if self.importer.busy or self.runner.busy:
+            return True
+        self.pending_action = "prepare"
+        self._after_prepare = action
+        self.import_view_fit.cancel()
+        path = self.document.project.source_path
+        self.import_progress.start(path, preparing=True)
+        self.importer.start(path)
+        return True
 
     def _commit_import(self, document):
         if not self.importer.busy:
             self.viewport.preparation.cancel()
             return
         old = (self.document, self.current_body_id, self.project_path, self.dirty, self.view_tools.snapshot())
+        preparing = self.pending_action == "prepare"
         try:
+            if preparing:
+                self.service.carry_preview_settings(self.document, document)
             self.viewport.commit_prepared(document)
             start = time.perf_counter()
             self.set_document(document, prepared=True)
             document.timings["ui_metadata_s"] = time.perf_counter() - start
             document.timings["ui_import_total_s"] = time.perf_counter() - self.importer.started
-            self.import_metrics = dict(document.timings)
+            if preparing:
+                self.dirty = old[3]
+            else:
+                self.import_metrics = dict(document.timings)
             self.viewport.finalize_prepared()
             # Model Redraw has returned; metadata and controls become usable
             # before the only 100% event is emitted by complete().
             self.import_view_fit.arm(document)
             self.importer.complete()
-            self.import_finished.emit(document)
         except Exception as error:
             self.viewport.rollback_prepared()
             if old[0]:
@@ -580,6 +601,12 @@ class MainWindow(QMainWindow):
                 self._refresh_issues()
             self.project_path, self.dirty = old[2], old[3]
             self.importer.fail(f"模型显示未完成，保留原项目：{error}")
+            return
+        if preparing:
+            action, self._after_prepare = self._after_prepare, None
+            action()
+        else:
+            self.import_finished.emit(document)
 
     def _import_failed(self, message):
         self.viewport.preparation.cancel()
@@ -599,18 +626,25 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getSaveFileName(self, "保存项目（内含原 STEP）", self.project_path or self.document.project.source_name + ".ima-project", "分析项目 (*.ima-project)")
         if path:
-            try:
-                from ima.storage.project import save_project
-                result = save_project(self.document.project, path)
-                self.project_path = str(result)
-                self.dirty = False
-                self.statusBar().showMessage("项目已原子保存：" + str(result))
-            except Exception as error:
-                self.show_error(str(error))
+            self._save_to(path)
+
+    def _save_to(self, path):
+        if self._prepare_engineering(lambda: self._save_to(path)):
+            return
+        try:
+            from ima.storage.project import save_project
+            result = save_project(self.document.project, path)
+            self.project_path = str(result)
+            self.dirty = False
+            self.statusBar().showMessage("项目已原子保存：" + str(result))
+        except Exception as error:
+            self.show_error(str(error))
 
     def report_dialog(self):
         if not self.document:
             self.show_error("请先导入 STEP")
+            return
+        if self._prepare_engineering(self.report_dialog):
             return
         path, kind = QFileDialog.getSaveFileName(self, "导出可追溯报告", "分析报告.html", "HTML 报告 (*.html);;JSON 结果 (*.json)")
         if path:
@@ -628,6 +662,8 @@ class MainWindow(QMainWindow):
                 self.show_error("尚无纳入分析的对象")
                 return
             self.end_pick()
+            if self._prepare_engineering(self.analyze):
+                return
             self.runner.start(lambda cancel, progress: self.service.analyze(self.document, ids, cancel, progress))
             self.set_step(5)
 
@@ -649,6 +685,7 @@ class MainWindow(QMainWindow):
         self.task_busy_changed.emit(busy)
 
     def _task_cancelled(self):
+        self._after_prepare = None
         if self.pending_action:
             self.viewport.preparation.cancel()
             self.import_progress.cancel("导入已取消，保留原项目与保存位置")
@@ -656,6 +693,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置", 5000)
 
     def show_error(self, text):
+        self._after_prepare = None
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage(text)
         if not self.automated:

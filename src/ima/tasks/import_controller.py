@@ -49,7 +49,7 @@ class ImportController(QObject):
         self.prepare_measurements = prepare_measurements
         self._pending_measurements = None
 
-    def start(self, source, *, reuse_cache=None):
+    def start(self, source, *, reuse_cache=None, preview=False):
         if self.busy or self.loader.busy or self.process.state() != QProcess.NotRunning:
             raise RuntimeError("上一次导入尚未结束")
         self.busy = True
@@ -63,6 +63,7 @@ class ImportController(QObject):
         self.busy_changed.emit(True)
         try:
             self._reuse_cache = reuse_cache
+            self._preview = preview and Path(source).suffix.lower() in (".step", ".stp")
             self._prepare_request(source)
         except (OSError, ValueError) as error:
             self.fail(f"无法准备导入任务：{error}")
@@ -74,6 +75,7 @@ class ImportController(QObject):
         self._offset = 0
         self._pending = b""
         request = {"job_id": self.job_id, "kind": "project" if str(source).lower().endswith(".ima-project") else "step", "source": str(Path(source).resolve()), "source_cache": str(self.cache_root.parent / "sources")}
+        request['preview'] = self._preview
         if request['kind'] == 'step' and self._reuse_cache is not None:
             request['reuse_cache'] = self._reuse_cache
         path = self.directory / "request.json"
@@ -160,7 +162,7 @@ class ImportController(QObject):
                 # The first exact measurement starts its worker via request().
                 # Browsing a STEP file only needs the display cache.
                 self._pending_measurements.manifest = self.directory / 'geometry' / 'manifest.json'
-            self.loader.start(lambda cancel, progress: load_display_cache(self.directory / "geometry" / "manifest.json", cancel=cancel, progress=progress))
+            self.loader.start(lambda cancel, progress: load_display_cache(self.directory / "geometry" / "manifest.json", cancel=cancel, progress=progress, preview=self._preview))
 
     def _process_error(self, error):
         if error == QProcess.FailedToStart:
@@ -168,6 +170,8 @@ class ImportController(QObject):
 
     def _cache_loaded(self, document):
         if self.prepare_measurements:
+            if document.preview_only:
+                self._pending_measurements.preview_digest = document._runtime_manifest_sha256
             document._runtime_cache_owner, self._scratch = self._scratch, None
             document._runtime_measurement_process, self._pending_measurements = self._pending_measurements, None
         self._document = document

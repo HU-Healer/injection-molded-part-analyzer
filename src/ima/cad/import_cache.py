@@ -11,6 +11,9 @@ import time
 
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRep import BRep_Tool
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
+from OCP.TopAbs import TopAbs_SOLID
 from OCP.BinTools import BinTools
 from OCP.TopLoc import TopLoc_Location
 from OCP.TopoDS import TopoDS_Shape
@@ -23,6 +26,9 @@ from ima.domain.models import Project
 from ima.domain.errors import TaskCancelled
 from ima.features.draft import recommend
 from ima.cad.bounds_process import start_bounds_process
+
+PREVIEW_FORMAT = "ima-step-preview-1"
+FULL_FORMAT = "ima-display-cache-3"
 
 
 def _bbox_binding(item, bounds_mm):
@@ -52,10 +58,24 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         if not mesh.IsDone():
             raise ValueError(f"{body.name} 显示网格准备失败，原项目保持不变")
         mesh_seconds += time.perf_counter() - start
+        box = Bnd_Box()
+        complete_mesh = True
         for face in geometry.faces:
-            triangulation = BRep_Tool.Triangulation_s(face, TopLoc_Location())
+            location = TopLoc_Location()
+            triangulation = BRep_Tool.Triangulation_s(face, location)
             if triangulation is not None:
                 triangles += triangulation.NbTriangles()
+                if document.preview_only and not triangulation.MinMax(box, location.Transformation(), True):
+                    complete_mesh = False
+            else:
+                complete_mesh = False
+        if document.preview_only:
+            # Fit/rotate using mesh extents. Never seed the exact CAD bounds cache.
+            if not complete_mesh or box.IsVoid():
+                BRepBndLib.AddOptimal_s(geometry.shape, box, True, False)
+            body.bbox = list(box.Get())
+            done += body.face_count
+            continue
         reporter.emit("directions", 65 + int(17 * done / total_faces), f"显示准备：计算 {body.name} 的出模轴候选", index, count)
         start = time.perf_counter()
         candidates = recommend(body, geometry, remesh=False)
@@ -87,6 +107,9 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         phase_started = time.perf_counter()
         digest = hashlib.sha256(target.read_bytes()).hexdigest()
         cache_timings["cache_write_hash_s"] += time.perf_counter() - phase_started
+        if document.preview_only:
+            items.append({"body_id": body.id, "file": name, "sha256": digest})
+            continue
         child = None
         source_bounds_s = geometry._values_for(geometry.shape).get("source_bounds_s", 0.0)
         if (enable_parallel_bounds and type(source_bounds_s) in (int, float)
@@ -125,7 +148,7 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         cache_timings["cache_write_bbox_binding_s"] += time.perf_counter() - phase_started
         items.append(item)
     document.timings.update(cache_timings, cache_write_s=time.perf_counter() - start)
-    data = {"format": "ima-display-cache-3", "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
+    data = {"format": PREVIEW_FORMAT if document.preview_only else FULL_FORMAT, "project": document.project.to_dict(), "items": items, "timings": document.timings, "draft_candidates": document.draft_candidates}
     temporary = root / "manifest.tmp"
     temporary.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     target = root / "manifest.json"
@@ -134,16 +157,19 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
     return target
 
 
-def load_display_cache(path, *, cancel=lambda: False, progress=None):
+def load_display_cache(path, *, cancel=lambda: False, progress=None, preview=False, expected_digest=None):
     path = Path(path)
     phase_started = time.perf_counter()
     manifest_bytes = path.read_bytes()
+    manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if expected_digest is not None and manifest_digest != expected_digest:
+        raise ValueError("预览缓存已变化，请重新导入")
     data = json.loads(manifest_bytes.decode('utf-8'))
     read_timings = {"cache_read_manifest_s": time.perf_counter() - phase_started,
                     "cache_read_hash_s": 0.0, "cache_read_native_decode_s": 0.0,
                     "cache_read_face_enumeration_s": 0.0, "cache_read_face_identity_s": 0.0,
                     "cache_read_exact_properties_s": 0.0, "cache_read_exact_bounds_s": 0.0}
-    if data.get("format") != "ima-display-cache-3":
+    if data.get("format") != (PREVIEW_FORMAT if preview else FULL_FORMAT):
         raise ValueError("显示缓存版本错误")
     phase_started = time.perf_counter()
     project = Project.from_dict(data["project"])
@@ -176,6 +202,13 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None):
         if len(part_faces) != body.face_count:
             raise ValueError("显示缓存面引用失效")
         geometry = BodyGeometry(shape, part_faces)
+        if preview:
+            if (shape.ShapeType() == TopAbs_SOLID) != (body.kind == 'solid') or body.id in geometries:
+                raise ValueError("预览缓存对象类型或标识错误")
+            if len(body.bbox) != 6 or not all(math.isfinite(v) for v in body.bbox):
+                raise ValueError("预览范围无效")
+            geometries[body.id] = geometry
+            continue
         phase_started = time.perf_counter()
         try:
             validate_face_identities(geometry, item["face_identities"])
@@ -210,7 +243,7 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None):
     timings = data["timings"]
     # Manifest/Project timings precede the legacy cache_read_s boundary.
     timings.update(read_timings, cache_read_s=time.perf_counter() - start, max_body_cache_read_s=maximum)
-    document = CadDocument(project, geometries, None, timings, data["draft_candidates"])
+    document = CadDocument(project, geometries, None, timings, data["draft_candidates"], preview_only=preview)
     document._runtime_manifest_path = path.resolve()
-    document._runtime_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+    document._runtime_manifest_sha256 = manifest_digest
     return document

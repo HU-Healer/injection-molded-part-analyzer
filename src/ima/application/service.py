@@ -6,6 +6,19 @@ from ima.geometry.thickness import analyze_thickness, AnalysisCancelled, ALGORIT
 
 
 class ApplicationService:
+    @staticmethod
+    def carry_preview_settings(preview, exact):
+        """No engineering face references may originate from preview transport."""
+        before, after = preview.project, exact.project
+        def identity(project):
+            return [(b.id, b.kind, b.definition_id, b.face_count) for b in project.bodies]
+        if (not preview.preview_only or exact.preview_only or not before.source_sha256
+                or before.source_sha256 != after.source_sha256 or identity(before) != identity(after)):
+            raise ValueError("STEP 源文件或对象已变化，请重新打开后再分析")
+        for old, body in zip(before.bodies, after.bodies):
+            body.visible, body.included = old.visible, old.included
+            body.settings, body.stale = old.settings, old.stale
+
     def import_step(self, path, unit_override=None, *, cancel=lambda: False, progress=None):
         return read_step(path, unit_override, cancel=cancel, progress=progress)
 
@@ -35,6 +48,8 @@ class ApplicationService:
         body.calculation_result = {}
 
     def analyze(self, document, body_ids, cancel=lambda: False, progress=lambda text: None):
+        if document.preview_only:
+            raise ValueError("请先完成工程几何校验")
         from ima.features.recognizer import recognize
         from ima.rules.engine import evaluate
         from ima.calculations.engine import calculate

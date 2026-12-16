@@ -146,6 +146,45 @@ def start_import_verification(window, app, source, directory):
 
     def imported(document):
         timer.stop()
+        if document.preview_only:
+            state["preview_timings_s"] = dict(window.import_metrics)
+            def record_preview():
+                try:
+                    if (document.draft_candidates or any(b.face_fingerprints or b.thickness or b.features
+                                                         for b in document.project.bodies)):
+                        raise RuntimeError("预览时提前执行了工程计算")
+                    def capture(label):
+                        frame = window.screen().grabWindow(int(window.winId()))
+                        if not frame.save(str(directory / f"private-{label}.png")):
+                            raise RuntimeError("无法保存窗口截图")
+                    capture("preview")
+                    viewport = window.viewport
+                    center = viewport.rect().center()
+                    before = viewport.view.Proj()
+                    QTest.mousePress(viewport, Qt.LeftButton, pos=center)
+                    for index in range(1, 9):
+                        QTest.mouseMove(viewport, center + QPoint(15*index, 12*index), delay=20)
+                    QTest.mouseRelease(viewport, Qt.LeftButton, pos=center + QPoint(120, 96))
+                    QTest.qWait(200)
+                    if before == viewport.view.Proj():
+                        raise RuntimeError("拖动未改变模型视角")
+                    capture("rotate")
+                    panel = window.view_tools.overlay
+                    for key in ("iso", "fit", "section"):
+                        QTest.mouseClick(panel.buttons[key], Qt.LeftButton)
+                        QTest.qWait(150)
+                    if not viewport.scene.section.enabled:
+                        raise RuntimeError("剖切未开启")
+                    capture("section")
+                    QTest.mouseClick(panel.section_exit, Qt.LeftButton)
+                    if viewport.scene.section.enabled:
+                        raise RuntimeError("剖切未退出")
+                    state["preview_interactions"] = ["rotate", "fit", "section", "exit_section"]
+                    window._prepare_engineering(lambda: imported(window.document))
+                except Exception as error:
+                    failed(error)
+            QTimer.singleShot(1600, record_preview)
+            return
         try:
             if window.import_progress.bar.value() != 100 or not window.import_button.isEnabled() or window.import_progress.property("state") != "succeeded":
                 raise RuntimeError("100%时模型/控件状态未就绪")

@@ -118,7 +118,7 @@ def _combo(widget, value):
     index = widget.findData(value)
     _require(index >= 0, f'Combobox does not contain {value}')
     _expose(widget)
-    _require(widget.isVisible() and widget.isEnabled(), 'QA combobox is unavailable')
+    _require(widget.isVisible() and widget.isEnabled(), f'QA combobox is unavailable: {value}, {widget.currentText()}')
     widget.setFocus()
     QTest.keyClick(widget, Qt.Key_Home)
     for _ in range(index):
@@ -466,7 +466,7 @@ class _ViewerChecks:
         for mode in modes:
             context.Activate(self.viewport.actors[body_id], AIS_Shape.SelectionMode_s(mode) if mode is not None else 0, False)
 
-    def mouse_pick(self, body_id, kind, point, direction, index=None, *, confirm_measurement=True, frame_bbox=None):
+    def mouse_pick(self, body_id, kind, point, direction, index=None, *, confirm_measurement=True, frame_bbox=None, visible_face=None):
         """Native AIS/Qt event, followed by original CAD reference validation."""
         from OCP.Bnd import Bnd_Box
         from ima.cad.selection import resolve_pick, point_for_pick
@@ -500,6 +500,12 @@ class _ViewerChecks:
         before = len(self.picks)
         viewport.context.ClearSelected(False)
         viewport.context.MoveTo(int(position.x() * ratio), int(position.y() * ratio), viewport.view, False)
+        if visible_face is not None:
+            # An interior face can project behind a wall of the same solid.
+            # Choose a visible probe before clicking. Still verify the emitted ID.
+            owner = viewport.context.DetectedOwner()
+            if not hasattr(owner, "Shape") or not owner.Shape().IsSame(visible_face):
+                return None
         _require(viewport.context.HasDetected() and viewport.context.DetectedInteractive() == viewport.actors[body_id],
                  'AIS did not detect the intended original CAD actor')
         QTest.mouseClick(viewport, Qt.LeftButton, pos=position)
@@ -519,10 +525,15 @@ class _ViewerChecks:
 
     def mouse_face(self, body_id, kind='face'):
         from ima.import_verification import _interior_points
+        from ima.cad.topology import area
         geometry = self.document.geometries[body_id]
-        for face_id, face in enumerate(geometry.faces, 1):
+        # Prefer broad faces so that rounding to a screen pixel and switching
+        # from a property panel to a measurement panel preserve the same hit.
+        for face_id, face in sorted(enumerate(geometry.faces, 1), key=lambda pair: -area(pair[1])):
             for point, normal in _interior_points(face):
-                return self.mouse_pick(body_id, kind, point.Coord(), normal.Coord(), face_id)
+                pick = self.mouse_pick(body_id, kind, point.Coord(), normal.Coord(), face_id, visible_face=face)
+                if pick is not None:
+                    return pick
         raise RuntimeError('No regular interior CAD face point is available for native viewer QA')
 
     def properties_and_area(self):
@@ -859,6 +870,11 @@ class ViewerVerification(QObject):
 
     def _assembly_ready(self):
         coverage, document = self.state['coverage'], self.window.document
+        # The assembly exercise includes face-bound loads and project persistence.
+        if getattr(document, 'preview_only', False):
+            self.window._prepare_engineering(
+                lambda: QTimer.singleShot(0, lambda: self._run('checking_assembly', self._assembly_ready)))
+            return
         _require(hashlib.sha256(self.inputs['assembly'].read_bytes()).hexdigest() == document.project.source_sha256,
                  'Imported synthetic STEP source hash differs')
         _require(len(document.project.bodies) == 3 and sum(body.kind == 'solid' for body in document.project.bodies) == 2,
