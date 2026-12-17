@@ -9,7 +9,7 @@ import math
 from collections import defaultdict
 
 from OCP.BRepAdaptor import BRepAdaptor_Surface
-from OCP.BRepClass import BRepClass_FaceClassifier
+from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
 from OCP.IntCurveSurface import IntCurveSurface_Out, IntCurveSurface_In
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
@@ -37,7 +37,7 @@ def _quantile(samples, q):
     return ordered[-1]["thickness_mm"]
 
 
-def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 5, max_samples: int = 6000) -> dict:
+def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 5, max_samples: int = 6000, *, report=None) -> dict:
     if cancel():
         raise AnalysisCancelled("分析已取消")
     base = {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": ALGORITHM_VERSION}
@@ -60,18 +60,21 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
             raise AnalysisCancelled("分析已取消，已丢弃本次部分结果")
         if attempted >= max_samples:
             break
+        if report and (face_id-1) % max(1, len(geometry.faces)//50) == 0:
+            report(face_id, len(geometry.faces))
         examined_faces += 1
         surface = BRepAdaptor_Surface(face, True)
         u0, u1, v0, v1 = surface.FirstUParameter(), surface.LastUParameter(), surface.FirstVParameter(), surface.LastVParameter()
         if not all(math.isfinite(x) and abs(x) < 1e100 for x in [u0, u1, v0, v1]):
             unsupported.append(face_id)
             continue
+        classifier = BRepTopAdaptor_FClass2d(face, tolerance)
         points = []
         for i in range(grid):
             for j in range(grid):
                 u = u0 + (u1 - u0) * (i + 0.5) / grid
                 v = v0 + (v1 - v0) * (j + 0.5) / grid
-                if BRepClass_FaceClassifier(face, gp_Pnt2d(u, v), tolerance).State() != TopAbs_IN:
+                if classifier.Perform(gp_Pnt2d(u, v), False) != TopAbs_IN:
                     continue
                 points.append((u, v))
         # Share the budget across the complete body, including late faces.
@@ -95,7 +98,14 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
                 continue
             normal.Normalize()
             vec = normal if face.Orientation() == TopAbs_REVERSED else normal.Reversed()
-            intersector.Perform(gp_Lin(p, gp_Dir(vec)), -tolerance, diagonal * 1.01)
+            line = gp_Lin(p, gp_Dir(vec))
+            # Short query for thin walls. Retry the full chord for distant or
+            # borderline exits so the third-hit ambiguity test stays valid.
+            reach = diagonal * .05
+            intersector.Perform(line, -tolerance, reach)
+            if (not intersector.IsDone() or intersector.NbPnt() < 2
+                    or intersector.WParameter(2) >= reach - 4*tolerance):
+                intersector.Perform(line, -tolerance, diagonal * 1.01)
             # Require an entry on this exact face followed by an unambiguous
             # exit. Never jump past a tangent, seam or unresolved thin void.
             if not intersector.IsDone() or intersector.NbPnt() < 2:

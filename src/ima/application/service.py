@@ -101,22 +101,27 @@ class ApplicationService:
         timings = dict(document.timings)
         if any(b.included and b.id in body_ids for b in project.bodies):
             timings.update(thickness_s=0., recognition_s=0.)
-        for body in project.bodies:
-            if body.id not in body_ids or not body.included:
-                continue
+        selected = [b for b in project.bodies if b.id in body_ids and b.included]
+        for number, body in enumerate(selected, 1):
+            def stage(percent, message):
+                value = 30 + int(69 * (number - 1 + percent / 100) / len(selected))
+                progress(f'[{value}] 第 {number}/{len(selected)} 件 · {message}')
             if cancel():
                 raise AnalysisCancelled("分析已取消，保留上次完整结果")
-            progress(f"{body.name}：壁厚与特征")
+            stage(0, '准备壁厚采样')
             geometry = document.geometries[body.id]
             try:
                 start = time.perf_counter()
                 if body.thickness.get("algorithm_version") != ALGORITHM_VERSION:
-                    body.thickness = analyze_thickness(geometry, cancel)
+                    body.thickness = analyze_thickness(geometry, cancel, report=lambda i, n:
+                        stage(65*(i-1)/n, f'检查壁厚 · 第 {i}/{n} 面'))
                 timings['thickness_s'] += time.perf_counter() - start
-                progress(f"{body.name}：识别筋位和 BOSS 柱…")
+                stage(65, '匹配结构侧面')
                 start = time.perf_counter()
                 if not body.features and body.kind == "solid" and body.valid:
-                    body.features = recognize(body, geometry)
+                    steps = iter((68, 78, 90))
+                    body.features = recognize(body, geometry, report=lambda text: stage(next(steps), text))
+                stage(98, '汇总检查建议')
                 timings['recognition_s'] += time.perf_counter() - start
                 if body.settings.nominal_thickness_mm is None:
                     body.settings.nominal_thickness_mm = body.thickness.get("nominal_mm")

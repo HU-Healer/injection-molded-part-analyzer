@@ -39,7 +39,7 @@ TOL = 1e-6
 
 
 def _dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 
 
 def _sub(a, b):
@@ -95,11 +95,15 @@ class _Plane:
 
 class _Solid:
     def __init__(self, shape):
+        self.probes = {}
         self.classifier = BRepClass3d_SolidClassifier(shape)
 
     def inside(self, point):
+        if point in self.probes:
+            return self.probes[point]
         self.classifier.Perform(gp_Pnt(*point), TOL / 10)
-        return self.classifier.State() == TopAbs_IN
+        self.probes[point] = self.classifier.State() == TopAbs_IN
+        return self.probes[point]
 
 
 def _planes(geometry):
@@ -157,11 +161,11 @@ def _base(solid, n, nr, h, root, sign, w, wr):
                for nc in (nr[0] - probe, _mid(nr), nr[1] + probe) for f in (0.25, 0.5, 0.75))
 
 
-def _ribs(body, solid, planes):
+def _ribs(body, solid, rectangles):
     result = []
     draft = body.settings.draft_axis if body.settings.draft_confirmed else None
     draft = _axis(draft) if draft and len(draft) == 3 and _norm(draft) > TOL else None
-    for a, b, n, nr, u, v, ar, br in _rectangles(planes):
+    for a, b, n, nr, u, v, ar, br in rectangles:
         if not (_same(ar[0], br[0]) and _same(ar[1], br[1])):
             continue
         thickness = _width(nr)
@@ -214,9 +218,9 @@ def _front_sections(planes, h, tip, w, wr, n):
         yield ids, interval
 
 
-def _snaps(solid, planes):
+def _snaps(solid, planes, rectangles):
     result = []
-    for a, b, n, nr, u, v, ar, br in _rectangles(planes):
+    for a, b, n, nr, u, v, ar, br in rectangles:
         for index, h, w in ((0, u, v), (1, v, u)):
             if not _same(ar[1 - index], br[1 - index]) or _same(ar[index], br[index]):
                 continue
@@ -412,13 +416,19 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
                 break
 
 
-def recognize(body: Body, geometry: BodyGeometry) -> list[Feature]:
+def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None) -> list[Feature]:
     """Return stable, 1-based-face candidates for one solid without mutating input."""
     solids = explore(geometry.shape, TopAbs_SOLID)
     if not body.valid or len(solids) != 1:
         return []
     solid, planes = _Solid(solids[0]), _planes(geometry)
-    candidates = _bosses(solid, geometry) + _ribs(body, solid, planes) + _snaps(solid, planes)
+    rectangles = tuple(_rectangles(planes))
+    report('识别 BOSS 柱')
+    candidates = _bosses(solid, geometry)
+    report('检查加强筋和卡扣')
+    candidates.extend(_ribs(body, solid, rectangles))
+    candidates.extend(_snaps(solid, planes, rectangles))
+    report('检查与壳体相连的筋位')
     known = {tuple(c[1]) for c in candidates if c[0] == "rib"}
     candidates.extend(_trimmed_ribs(body, geometry, planes, solid, known))
     candidates.sort(key=lambda c: (c[0], tuple(round(x, 6) for x in c[2].get("center", [])), c[1]))
