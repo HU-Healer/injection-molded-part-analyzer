@@ -3,7 +3,7 @@ from ima.rules.engine import _positive
 from ima.ui.panels.feature_dimensions import display_mm as mm
 
 
-def structure_summary(body, expanded=''):
+def structure_summary(body, expanded='', overview=None):
     if not body.included:
         return '该零件没有勾选检查。请在零件列表勾选后点击「结构检查」。'
     if body.stale:
@@ -50,6 +50,12 @@ def structure_summary(body, expanded=''):
         state = '已确认' if body.settings.nominal_confirmed else '估算，需核对'
         info += f'<br>主壁厚 <b>{mm(t)} mm</b>（{state}）<br>筋厚参考 <b>{mm(.4*t)}–{mm(.6*t)} mm</b>'
     html = [card('#deedff', '#114e94', f'建议复核 {len(rows)} 处筋位', info)]
+    if overview and ribs and not expanded:
+        overview.display('summary', f'{len(rows)} / {ribs} 处筋位需复核',
+                         f'柱位 {len(bosses)} 处 · 候选待核对', len(rows)/ribs)
+        overview.show()
+        html = [card('#deedff', '#114e94', f'主壁厚 {mm(t)} mm · {state}',
+                     f'筋厚参考　<b>{mm(.4*t)}–{mm(.6*t)} mm</b>')] if t else []
     height = 'Covestro 第 26 页，筋厚的 3 倍' if branch == '3tr' else 'Eastman，主壁厚的 3 倍'
     def action(target, label, color):
         return (f'<a href="{target}" style="text-decoration:none;color:{color}">'
