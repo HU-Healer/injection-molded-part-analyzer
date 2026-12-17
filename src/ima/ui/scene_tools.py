@@ -192,6 +192,10 @@ class SceneTools(QObject):
         return self._offsets.get(body_id, (0.0, 0.0, 0.0))
 
     @property
+    def dragging_section(self):
+        return self._dragging
+
+    @property
     def clip_plane(self):
         """Current native plane, shareable by display annotations only."""
         return self._clip
@@ -430,6 +434,7 @@ class SceneTools(QObject):
         self._dragging = False
         self._sync_section()
         self._redraw()
+        self.changed.emit()
         return True
 
     def _detect_manipulator(self, x, y):

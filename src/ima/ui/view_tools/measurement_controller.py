@@ -56,6 +56,7 @@ class MeasurementToolController(QObject):
         self.clear_current.setAutoRepeat(False)
         self.viewport.measurement_hint.connect(self.owner.notify)
         self.viewport.measurement_blank.connect(self.clear_selection)
+        self.viewport.scene.changed.connect(self.section_changed)
         self.annotations.dismiss_preview = self.retry
         self.configure_kinds()
 
@@ -190,13 +191,22 @@ class MeasurementToolController(QObject):
             self.viewport.set_selection_mode(self.panel.selection_kind_combo.currentData())
         self.refresh_preview()
 
+        self.viewport.section_edges.sync()
+
+    def section_changed(self):
+        edges = self.viewport.section_edges
+        previous = edges.key
+        edges.sync()
+        if previous != edges.key and any(p.kind == 'section' for p in self.workflow.pending):
+            self.retry()
+
     def on_pick(self, pick):
         if self.computing:
             return
         try:
             if self.workflow.preview and self.workflow.tool == 'smart_distance':
                 self.retry()
-            deferred = self._use_background_solver()
+            deferred = pick.kind != 'section' and self._use_background_solver()
             ready = self.workflow.add(pick, compute=not deferred)
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             if ready and deferred:

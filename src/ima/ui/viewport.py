@@ -77,6 +77,8 @@ class CadViewport(QWidget):
         self.bounding_box = BoundingBoxOverlay(self)
         self.scene.changed.connect(self.synchronize_overlays)
         self.scene.changed.connect(self.bounding_box.synchronize)
+        from ima.ui.view_tools.section_edges import SectionEdges
+        self.section_edges = SectionEdges(self)
         self._shutdown = False
 
     def paintEngine(self):
@@ -576,6 +578,13 @@ class CadViewport(QWidget):
             return
         if self.context and (self.selection_enabled or self.tool_selection) and event.button() == Qt.LeftButton and not self._dragged:
             self.context.MoveTo(*self._xy(event), self.view, True)
+            section_pick = self.section_edges.detected() if self.selection_enabled else None
+            if section_pick:
+                self._edge_preview(None)
+                self.context.ClearSelected(False)
+                self._press = None
+                self.geometry_selected.emit(section_pick)
+                return
             if self.tool_selection and not self.context.HasDetected():
                 self._edge_preview(None)
                 self.context.ClearSelected(True)

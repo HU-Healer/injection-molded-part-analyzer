@@ -63,6 +63,8 @@ class MeasurementWorkflow:
         if self.preview:
             return f'已选 {selected}，预览已生成；核对识别结果与定义后确认，或重选。'
         if self.tool == 'smart_distance':
+            if self.pending and self.pending[0].kind == 'section':
+                return '已选第一条截面边 · 再选对侧截面边'
             if self.pending:
                 return '已选 1 项 · 再选一项测间距或夹角，点空白重新测量'
             return '点选面、边或顶点查看尺寸 · 再选一项测间距或夹角'
@@ -77,6 +79,17 @@ class MeasurementWorkflow:
         allowed = self.allowed_kinds
         if 'auto' not in allowed and pick.kind not in allowed:
             raise ValueError('本次选择类型不符，需要' + ' / '.join(KINDS[kind] for kind in allowed))
+        if pick.kind == 'section' or (self.pending and self.pending[0].kind == 'section'):
+            if self.tool != 'smart_distance' or pick.kind != 'section' or (self.pending and self.pending[0].kind != 'section'):
+                raise ValueError('请选择同一截面的两条轮廓边，或点空白重选')
+            if not self.pending:
+                self.pending.append(pick)
+                return False
+            from ima.cad.section_measure import distance_choice
+            choice = distance_choice(self.pending[0], pick)
+            self.pending.append(pick)
+            self.set_choices([choice])
+            return True
         resolve_pick(self.document, pick)
         self.pending.append(pick)
         self.single = ()
