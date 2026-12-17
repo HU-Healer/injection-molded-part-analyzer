@@ -4,8 +4,6 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, Qt, QStandardPaths
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QHBoxLayout
 
-from ima.ui.view_tools.icons import tool_icon
-
 
 def dropped_model(mime):
     urls = mime.urls()
@@ -35,7 +33,11 @@ class PreviewStart(QFrame):
         layout.setSpacing(12)
         layout.addStretch()
         self.symbol = QLabel()
-        self.symbol.setPixmap(tool_icon('iso').pixmap(48, 48))
+        if window.windowIcon().isNull():
+            from ima.ui.view_tools.icons import tool_icon
+            self.symbol.setPixmap(tool_icon('iso').pixmap(48, 48))
+        else:
+            self.symbol.setPixmap(window.windowIcon().pixmap(48, 48))
         layout.addWidget(self.symbol, 0, Qt.AlignCenter)
         title = QLabel("拖入 STEP，开始看图")
         title.setObjectName('startTitle')

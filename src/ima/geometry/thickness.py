@@ -37,10 +37,10 @@ def _quantile(samples, q):
     return ordered[-1]["thickness_mm"]
 
 
-def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 5, max_samples: int = 6000, *, report=None) -> dict:
+def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 5, max_samples: int = 6000, *, report=None, face_range=None) -> dict | tuple:
     if cancel():
         raise AnalysisCancelled("分析已取消")
-    base = {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": ALGORITHM_VERSION}
+    base = _base()
     if len(explore(geometry.shape, TopAbs_SOLID)) != 1 or not BRepCheck_Analyzer(geometry.shape).IsValid():
         return {**base, "reason": "仅支持有效的单个封闭实体；曲面或无效 B-rep 无物理厚度"}
     box = geometry.exact_bounds()
@@ -52,13 +52,14 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
     samples = []
     attempted = 0
     unsupported = []
-    sampled_faces = set()
     examined_faces = 0
     ambiguous_paths = 0
     for face_id, face in enumerate(geometry.faces, 1):
         if cancel():
             raise AnalysisCancelled("分析已取消，已丢弃本次部分结果")
         if attempted >= max_samples:
+            break
+        if face_range and face_id >= face_range[1]:
             break
         if report and (face_id-1) % max(1, len(geometry.faces)//50) == 0:
             report(face_id, len(geometry.faces))
@@ -83,6 +84,10 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
         quota = math.ceil((max_samples - attempted) / remaining)
         if len(points) > quota:
             points = [points[int((i + .5) * len(points) / quota)] for i in range(quota)]
+        # Reproduce the serial quota, including unused slots on earlier faces.
+        if face_range and face_id < face_range[0]:
+            attempted += len(points)
+            continue
         weight = area(face) / max(1, len(points))
         surface_type = "cylinder" if surface.GetType() == GeomAbs_Cylinder else "plane" if surface.GetType() == GeomAbs_Plane else "curved"
         for u, v in points:
@@ -121,7 +126,25 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
                 ambiguous_paths += 1
                 continue
             samples.append({"face_id": face_id, "start": list(p.Coord()), "end": list(p.Translated(vec.Multiplied(distance)).Coord()), "thickness_mm": distance, "weight": weight, "surface": surface_type})
-            sampled_faces.add(face_id)
+    if face_range:
+        return samples, attempted, unsupported, examined_faces, ambiguous_paths
+    return _summarize(base, samples, attempted, unsupported, examined_faces, ambiguous_paths, len(geometry.faces), grid)
+
+
+def _base():
+    return {"status": "not_applicable", "samples": [], "coverage": 0.0, "nominal_mm": None, "definition": "单实体内，面内采样点沿内法向到首次材料出口的连续弦长；不是全局最小壁厚", "coverage_definition": "有效法向样本 / 修剪面内尝试样本；不等于整个表面面积的已验证覆盖率", "algorithm_version": ALGORITHM_VERSION}
+
+
+def merge_ranges(parts, face_count, grid=5):
+    # Each partition reports cumulative attempted/unsupported counts for its prefix.
+    samples = [sample for part in parts for sample in part[0]]
+    _, attempted, unsupported, examined, _ = parts[-1]
+    return _summarize(_base(), samples, attempted, unsupported, examined,
+                      sum(part[4] for part in parts), face_count, grid)
+
+
+def _summarize(base, samples, attempted, unsupported, examined_faces, ambiguous_paths, face_count, grid):
+    sampled_faces = {sample['face_id'] for sample in samples}
     if not samples:
         return {**base, "status": "insufficient", "reason": "没有可确认的材料内法向路径", "attempted": attempted, "unsupported_face_ids": unsupported}
     bins = defaultdict(list)
@@ -129,4 +152,4 @@ def analyze_thickness(geometry: BodyGeometry, cancel=lambda: False, grid: int = 
         # Log bins tolerate 2% variation; this is a nominal-wall proposal only.
         bins[round(math.log(sample["thickness_mm"]) / math.log(1.02))].append(sample)
     dominant = max(bins.values(), key=lambda group: sum(s["weight"] for s in group))
-    return {**base, "status": "sampled", "samples": samples, "coverage": len(samples) / max(1, attempted), "attempted": attempted, "valid_samples": len(samples), "ambiguous_paths": ambiguous_paths, "nominal_mm": _quantile(dominant, 0.5), "min_mm": min(s["thickness_mm"] for s in samples), "p05_mm": _quantile(samples, 0.05), "p50_mm": _quantile(samples, 0.5), "p95_mm": _quantile(samples, 0.95), "max_mm": max(s["thickness_mm"] for s in samples), "sampled_faces": len(sampled_faces), "face_count": len(geometry.faces), "unexamined_faces": len(geometry.faces) - examined_faces, "unsupported_face_ids": unsupported, "grid": grid, "reason": "名义厚度为面积近似加权众数候选，需人工确认；圆角、交汇和薄小特征需局部复核。相邻交点无法可靠区分时保守拒绝样本；达到样本上限时未检查面另列。"}
+    return {**base, "status": "sampled", "samples": samples, "coverage": len(samples) / max(1, attempted), "attempted": attempted, "valid_samples": len(samples), "ambiguous_paths": ambiguous_paths, "nominal_mm": _quantile(dominant, 0.5), "min_mm": min(s["thickness_mm"] for s in samples), "p05_mm": _quantile(samples, 0.05), "p50_mm": _quantile(samples, 0.5), "p95_mm": _quantile(samples, 0.95), "max_mm": max(s["thickness_mm"] for s in samples), "sampled_faces": len(sampled_faces), "face_count": face_count, "unexamined_faces": face_count - examined_faces, "unsupported_face_ids": unsupported, "grid": grid, "reason": "名义厚度为面积近似加权众数候选，需人工确认；圆角、交汇和薄小特征需局部复核。相邻交点无法可靠区分时保守拒绝样本；达到样本上限时未检查面另列。"}

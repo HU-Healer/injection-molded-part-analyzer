@@ -342,6 +342,9 @@ def verify_review(w, app, source, folder):
 
     def ready(doc):
         result[(r.mode or 'structure')+'_s'] = round(time.perf_counter()-start, 2)
+        if r.mode is None:
+            result['timings'] = dict(w.document.timings)
+            (folder/'checked.json').write_text(json.dumps(w.document.project.to_dict(), sort_keys=True))
         QTimer.singleShot(700, analyzed if r.mode is None else check)
 
     w.importer.failed.connect(finish)

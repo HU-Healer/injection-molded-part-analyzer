@@ -4,6 +4,8 @@ from pathlib import Path
 
 
 def main(argv=None):
+    import multiprocessing
+    multiprocessing.freeze_support()
     parser = argparse.ArgumentParser(description="注塑零件分析工具")
     parser.add_argument("model", nargs="?", help="STEP 或 .ima-project 路径")
     parser.add_argument("--demo", action="store_true", help="打开明确标识的合成教学样件")
@@ -78,7 +80,10 @@ def main(argv=None):
     from ima.ui.main_window import MainWindow
     window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance or args.verify_analysis or args.verify_review))
     window.show()
-    if args.verify_analysis:
+    if args.verify_review:
+        from ima.review_verification import verify_review
+        verify_review(window, app, args.verify_review, args.verify_output)
+    elif args.verify_analysis:
         from ima.analysis_verification import verify_analysis
         verify_analysis(window, app, args.verify_analysis, args.verify_output)
     elif args.verify_viewer:
