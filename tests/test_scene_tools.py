@@ -269,6 +269,25 @@ def test_snapshot_restore_rebuilds_auxiliaries_on_current_actors(native_view):
     assert asdict(tools.section) == {"enabled": True, "normal": (0.0, 0.0, 1.0), "fraction": 0.5, "reversed": False, "show_plane": True, "show_gizmo": True}
 
 
+def test_caps_only_on_valid_solids(native_view):
+    doc = document((0, 0, 0), (20, 0, 0), (40, 0, 0))
+    solid, surface, invalid = doc.project.bodies
+    solid.valid = True
+    surface.kind = "shell"
+    invalid.valid = False
+    native_view.bind(doc)
+    tools = scene(native_view)
+    for reverse in (False, True):
+        tools.configure_section(enabled=True, normal=(0, 0, 1), reversed=reverse)
+        cap = native_view.actors[solid.id].ClipPlanes().First()
+        assert cap.IsCapping() and cap.CappingMaterial().Transparency() == 0
+        assert cap.ToPlane().Axis().Direction().Z() == (-1 if reverse else 1)
+        for body in (surface, invalid):
+            assert not native_view.actors[body.id].ClipPlanes().First().IsCapping()
+    tools.disable_section()
+    assert all(actor.ClipPlanes().Size() == 0 for actor in native_view.actors.values())
+
+
 def test_native_clip_excludes_hidden_half_from_selector_and_keeps_visible_half(native_view, tmp_path):
     native_view.bind(document((0, 0, 0)))
     tools = scene(native_view)
