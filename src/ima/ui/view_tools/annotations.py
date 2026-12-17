@@ -25,6 +25,7 @@ class MeasurementAnnotations:
         self._owners = {}
         self._anchors = {}
         self._records = {}
+        self._section_marks = set()
 
     @property
     def actors(self):
@@ -37,7 +38,8 @@ class MeasurementAnnotations:
     def _add(self, actor, pending=False, bodies=(), anchor=None, record_id=None):
         if isinstance(actor, AIS_Point):
             actor.SetMarker(Aspect_TOM_BALL)
-            actor.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, Quantity_Color(1.,.12,.005,Quantity_TOC_RGB), 10.))
+            size = 2. if id(actor) in self._section_marks else 10.
+            actor.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, Quantity_Color(1.,.12,.005,Quantity_TOC_RGB), size))
             actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
         if not self._display_mode(actor):
             actor.SetInfiniteState(True)
@@ -59,6 +61,7 @@ class MeasurementAnnotations:
             self._owners.pop(id(actor), None)
             self._anchors.pop(id(actor), None)
             self._records.pop(id(actor), None)
+            self._section_marks.discard(id(actor))
         collection.clear()
 
     def clear_pending(self):
@@ -74,16 +77,20 @@ class MeasurementAnnotations:
         if not self.viewport.context:
             return
         for pick in picks:
-            actor = AIS_Shape(resolve_pick(document, pick))
+            actor = AIS_Shape(pick.edge if pick.kind == 'section' else resolve_pick(document, pick))
             actor.SetColor(Quantity_Color(.015, .87, .19, Quantity_TOC_RGB))
-            if pick.kind == 'face':
+            if pick.kind == 'section':
+                actor.SetWidth(4.)
+                actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
+                self._section_marks.add(id(actor))
+            elif pick.kind == 'face':
                 actor.SetZLayer(Graphic3d_ZLayerId_Top)
                 actor.Attributes().SetFaceBoundaryDraw(True)
                 actor.SetPolygonOffsets(int(Aspect_POM_Fill), 0., -6.)
             else:
                 actor.SetWidth(3.)
             self._add(actor, pending=True, bodies=(pick.body_id,))
-            if pick.point is not None and pick.kind != 'face':
+            if pick.point is not None and pick.kind not in ('face', 'section'):
                 marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*pick.point)))
                 marker.SetColor(Quantity_Color(.95, .38, .08, Quantity_TOC_RGB))
                 self._add(marker, pending=True, bodies=(pick.body_id,), anchor=pick.point)
@@ -102,11 +109,15 @@ class MeasurementAnnotations:
                     actor.SetColor(Quantity_Color(.93, .12, .005, Quantity_TOC_RGB))
                     actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
                     actor.SetWidth(3.)
+                    if result.picks and result.picks[0].kind == 'section':
+                        self._section_marks.add(id(actor))
                     self._add(actor, pending=pending, bodies=bodies, record_id=record_id)
             if position is None:
                 position = next((pick.point for pick in result.picks if pick.point is not None), None)
         if position is not None:
             marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*position)))
+            if measurements[0].picks and measurements[0].picks[0].kind == 'section':
+                self._section_marks.add(id(marker))
             marker.SetColor(Quantity_Color(.93, .38, .05, Quantity_TOC_RGB))
             self._add(marker, pending=pending, bodies=bodies, anchor=position, record_id=record_id)
             self.labels[id(marker)] = Callout(self.viewport, position, measurements, len(self.labels),
@@ -125,9 +136,9 @@ class MeasurementAnnotations:
         self._redraw()
 
     def synchronize_clip(self):
-        clip = self.viewport.scene.clip_plane
         visible_bodies = {body.id for body in self.viewport.document.project.bodies if body.visible} if self.viewport.document else set()
         for actor in self.actors:
+            clip = None if id(actor) in self._section_marks else self.viewport.scene.clip_plane
             previous = self._clips.get(id(actor))
             if previous is not clip:
                 if previous is not None:

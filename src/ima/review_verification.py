@@ -169,6 +169,16 @@ def verify_review(w, app, source, folder):
             finish(traceback.format_exc())
 
     def measure():
+        import os
+        if os.getenv('IMA_SECTION_QA'):
+            try:
+                from ima.section_verification import verify_sections
+                verify_sections(w, capture, result)
+                finish()
+            except Exception:
+                import traceback
+                finish(traceback.format_exc())
+            return
         nonlocal start
         try:
             from OCP.BRep import BRep_Tool
