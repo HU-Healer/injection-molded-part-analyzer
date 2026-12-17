@@ -79,6 +79,7 @@ class ImportProgressPanel(QWidget):
         summary_layout.addWidget(self.details_button)
         outer.addWidget(self.summary)
         self.summary.hide()
+        self.structure = False
         self.details_expanded = True
         self._summary_external = False
         self._collapse_delay_ms = collapse_delay_ms
@@ -132,6 +133,9 @@ class ImportProgressPanel(QWidget):
         self.hide()
 
     def start(self, source, preparing=False):
+        self.structure = False
+        self.cancel_button.setText('取消导入')
+        self.filename.show()
         self._preparing = preparing
         self._collapse_timer.stop()
         self.summary.hide()
@@ -151,6 +155,26 @@ class ImportProgressPanel(QWidget):
         self._tick()
         self.show()
 
+    def start_structure(self):
+        self.start('')
+        self.structure = True
+        self.title.setText('正在检查结构')
+        self.filename.hide()
+        self.stage.setText('准备零件')
+        self.note.setText('核对模型    →    测量壁厚    →    查找筋位和柱位    →    生成建议')
+        self.cancel_button.setText('取消检查')
+        self.bar.setFormat('结构检查  %p%')
+
+    def update_structure(self, text):
+        if not self.structure or self.property('state') != 'running':
+            return False
+        prefix, _, message = text.partition('] ')
+        if prefix.startswith('[') and prefix[1:].isdigit():
+            self.bar.setValue(max(self.bar.value(), min(99, int(prefix[1:]))))
+            text = message
+        self.stage.setText(text)
+        return True
+
     def update_progress(self, event):
         if self.property("state") != "running":
             return
@@ -165,10 +189,12 @@ class ImportProgressPanel(QWidget):
             return
         self._stop_clock()
         title = "工程几何已就绪" if self._preparing else "导入完成"
+        if self.structure:
+            title = '结构检查完成'
         self._set_state("succeeded", title)
         self.bar.setValue(100)
         self.bar.setFormat("已完成 · %p%")
-        self.note.setText("全部导入阶段完成，可继续检查与分析模型。")
+        self.note.setText("点击检查建议中的定位，查看对应结构。" if self.structure else "全部导入阶段完成，可继续检查与分析模型。")
         if message:
             self.stage.setText(message)
         self.summary_text.setText(title + ' · ' + self.elapsed.text())
@@ -180,20 +206,20 @@ class ImportProgressPanel(QWidget):
         self._collapse_timer.stop()
         self.set_details_expanded(True)
         self._stop_clock()
-        self._set_state("failed", "导入失败")
+        self._set_state("failed", "检查失败" if self.structure else "导入失败")
         self.bar.setFormat("中止于 %p%")
         self.stage.setText("失败原因：" + str(message or "未提供具体原因，请检查文件后重试。"))
-        self.note.setText("已停止计时；百分比记录中止阶段，可重新选择文件导入。")
+        self.note.setText("已停止计时；百分比记录中止阶段，可重新尝试。")
 
     def cancel(self, message=None):
         if self.property("state") != "running":
             return
         self._collapse_timer.stop()
         self._stop_clock()
-        self._set_state("cancelled", "导入已取消")
+        self._set_state("cancelled", "检查已取消" if self.structure else "导入已取消")
         self.bar.setFormat("取消于 %p%")
         self.stage.setText(message or "导入已取消，保留原项目与保存位置")
-        self.note.setText("已停止计时；百分比记录取消阶段，可重新选择文件导入。")
+        self.note.setText("已停止计时；百分比记录取消阶段，可重新尝试。")
 
     def _stop_clock(self):
         self._tick()

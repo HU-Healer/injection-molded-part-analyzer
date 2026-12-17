@@ -73,16 +73,7 @@ class AuxiliaryViewController(QObject):
         panel.bbox_scope.setCurrentIndex(panel.bbox_scope.findData(box['scope']))
         panel.bbox_toggle.setChecked(box['enabled'])
         panel.buttons['bbox'].setChecked(box['enabled'])
-        lines = [box['scope_label'], box['definition']]
-        if box['bbox_mm'] is not None:
-            lines += ['最小点 / mm：' + ', '.join(f'{value:.6g}' for value in box['bbox_mm'][:3]),
-                      '最大点 / mm：' + ', '.join(f'{value:.6g}' for value in box['bbox_mm'][3:]),
-                      'X / Y / Z尺寸 / mm：' + ' × '.join(f'{value:.6g}' for value in box['dimensions_mm'])]
-            if box['enabled'] and not box['visible']:
-                lines.append('当前范围已隐藏或正在爆炸，边框暂不显示；以上仍为原CAD尺寸。')
-        else:
-            lines.append('当前范围没有可用CAD几何。')
-        panel.bbox_text.setPlainText('\n'.join(lines))
+        panel.bbox_text.display(box)
         appearance = self.viewport.appearance.report()
         panel.appearance_scope.setCurrentIndex(panel.appearance_scope.findData(appearance['scope']))
         for widget, key in ((panel.transparent_toggle, 'transparent'), (panel.edges_toggle, 'edges')):

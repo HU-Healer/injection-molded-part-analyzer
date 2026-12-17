@@ -129,6 +129,7 @@ class ViewerToolsOverlay(QObject):
         self.title.setStyleSheet('font-weight:600; font-size:14px;')
         close = QToolButton()
         close.setText('×')
+        close.setStyleSheet('QToolButton {color:#405e79; background:#edf3fa; font:bold 16px; padding:1px 6px} QToolButton:hover {background:#ffe4df;color:#ab3022}')
         close.setToolTip('关闭工具面板')
         close.clicked.connect(self.closed)
         header.addWidget(self.title, 1)
@@ -415,7 +416,7 @@ class ViewerToolsOverlay(QObject):
         self._active_tool = name
         self.stack.setCurrentWidget(self.pages[name])
         self.title.setText({'measure': '测量记录', 'properties': '模型属性', 'explode': '爆炸视图', 'section': '剖切',
-                            'bbox': '世界坐标包围盒', 'appearance': '模型外观'}[name])
+                            'bbox': '外形尺寸', 'appearance': '模型外观'}[name])
         for key in ('measure', 'properties', 'explode', 'section', 'bbox', 'appearance'):
             self.buttons[key].setChecked(key == name)
         self.card.show()
@@ -461,7 +462,8 @@ class ViewerToolsOverlay(QObject):
             card_width = min(card_width, max(1, cube_rect.left() - 16))
         self.card.setFixedWidth(card_width)
         collapsed = self._active_tool == 'measure' and not self._measurement_details
-        self.card.setFixedHeight(0 if collapsed else min(320, max(1, bottom - 8)))
+        preferred = 282 if self._active_tool == 'bbox' else 320
+        self.card.setFixedHeight(0 if collapsed else min(preferred, max(1, bottom - 8)))
         self.card.move(8, max(0, bottom - self.card.height()))
         self.card.raise_()
 
@@ -498,14 +500,18 @@ class ViewerToolsOverlay(QObject):
     def _bbox_page(self):
         layout = self._page('bbox')
         self.bbox_scope = combo((('current', '当前对象'), ('all', '整体（含隐藏 / 未分析对象）')))
-        self.bbox_toggle = QCheckBox('显示原装配世界坐标AABB')
-        self.bbox_text = QTextBrowser()
-        self.bbox_text.setMinimumHeight(170)
-        self.bbox_reset = QPushButton('关闭并复位范围')
+        from ima.ui.view_tools.dimension_card import DimensionCard
+        self.bbox_toggle = QCheckBox('显示尺寸框')
+        self.bbox_text = DimensionCard()
+        self.bbox_reset = QPushButton('重置')
+        self.bbox_reset.setToolTip('隐藏尺寸框，恢复到当前零件')
         layout.addWidget(self.bbox_scope)
-        layout.addWidget(self.bbox_toggle)
         layout.addWidget(self.bbox_text)
-        layout.addWidget(self.bbox_reset)
+        row = QHBoxLayout()
+        row.addWidget(self.bbox_toggle, 1)
+        row.addWidget(self.bbox_reset)
+        layout.addLayout(row)
+        layout.addStretch()
         layout.addWidget(note('相机和剖切不改变X/Y/Z尺寸；此框不随剖切裁剪。启用会复位爆炸，之后爆炸会关闭此框。'))
 
     def _appearance_page(self):

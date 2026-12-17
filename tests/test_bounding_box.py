@@ -173,7 +173,7 @@ def test_aabb_reads_original_cad_and_survives_camera_rotation(native_view):
     assert len(explore(box.edge_actor.Shape(), TopAbs_EDGE)) == 12
     assert [label.Text().ToExtString() for label in box.label_actors] == [
         "X 70 mm", "Y 12 mm", "Z 15 mm"]
-    assert box.title_actor.Text().ToExtString() == "原装配AABB"
+    assert box.title_actor.Text().ToExtString() == "外形尺寸"
     camera_box = report["bbox_mm"]
     capture(native_view, "aabb-original.png")
     native_view.view.SetProj(-1, 1, 2)

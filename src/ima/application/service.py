@@ -25,7 +25,7 @@ class ApplicationService:
         return read_step(path, unit_override, cancel=cancel, progress=progress)
 
     def analyze_preview(self, preview, body_ids, cancel, progress):
-        exact = self.prepare_original(preview, cancel, progress)
+        exact = self.prepare_original(preview, cancel, progress, structure=True)
         return self.analyze(exact, body_ids, cancel, progress)
 
     def recognize_only(self, doc, body_id, cancel, progress):
@@ -43,7 +43,7 @@ class ApplicationService:
             raise AnalysisCancelled('识别已取消')
         return CadDocument(project, doc.geometries, doc.xde, dict(doc.timings), doc.draft_candidates)
 
-    def prepare_original(self, preview, cancel, progress):
+    def prepare_original(self, preview, cancel, progress, *, structure=False):
         """Analyze a fresh original CAD root without a binary round trip.
 
         No preview face indices or meshes enter engineering computations.
@@ -51,13 +51,18 @@ class ApplicationService:
         """
         from ima.features.draft import recommend
         source = Path(preview.project.source_path)
-        progress("正在核对源文件和工程几何…")
+        progress('[1] 核对原始文件' if structure else '正在核对源文件和工程几何…')
         with source.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != preview.project.source_sha256:
                 raise ValueError("源文件已变化，请重新打开 STEP")
         started = time.perf_counter()
-        exact = self.import_step(source, preview.project.unit_override, cancel=cancel,
-                                 progress=lambda event: progress(event.message))
+        def forward(event):
+            if not structure:
+                progress(event.message)
+                return
+            label = {'read': '读取模型', 'transfer': '还原零件形状', 'properties': '核对零件尺寸和表面'}.get(event.stage, '准备零件')
+            progress(f'[{2 + event.percent * 26 // 100}] {label}')
+        exact = self.import_step(source, preview.project.unit_override, cancel=cancel, progress=forward)
         self.carry_preview_settings(preview, exact)
         for body in exact.project.bodies:
             if cancel():

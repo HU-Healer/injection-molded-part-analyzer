@@ -37,8 +37,8 @@ def main(argv=None):
     if args.bounds_worker:
         from ima.bounds_worker import run_request
         return run_request(args.bounds_worker)
-    from ima.application.service import ApplicationService
     if args.analyze:
+        from ima.application.service import ApplicationService
         from ima.reports.html_report import export_json
         if not args.output:
             parser.error("--analyze 需要 --output")
@@ -49,16 +49,36 @@ def main(argv=None):
         return 1 if any(b.stale for b in result.project.bodies if b.included) else 0
     from PySide6.QtCore import QTimer, QStandardPaths
     from PySide6.QtWidgets import QApplication
-    from ima.ui.main_window import MainWindow
     app = QApplication.instance() or QApplication([])
     from ima.ui.app_identity import configure_application
     configure_application(app)
+    if not any((args.model, args.demo, args.smoke_dir, args.verify_import, args.verify_viewer,
+                args.verify_performance, args.verify_analysis)):
+        from ima.ui.file_home import FileHome
+        def verify(window):
+            from ima.review_verification import verify_review
+            verify_review(window, app, args.verify_review, args.verify_output)
+        home = FileHome(verify if args.verify_review else None)
+        home.show()
+        if args.verify_review:
+            def ready():
+                args.verify_output.mkdir(parents=True, exist_ok=True)
+                assert home.start_page.open_step.isEnabled() and home.start_page.open_step.isVisible()
+                import time
+                (args.verify_output/'ready.txt').write_text(str(time.time()))
+                home.grab().save(str(args.verify_output/'home.png'))
+                home.load_path(args.verify_review)
+            QTimer.singleShot(0, ready)
+        try:
+            return app.exec()
+        finally:
+            if home.workbench:
+                home.workbench.view_tools.shutdown()
+                home.workbench.viewport.shutdown()
+    from ima.ui.main_window import MainWindow
     window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance or args.verify_analysis or args.verify_review))
     window.show()
-    if args.verify_review:
-        from ima.review_verification import verify_review
-        verify_review(window, app, args.verify_review, args.verify_output)
-    elif args.verify_analysis:
+    if args.verify_analysis:
         from ima.analysis_verification import verify_analysis
         verify_analysis(window, app, args.verify_analysis, args.verify_output)
     elif args.verify_viewer:

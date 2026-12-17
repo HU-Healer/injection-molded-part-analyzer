@@ -127,6 +127,11 @@ class MainWindow(QMainWindow):
         self.step_bar = QWidget()
         nav = QHBoxLayout(self.step_bar)
         nav.setContentsMargins(8, 3, 8, 3)
+        self.step_bar.setStyleSheet("""
+            QPushButton {background:#eff4fa; color:#395675; border:none; border-radius:7px; padding:6px;}
+            QPushButton:hover {background:#deedff; color:#074e9f;}
+            QPushButton:checked {background:#125dae; color:white; font-weight:bold;}
+        """)
         self.step_buttons = []
         for index, label in enumerate(("模型与实体", "材料与工况", "出模方向", "特征确认", "载荷与约束", "分析结果")):
             button = QPushButton('5  检查建议' if index == 5 else f"{index + 1}  {label}")
@@ -137,6 +142,10 @@ class MainWindow(QMainWindow):
             button.clicked.connect(lambda checked, i=index: self.set_step(i))
             nav.addWidget(button, 1)
             self.step_buttons.append(button)
+        from ima.ui.view_tools.icons import tool_icon
+        for button, icon in ((self.analyze_button, 'check'), (self.review_button, 'search'), (self.draft_button, 'draft')):
+            button.setIcon(tool_icon(icon))
+            button.setCursor(Qt.PointingHandCursor)
         self.step_buttons[0].setChecked(True)
         outer.addWidget(self.step_bar)
         self.import_progress = ImportProgressPanel()
@@ -183,6 +192,8 @@ class MainWindow(QMainWindow):
                                            self.selection_label.sizePolicy().Policy.Preferred)
         self.statusBar().addWidget(self.selection_label, 1)
         self.selection_label.hide()
+        self.statusBar().messageChanged.connect(
+            lambda message: self.selection_label.setVisible(self.document is not None and not message))
         self.viewport = CadViewport()
         from ima.ui.feature_overlay import FeatureOverlay
         self.feature_overlay = FeatureOverlay(self.viewport)
@@ -257,7 +268,7 @@ class MainWindow(QMainWindow):
         self.start_page.setEnabled(not self.importer.busy)
         self.project_toolbar.setVisible(loaded)
         self.viewer_toolbar_host.setVisible(loaded)
-        self.selection_label.setVisible(loaded)
+        self.selection_label.setVisible(loaded and not self.statusBar().currentMessage())
         self.workspace._visible(self.issues_button, engineering)
         self.object_tree.setColumnHidden(2, not engineering)
         self.object_tree.headerItem().setText(0, '对象 / 范围' if engineering else '零件名称')
@@ -720,7 +731,8 @@ class MainWindow(QMainWindow):
                 self.show_error(str(error))
 
     def _task_progress(self, text):
-        self.statusBar().showMessage(self.panel_widgets[5].update_progress(text))
+        if not self.import_progress.update_structure(text):
+            self.statusBar().showMessage(text)
 
     def analyze(self):
         self.review.reset()
@@ -729,15 +741,15 @@ class MainWindow(QMainWindow):
             if not ids:
                 self.show_error("尚无纳入分析的对象")
                 return
+            self.import_progress.start_structure()
+            self.import_progress.repaint()
             self.end_pick()
             self.view_tools.before_engineering_pick()
             self._analysis_start = time.perf_counter()
             doc = self.document
             analyze = self.service.analyze_preview if doc.preview_only else self.service.analyze
             self.runner.start(lambda cancel, progress: analyze(doc, ids, cancel, progress))
-            self.set_step(5)
             self.workspace.set_issues_visible(False)
-            self.panel_widgets[5].checking(True)
 
     def _analysis_ready(self, document):
         from ima.features.draft_check import DraftReport
@@ -751,6 +763,12 @@ class MainWindow(QMainWindow):
             self.review.open_mode('review')
             return
         self.set_document(document)
+        self.set_step(5)
+        self.workspace.set_issues_visible(False)
+        if any(b.stale and b.included for b in document.project.bodies):
+            self.import_progress.fail('部分零件未完成，请打开检查明细。')
+        else:
+            self.import_progress.finish('已生成检查建议')
         elapsed = time.perf_counter() - self._analysis_start
         document.timings['analysis_total_s'] = elapsed
         self.feature_overlay.elapsed.setText(f"分析用时 {elapsed:.1f} 秒")
@@ -769,10 +787,8 @@ class MainWindow(QMainWindow):
             return
         for widget in (self.import_button, self.open_button, self.save_button, self.report_button, self.analyze_button, self.panels, self.object_tree, self.style_combo, self.selection_combo):
             widget.setEnabled(not busy)
-        self.workspace._visible(self.cancel_button, busy)
+        self.workspace._visible(self.cancel_button, busy and self.import_progress.property("state") != "running")
         self.view_tools.set_busy(busy)
-        if not busy:
-            self.panel_widgets[5].checking(False)
         if not busy and self.review.mode:
             self.selection_combo.setEnabled(False)
             self.viewport.set_selection_mode("face")
@@ -782,6 +798,8 @@ class MainWindow(QMainWindow):
         self.task_busy_changed.emit(busy)
 
     def _task_cancelled(self):
+        if self.import_progress.structure:
+            self.import_progress.cancel('已保留上次完整检查结果')
         self._after_prepare = None
         if self.pending_action:
             self.viewport.preparation.cancel()
@@ -790,6 +808,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("任务已取消，保留上次完整结果及原项目保存位置", 5000)
 
     def show_error(self, text):
+        if self.import_progress.structure and self.runner.busy:
+            self.import_progress.fail(text)
         self._after_prepare = None
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage(text)

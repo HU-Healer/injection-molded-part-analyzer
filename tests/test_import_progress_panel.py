@@ -223,3 +223,19 @@ def test_card_owns_eight_pixel_outer_gaps_and_hiding_removes_them(qt_app, width)
         host.close()
         host.deleteLater()
         qt_app.processEvents()
+
+
+def test_structure_reuses_import_progress(card, qt_app):
+    host, panel = card
+    show_card(qt_app, host, panel)
+    panel.start_structure()
+    assert panel.update_structure('[34] 检查壁厚')
+    assert panel.bar.value() == 34 and panel.cancel_button.text() == '取消检查'
+    panel.cancel('保留上次结果')
+    assert not panel.timer.isActive() and not panel.update_structure('[80] 迟到消息')
+    panel.start_structure()
+    panel.finish('完成')
+    assert panel.bar.value() == 100 and '结构检查完成' in panel.summary_text.text()
+    panel.start('shell.step')
+    assert panel.filename.isVisible() and panel.cancel_button.text() == '取消导入'
+    assert not panel.update_structure('[50] 旧任务')

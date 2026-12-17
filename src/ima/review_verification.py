@@ -272,14 +272,28 @@ def verify_review(w, app, source, folder):
             click(panel.clear_measure_button)
             assert not tools.measurements and not tools.annotations.labels
             tools.close_panel()
+            v.standard_view()
+            click(panel.buttons['bbox'])
+            QTest.qWait(500)
+            capture('dimensions')
+            assert panel.bbox_text.values
+            tick = time.perf_counter()
+            panel.bbox_scope.setCurrentIndex(1)
+            app.processEvents()
+            result['scope_ms'] = round(1000*(time.perf_counter()-tick),1)
+            panel.bbox_scope.setCurrentIndex(0)
+            click(panel.buttons['bbox'])
             start = time.perf_counter()
             def progress_shot():
-                bar = w.panel_widgets[5].bar
+                bar = w.import_progress.bar
                 if bar.isVisible() and bar.value() >= 32:
                     w.screen().grabWindow(int(w.winId())).save(str(folder/'progress.png'))
                 elif w.runner.busy:
                     QTimer.singleShot(250, progress_shot)
+            tick = time.perf_counter()
             click(w.analyze_button)
+            result['check_click_ms'] = round(1000*(time.perf_counter()-tick), 1)
+            assert w.import_progress.bar.isVisible()
             QTimer.singleShot(250, progress_shot)
         except Exception:
             import traceback
@@ -294,7 +308,14 @@ def verify_review(w, app, source, folder):
 
     def analyzed():
         try:
+            QTest.qWait(400)
             capture('summary')
+            result['page_ms'] = []
+            for i in (0, 1, 2, 3, 5):
+                tick = time.perf_counter()
+                click(w.step_buttons[i])
+                app.processEvents()
+                result['page_ms'].append(round(1000*(time.perf_counter()-tick),1))
             assert w.current_body.thickness and w.panels.currentIndex()==5
             browser = w.panel_widgets[5].details
             def follow(prefix):
