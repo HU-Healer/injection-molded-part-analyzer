@@ -171,6 +171,37 @@ def verify_review(w, app, source, folder):
             assert tools.workflow.tool == 'smart_distance'
             click(panel.measure_nav.tool_buttons['smart_distance'])
             assert tools.workflow.tool == 'smart_distance' and v.selection_mode == 'auto'
+            def blank():
+                QTest.mouseClick(v, Qt.LeftButton, pos=QPoint(40, v.height()-70))
+                QTest.qWait(160)
+                assert not tools.pending and not tools.annotations.labels and v.tool_selection
+
+            v.standard_view((0,1,.22))
+            QTest.qWait(250)
+            def pick_at(x, y):
+                pos = QPoint(round(v.width()*x), round(v.height()*y))
+                QTest.mouseClick(v, Qt.LeftButton, pos=pos)
+                QTest.qWait(120)
+            pick_at(.446,.294)
+            result['slot'] = [m.label for m in tools.workflow.single]
+            assert '半径' in result['slot'] and '直径' in result['slot']
+            capture('radius')
+            blank()
+            v.view.SetScale(v.view.Scale() * 2)
+            v.view.Redraw()
+            QTest.qWait(200)
+            pick_at(.539,.059)
+            pick_at(.610,.140)
+            for _ in range(250):
+                if tools.workflow.preview:
+                    break
+                QTest.qWait(100)
+            assert tools.workflow.preview
+            result['pair'] = tools.workflow.preview[0].value
+            capture('pair')
+            blank()
+            v.standard_view((.42,1.,.33))
+            QTest.qWait(200)
             for vertex in subshapes(w.document.geometries[w.current_body_id], 'vertex'):
                 xyz = BRep_Tool.Pnt_s(vertex).Coord()
                 pos = QPoint(*(round(a/v.devicePixelRatioF()) for a in v.view.Convert(*xyz)))
@@ -194,6 +225,16 @@ def verify_review(w, app, source, folder):
             label = next(iter(tools.annotations.labels.values()))
             result['measure'] = label.text()
             capture('smart')
+            blank()
+            capture('cleared')
+            for x in (.36,.64):
+                QTest.mouseClick(v, Qt.LeftButton, pos=QPoint(round(v.width()*x),v.height()//2))
+            for _ in range(250):
+                if tools.workflow.preview:
+                    break
+                QTest.qWait(100)
+            assert tools.workflow.preview
+            label = next(iter(tools.annotations.labels.values()))
             result['options'] = [panel.candidate_combo.itemText(i) for i in range(panel.candidate_combo.count())]
             for i, choice in enumerate(tools.workflow.choices):
                 if choice.tool == 'maximum_distance':

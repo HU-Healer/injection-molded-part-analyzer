@@ -55,6 +55,7 @@ class MeasurementToolController(QObject):
         self.clear_current.activated.connect(self.retry)
         self.clear_current.setAutoRepeat(False)
         self.viewport.measurement_hint.connect(self.owner.notify)
+        self.viewport.measurement_blank.connect(self.clear_selection)
         self.annotations.dismiss_preview = self.retry
         self.configure_kinds()
 
@@ -205,8 +206,8 @@ class MeasurementToolController(QObject):
             if ready and not self.workflow.requires_confirmation:
                 self.confirm()
                 return
-            if ready:
-                self.annotations.add_results(self.workflow.preview, pending=True)
+            if ready or self.workflow.single:
+                self.annotations.add_results(self.workflow.preview or self.workflow.single, pending=True)
             self.update_mode()
         except Exception as error:
             self._cancel_compute()
@@ -263,7 +264,10 @@ class MeasurementToolController(QObject):
         self.computing = False
         self._compute_request = self._compute_document = None
         self.workflow.reset()
+        if self.viewport.context:
+            self.viewport.context.ClearSelected(False)
         self.annotations.clear_pending()
+        self.annotations._redraw()
         self.update_mode()
         self.owner.notify('精确计算未完成：' + error)
 
@@ -342,7 +346,8 @@ class MeasurementToolController(QObject):
 
     def refresh_preview(self):
         panel, flow = self.panel, self.workflow
-        ready = bool(flow.preview)
+        displayed = flow.preview or flow.single
+        ready = bool(displayed)
         panel.confirm_measure_button.setVisible(ready)
         panel.retry_measure_button.setVisible(ready or self.computing)
         panel.preview_text.setVisible(ready)
@@ -363,17 +368,21 @@ class MeasurementToolController(QObject):
                     label = '延伸线或平面间距'
                 else:
                     label = '圆边到面 · 最短距离' if any(c.tool == 'center_face' for c in flow.choices) else '最短距离'
-                label += f'   {choice.results[0].value:.4f} mm'
+                item = choice.results[0]
+                if item.unit == 'deg':
+                    label = f'{item.label}   {item.value:.4f}°'
+                else:
+                    label += f'   {item.value:.4f} mm'
             panel.candidate_combo.addItem(label, choice.key)
         if flow.selected_choice:
             panel.candidate_combo.setCurrentIndex(panel.candidate_combo.findData(flow.selected_choice.key))
         del blocker
         panel.preview_text.setPlainText('\n'.join(
-            f'{item.label}：{item.value:.6g} {item.unit}\n{item.definition}' for item in flow.preview))
-        summary = '；'.join(f'{item.label} {item.value:.6g} {item.unit}' for item in flow.preview)
+            f'{item.label}：{item.value:.6g} {item.unit}\n{item.definition}' for item in displayed))
+        summary = '；'.join(f'{item.label} {item.value:.6g} {item.unit}' for item in displayed)
         panel.instruction.setText((summary + '\n' if summary else '') + flow.instruction)
         if flow.tool == 'smart_distance' and ready:
-            panel.instruction.setText('切换距离方式，或直接点下一组  ·  Delete 清除当前')
+            panel.instruction.setText(flow.instruction if flow.single else '点空白重新测量 · 确认可保留标注')
         if self.computing:
             status = '正在后台精确计算' if self.compute.is_ready else '正在准备后台精确计算上下文'
             panel.instruction.setText(status + '；可旋转/缩放，Esc或停止选择取消。结果返回后方可确认。')
@@ -388,7 +397,7 @@ class MeasurementToolController(QObject):
         self.refresh_preview()
 
     def confirm(self):
-        if not self.workflow.preview or self.owner.busy:
+        if not (self.workflow.preview or self.workflow.single) or self.owner.busy:
             return
         labels = self.annotations.labels
         pos = next((labels[id(a)].pos() for a in self.annotations.pending if id(a) in labels), None)
@@ -407,10 +416,17 @@ class MeasurementToolController(QObject):
         self.update_mode()
         self.owner.notify('测量已确认；可继续下一组。' + self.workflow.instruction)
 
+    def clear_selection(self):
+        if self.workflow.tool and not self.owner.busy:
+            self.retry()
+
     def retry(self):
         self._cancel_compute()
         self.workflow.reset()
+        if self.viewport.context:
+            self.viewport.context.ClearSelected(False)
         self.annotations.clear_pending()
+        self.annotations._redraw()
         self.update_mode()
 
     def cancel(self, *_):
@@ -487,8 +503,8 @@ class MeasurementToolController(QObject):
             del blocker
         if self.workflow.pending:
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
-            if self.workflow.preview:
-                self.annotations.add_results(self.workflow.preview, pending=True)
+            if self.workflow.preview or self.workflow.single:
+                self.annotations.add_results(self.workflow.preview or self.workflow.single, pending=True)
         self.render()
         self.update_mode()
 

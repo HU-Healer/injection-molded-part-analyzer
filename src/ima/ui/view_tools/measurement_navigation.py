@@ -126,7 +126,7 @@ class MeasurementNavigation(QFrame):
         for key, button in self.tool_buttons.items():
             visible = key in GROUPS.get(group, ())
             if self._compact and group == 'distance':
-                visible = key in ('smart_distance','radius','diameter')
+                visible = key == 'smart_distance'
             button.setVisible(visible)
         self._tools_layout.invalidate()
         self._contents.setMinimumWidth(self._tools_layout.sizeHint().width())

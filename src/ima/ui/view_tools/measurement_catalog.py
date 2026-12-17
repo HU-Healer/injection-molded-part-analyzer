@@ -23,7 +23,7 @@ def spec(key, label, group, steps, *, smart=False, references=None):
 
 
 _TOOLS = (
-    spec('smart_distance', '智能距离', 'distance', (('auto', 'point'), ('auto',)), smart=True),
+    spec('smart_distance', '测量', 'distance', (('auto', 'point'), ('auto',)), smart=True),
     spec('radius', '半径', 'distance', (('face', 'edge'),)),
     spec('diameter', '直径', 'distance', (('face', 'edge'),)),
     spec('point_distance', '点到点', 'distance', (POINTS, POINTS)),
