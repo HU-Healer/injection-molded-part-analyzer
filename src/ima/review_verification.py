@@ -316,6 +316,9 @@ def verify_review(w, app, source, folder):
                 click(w.step_buttons[i])
                 app.processEvents()
                 result['page_ms'].append(round(1000*(time.perf_counter()-tick),1))
+            click(w.step_buttons[0])
+            capture('model-overview')
+            click(w.step_buttons[5])
             assert w.current_body.thickness and w.panels.currentIndex()==5
             browser = w.panel_widgets[5].details
             def follow(prefix):

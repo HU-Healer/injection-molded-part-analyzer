@@ -6,11 +6,38 @@ using System.IO;
 using System.Linq;
 using System.Globalization;
 
+sealed class RoundButton : Button {
+    bool hover, pressed;
+    public RoundButton() { DoubleBuffered = true; }
+    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover=true; Invalidate(); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover=pressed=false; Invalidate(); }
+    protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); pressed=true; Invalidate(); }
+    protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); pressed=false; Invalidate(); }
+    protected override void OnPaint(PaintEventArgs e) {
+        var g=e.Graphics;
+        g.Clear(Parent.BackColor);
+        g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        bool primary=ForeColor==Color.White;
+        var fill=primary ? (pressed ? Color.FromArgb(0,68,132) : hover ? Color.FromArgb(0,85,165) : BackColor)
+                         : (hover ? Color.FromArgb(226,238,252) : Parent.BackColor);
+        using (var path=new System.Drawing.Drawing2D.GraphicsPath()) {
+            int d=16, x=Width-d-2, y=Height-d-2;
+            path.AddArc(1,1,d,d,180,90); path.AddArc(x,1,d,d,270,90);
+            path.AddArc(x,y,d,d,0,90); path.AddArc(1,y,d,d,90,90); path.CloseFigure();
+            using(var brush=new SolidBrush(fill)) g.FillPath(brush,path);
+            if ((Focused && ShowFocusCues) || (!primary && FlatAppearance.BorderSize>0))
+                using(var pen=new Pen(Focused && ShowFocusCues ? Color.DeepSkyBlue : Color.FromArgb(191,209,229))) g.DrawPath(pen,path);
+        }
+        TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled ? ForeColor : Color.SlateGray,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
 // The file picker is interactive before Python, Qt or OCCT is loaded.
 sealed class FileWindow : Form {
     static readonly string Core = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "workbench", "注塑零件分析工具.exe");
     readonly Label hint = new Label();
-    readonly Button open = new Button();
+    readonly Button open = new RoundButton();
     readonly Panel card = new Panel();
     bool opening;
     static Process Launch(string args) {
@@ -52,22 +79,23 @@ sealed class FileWindow : Form {
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Microsoft YaHei UI", 10);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(240,245,251);
+        BackColor = Color.FromArgb(244,247,250);
         ForeColor = Color.FromArgb(24,52,77);
-        ClientSize = new Size(820,470); MinimumSize = new Size(600,400);
-        card.BackColor = Color.White; card.SetBounds(140,65,540,340);
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        Size = new Size(Math.Min(1480,area.Width-16),Math.Min(940,area.Height-48)); MinimumSize = new Size(600,400);
+        card.BackColor = BackColor; card.SetBounds((ClientSize.Width-540)/2,(ClientSize.Height-240)/2,540,240);
         card.Anchor = AnchorStyles.None; Controls.Add(card);
         var symbol = new PictureBox { Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom };
-        symbol.SetBounds(246,35,48,48); card.Controls.Add(symbol);
-        var title = new Label { Text = "拖入 STEP，开始看图", Font = new Font(Font.FontFamily,18,FontStyle.Bold), TextAlign = ContentAlignment.MiddleCenter };
-        title.SetBounds(0,94,540,45); card.Controls.Add(title);
+        symbol.SetBounds(250,12,40,40); card.Controls.Add(symbol);
+        var title = new Label { Text = "拖入 STEP，开始看图", Font = new Font(Font.FontFamily,22,FontStyle.Bold,GraphicsUnit.Pixel), TextAlign = ContentAlignment.MiddleCenter };
+        title.SetBounds(0,62,540,36); card.Controls.Add(title);
         hint.Text = "查看尺寸    ·    检查筋位和柱位    ·    核对拔模方向";
         hint.ForeColor = Color.SlateGray; hint.TextAlign = ContentAlignment.MiddleCenter;
-        hint.SetBounds(5,140,530,36); card.Controls.Add(hint);
-        AddButton(open, "打开 STEP", 116,195,true,delegate { Pick("STEP 模型|*.step;*.stp"); });
-        AddButton(new Button(), "打开项目", 280,195,false,delegate { Pick("分析项目|*.ima-project"); });
-        var demo = new Button();
-        AddButton(demo,"查看示例壳体",198,260,false,delegate { OpenModel(null,null); });
+        hint.SetBounds(5,101,530,26); card.Controls.Add(hint);
+        AddButton(open, "打开 STEP", 161,145,true,delegate { Pick("STEP 模型|*.step;*.stp"); });
+        AddButton(new RoundButton(), "打开项目", 281,145,false,delegate { Pick("分析项目|*.ima-project"); });
+        var demo = new RoundButton();
+        AddButton(demo,"查看示例壳体",198,196,false,delegate { OpenModel(null,null); });
         demo.FlatAppearance.BorderSize = 0; AcceptButton = open;
         AllowDrop = true;
         DragEnter += (s,e) => { if (Dropped(e)!=null) e.Effect = DragDropEffects.Copy; };
@@ -84,7 +112,7 @@ sealed class FileWindow : Form {
     }
     void AddButton(Button b,string text,int x,int y,bool primary,EventHandler handler) {
         var blue = Color.FromArgb(0,103,192);
-        b.Text=text; b.SetBounds(x,y,144,46); b.FlatStyle=FlatStyle.Flat;
+        b.Text=text; b.SetBounds(x,y,y>190 ? 144 : primary ? 108 : 98,44); b.Font=new Font(Font.FontFamily,13,FontStyle.Bold,GraphicsUnit.Pixel); b.FlatStyle=FlatStyle.Flat;
         b.ForeColor=primary ? Color.White : blue; b.BackColor=primary ? blue : Color.White;
         b.FlatAppearance.BorderColor=primary ? blue : Color.LightSteelBlue;
         b.Cursor=Cursors.Hand; b.Click+=handler; card.Controls.Add(b);
