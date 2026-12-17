@@ -104,6 +104,12 @@ def smart_choices(document, group, picks):
         except (ValueError, RuntimeError):
             # An unsupported geometric interpretation is not offered as a result.
             continue
+    if group == 'distance' and len(kinds) == 2 and set(kinds) <= {'edge', 'face'}:
+        try:
+            angles = smart_choices(document, 'angle', picks)
+            choices.extend(option for option in angles if option.results[0].value > 1e-8)
+        except (ValueError, RuntimeError):
+            pass
     if not choices:
         raise ValueError('所选几何没有适用解释；请选择真实直线 / 平面、圆边或确切点，不支持自由曲面局部切面角')
     return choices

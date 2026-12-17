@@ -15,6 +15,7 @@ class MeasurementWorkflow:
         self.choices = []
         self.selected_choice = None
         self.preview = ()
+        self.single = ()
 
     def start(self, tool, kind=None, *, reference=None, require_confirmation=False):
         if tool not in TOOLS:
@@ -62,7 +63,9 @@ class MeasurementWorkflow:
         if self.preview:
             return f'已选 {selected}，预览已生成；核对识别结果与定义后确认，或重选。'
         if self.tool == 'smart_distance':
-            return f'已选 {selected} · 点击第 {step} 个点、边或面，自动计算距离'
+            if self.pending:
+                return '已选 1 项 · 再选一项测间距或夹角，点空白重新测量'
+            return '点选面、边或顶点查看尺寸 · 再选一项测间距或夹角'
         kinds = ' / '.join(KINDS[kind] for kind in self.allowed_kinds)
         return f'已选 {selected} · 第{step}次请选择{kinds}；采用原装配坐标，Esc停止。'
 
@@ -76,6 +79,15 @@ class MeasurementWorkflow:
             raise ValueError('本次选择类型不符，需要' + ' / '.join(KINDS[kind] for kind in allowed))
         resolve_pick(self.document, pick)
         self.pending.append(pick)
+        self.single = ()
+        if self.tool == 'smart_distance' and len(self.pending) == 1:
+            from ima.cad.measurements import measure
+            try:
+                values = measure(self.document, 'quick', self.pending)
+                self.single = tuple(sorted(values, key=lambda m: m.label not in ('半径', '直径')))
+            except (ValueError, RuntimeError):
+                # A face without a reliable area can still be a distance reference.
+                pass
         if len(self.pending) < self.required_count:
             return False
         if not compute:
@@ -108,9 +120,9 @@ class MeasurementWorkflow:
         self.selected_choice, self.preview = choice, choice.results
 
     def confirm(self):
-        if not self.preview:
+        results = self.preview or self.single
+        if not results:
             raise ValueError('没有可以确认的预览')
-        results = self.preview
         self.reset()
         return results
 
@@ -119,6 +131,7 @@ class MeasurementWorkflow:
         self.choices.clear()
         self.selected_choice = None
         self.preview = ()
+        self.single = ()
 
     def cancel(self):
         self.reset()

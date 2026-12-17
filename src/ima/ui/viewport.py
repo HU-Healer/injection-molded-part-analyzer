@@ -34,6 +34,7 @@ class CadViewport(QWidget):
     selected = Signal(str, int)
     geometry_selected = Signal(object)
     measurement_hint = Signal(str)
+    measurement_blank = Signal()
     error = Signal(str)
     initialized = Signal()
     display_scale_changed = Signal()
@@ -561,8 +562,17 @@ class CadViewport(QWidget):
             self._navigation_press = None
             self._press = None
             return
-        if self.context and self.selection_enabled and event.button() == Qt.LeftButton and not self._dragged:
+        if self.context and (self.selection_enabled or self.tool_selection) and event.button() == Qt.LeftButton and not self._dragged:
             self.context.MoveTo(*self._xy(event), self.view, True)
+            if self.tool_selection and not self.context.HasDetected():
+                self._edge_preview(None)
+                self.context.ClearSelected(True)
+                self.measurement_blank.emit()
+                self._press = None
+                return
+            if not self.selection_enabled:
+                self._press = None
+                return
             self.context.SelectDetected()
             self.view.Redraw()
             self.context.InitSelected()

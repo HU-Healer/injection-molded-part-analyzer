@@ -2,9 +2,10 @@
 import math
 
 from OCP.AIS import AIS_Shape, AIS_Point
-from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
+from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost, Graphic3d_ZLayerId_Top
 from OCP.Prs3d import Prs3d_PointAspect
-from OCP.Aspect import Aspect_TOM_BALL
+from OCP.Aspect import Aspect_TOM_BALL, Aspect_POM_Fill
+from OCP.TopAbs import TopAbs_FACE
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
 from OCP.Geom import Geom_CartesianPoint
 from OCP.gp import gp_Pnt
@@ -29,13 +30,18 @@ class MeasurementAnnotations:
     def actors(self):
         return self.results + self.pending
 
+    @staticmethod
+    def _display_mode(actor):
+        return int(isinstance(actor, AIS_Shape) and actor.Shape().ShapeType() == TopAbs_FACE)
+
     def _add(self, actor, pending=False, bodies=(), anchor=None, record_id=None):
         if isinstance(actor, AIS_Point):
             actor.SetMarker(Aspect_TOM_BALL)
             actor.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, Quantity_Color(1.,.12,.005,Quantity_TOC_RGB), 10.))
             actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
-        actor.SetInfiniteState(True)
-        self.viewport.context.Display(actor, 0, -1, False)
+        if not self._display_mode(actor):
+            actor.SetInfiniteState(True)
+        self.viewport.context.Display(actor, self._display_mode(actor), -1, False)
         self.viewport.context.Deactivate(actor)
         (self.pending if pending else self.results).append(actor)
         self._owners[id(actor)] = frozenset(bodies)
@@ -69,10 +75,15 @@ class MeasurementAnnotations:
             return
         for pick in picks:
             actor = AIS_Shape(resolve_pick(document, pick))
-            actor.SetColor(Quantity_Color(.96, .55, .10, Quantity_TOC_RGB))
-            actor.SetWidth(3.)
+            actor.SetColor(Quantity_Color(.015, .87, .19, Quantity_TOC_RGB))
+            if pick.kind == 'face':
+                actor.SetZLayer(Graphic3d_ZLayerId_Top)
+                actor.Attributes().SetFaceBoundaryDraw(True)
+                actor.SetPolygonOffsets(int(Aspect_POM_Fill), 0., -6.)
+            else:
+                actor.SetWidth(3.)
             self._add(actor, pending=True, bodies=(pick.body_id,))
-            if pick.point is not None:
+            if pick.point is not None and pick.kind != 'face':
                 marker = AIS_Point(Geom_CartesianPoint(gp_Pnt(*pick.point)))
                 marker.SetColor(Quantity_Color(.95, .38, .08, Quantity_TOC_RGB))
                 self._add(marker, pending=True, bodies=(pick.body_id,), anchor=pick.point)
@@ -134,7 +145,7 @@ class MeasurementAnnotations:
                 else:
                     label.remove_line()
             if visible and not self.viewport.context.IsDisplayed(actor):
-                self.viewport.context.Display(actor, 0, -1, False)
+                self.viewport.context.Display(actor, self._display_mode(actor), -1, False)
                 self.viewport.context.Deactivate(actor)
             elif not visible and self.viewport.context.IsDisplayed(actor):
                 self.viewport.context.Erase(actor, False)
