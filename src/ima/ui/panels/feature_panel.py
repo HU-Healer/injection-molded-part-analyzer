@@ -4,6 +4,7 @@ from PySide6.QtCore import Signal
 from ima.domain.models import Feature
 from ima.ui.widgets import Panel, KIND, number, select_combo
 from ima.ui.panels.feature_dimensions import DimensionEditor, display_mm
+from ima.ui.panels.visual import VisualCard
 
 
 class FeaturePanel(Panel):
@@ -11,6 +12,7 @@ class FeaturePanel(Panel):
 
     def __init__(self):
         super().__init__()
+        self.card = VisualCard(self)
         self.list = QComboBox()
         self.list.setPlaceholderText('请先点击上方「找筋位和柱」')
         self.list.currentIndexChanged.connect(self._selected)
@@ -20,6 +22,7 @@ class FeaturePanel(Panel):
         self.dimensions = DimensionEditor()
         self.outer.addWidget(self.dimensions)
         self.kind.currentIndexChanged.connect(self._retype)
+        self.state.currentIndexChanged.connect(self.refresh_card)
         self.save = self.button('保存修改', self.apply_feature)
         self.save.setObjectName('primary')
         self.more = self.button('更多设置', self.toggle_more)
@@ -67,6 +70,14 @@ class FeaturePanel(Panel):
             widget.setEnabled(bool(self.list.count()))
         if self.list.count():
             self._selected(0, highlight=False)
+        else:
+            self.card.display('other', '暂无特征', '点击上方「找筋位和柱」')
+
+    def refresh_card(self):
+        kind = self.kind.currentData()
+        self.card.display(kind, self.list.currentText().split('  ')[0] + '  ' + self.kind.currentText(),
+                          f'{self.state.currentText()}    ·    共 {self.list.count()} 处')
+        self.card.picture.setToolTip('结构类型示意，实际尺寸见下方')
 
     def select_feature(self, feature_id):
         if self.body:
@@ -87,12 +98,14 @@ class FeaturePanel(Panel):
         self.kind.blockSignals(False)
         select_combo(self.state, feature.state)
         self.dimensions.set_values(feature.kind, feature.dimensions)
+        self.refresh_card()
         self._show_coaxial()
         self.evidence.setText(feature.evidence)
         if highlight:
             self.feature_selected.emit(feature)
 
     def _retype(self):
+        self.refresh_card()
         values = self.body.features[self.list.currentIndex()].dimensions if self.body and 0 <= self.list.currentIndex() < len(self.body.features) else {}
         if values and self.body.features[self.list.currentIndex()].kind != self.kind.currentData():
             values = {}

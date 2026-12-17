@@ -3,6 +3,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
                                QListWidget, QLineEdit, QTabWidget, QScrollArea)
 from ima.ui.widgets import Panel, number, set_text, select_combo
+from ima.ui.panels.visual import VisualCard
 
 
 class MaterialEditor(Panel):
@@ -153,25 +154,40 @@ class MaterialLibrary(QDialog):
 class MaterialPanel(Panel):
     def __init__(self):
         super().__init__()
-        self.summary = QLabel()
-        self.summary.setWordWrap(True)
-        self.form.addRow('当前材料', self.summary)
+        self.card = VisualCard(self)
+        self.summary = self.card.title
         self.choose = QPushButton('选择材料')
         self.choose.setObjectName('primary')
         self.choose.clicked.connect(self.select_material)
         self.form.addRow(self.choose)
-        self.form.addRow(QLabel('使用工况'))
+        self.conditions = QPushButton('使用工况  ▾')
+        self.conditions.setCheckable(True)
+        self.form.addRow(self.conditions)
         self.environment = {}
         for key, label, hint in [("temperature_c", "使用温度 / °C", "与数据温度分别保存"), ("duration_h", "载荷持续 / h", "需明确，首版仅短期 ≤ 1h"), ("moisture_state", "使用湿度状态", "如 dry / conditioned"), ("chemical", "化学接触", "无接触明确填 none"), ("fiber_direction", "纤维方向假设", "未知 / 已知方向及坐标系")]:
             self.environment[key] = self.field(label, hint)
-        self.button("保存工况", self.apply)
+        self.save = self.button("保存工况", self.apply)
+        self.conditions.toggled.connect(self.show_conditions)
+        self.show_conditions(False)
         self.outer.addStretch()
+
+    def show_conditions(self, visible):
+        for field in self.environment.values():
+            self.form.setRowVisible(field, visible)
+        self.save.setVisible(visible)
+        self.conditions.setText('收起使用工况  ▴' if visible else '设置使用工况  ▾')
+
+    def display_material(self, material):
+        density = material.get('density_g_cm3')
+        caption = f'密度  {density:g} g/cm³' if density else '尚未提供密度'
+        self.card.display('material', label(material), caption)
 
     def set_body(self, body, geometry=None):
         super().set_body(body, geometry)
         material = body.settings.material if body else {}
         conditions = body.settings.conditions if body else {}
-        self.summary.setText(label(material))
+        self.display_material(material)
+        self.conditions.setChecked(any(value is not None and value != '' for value in conditions.values()) or conditions.get('chemical') == '')
         for key, field in self.environment.items():
             value = conditions.get(key)
             set_text(field, "none" if key == "chemical" and value == "" else value)
@@ -181,7 +197,7 @@ class MaterialPanel(Panel):
         if dialog.exec() and self.body.settings.material != dialog.material:
             pending = {key: field.text() for key, field in self.environment.items()}
             self.body.settings.material = dialog.material
-            self.summary.setText(label(dialog.material))
+            self.display_material(dialog.material)
             self.changed.emit()
             for key, field in self.environment.items():
                 field.setText(pending[key])

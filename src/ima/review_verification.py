@@ -85,8 +85,13 @@ def verify_review(w, app, source, folder):
                 w.set_step(3)
                 w.panel_widgets[3].select_feature(b.features[1].id)
                 capture('feature')
+                w.panel_widgets[3].select_feature(next(item.id for item in b.features if item.kind == 'rib'))
+                capture('feature-rib')
                 w.set_step(1)
                 capture('conditions')
+                if not w.panel_widgets[1].conditions.isChecked():
+                    click(w.panel_widgets[1].conditions)
+                capture('conditions-expanded')
                 from PySide6.QtWidgets import QApplication
                 def library():
                     dialog = QApplication.activeModalWidget()

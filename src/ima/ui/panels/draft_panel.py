@@ -1,4 +1,5 @@
 import math
+from ima.ui.panels.visual import VisualCard
 from PySide6.QtWidgets import QCheckBox, QPushButton, QWidget, QVBoxLayout, QFormLayout
 from ima.ui.widgets import Panel, number, set_text
 
@@ -6,7 +7,8 @@ from ima.ui.widgets import Panel, number, set_text
 class DraftPanel(Panel):
     def __init__(self):
         super().__init__()
-        self.summary = self.note('尚未确认方向')
+        self.card = VisualCard(self)
+        self.summary = self.card.title
         self.choose = QPushButton('从模型选直边')
         self.choose.setObjectName('primary')
         self.outer.addWidget(self.choose)
@@ -45,7 +47,11 @@ class DraftPanel(Panel):
         self.candidates.blockSignals(False)
         set_text(self.axis, ", ".join(str(v) for v in body.settings.draft_axis) if body and body.settings.draft_axis else None)
         self.confirmed.setChecked(bool(body and body.settings.draft_confirmed))
-        self.summary.setText('已确认方向    ' + self.axis.text() if self.confirmed.isChecked() else '尚未确认方向')
+        axis = body.settings.draft_axis if body else None
+        self.card.display('draft', '已确认方向' if self.confirmed.isChecked() else '尚未确认方向',
+                          '  '.join(f'{name} {value:+.4g}' for name, value in zip('XYZ', axis))
+                          if axis else '选一条直边，再按箭头确认方向')
+        self.card.picture.setToolTip('开模示意图，实际方向以模型箭头为准')
 
     def use_candidate(self):
         candidate = self.candidates.currentData()
@@ -75,4 +81,6 @@ class DraftPanel(Panel):
         if self.body:
             self.body.settings.draft_axis = self._values()
             self.body.settings.draft_confirmed = self.confirmed.isChecked()
+            self.card.display('draft', '已确认方向' if self.confirmed.isChecked() else '尚未确认方向',
+                              '  '.join(f'{name} {value:+.4g}' for name, value in zip('XYZ', self.body.settings.draft_axis)))
             self.changed.emit()
