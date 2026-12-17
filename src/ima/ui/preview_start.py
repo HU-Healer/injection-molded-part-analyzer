@@ -26,7 +26,7 @@ class PreviewStart(QFrame):
         self.setStyleSheet("""
             QFrame#previewStart { background:#f4f7fa; }
             QLabel#startTitle { font-size:22px; font-weight:600; }
-            QPushButton { padding:8px 18px; }
+            QPushButton { padding:10px 22px; border-radius:8px; font-weight:600; }
             QPushButton#sample { border:0; color:#0067c0; background:transparent; }
             QPushButton#sample:hover { text-decoration:underline; }
         """)
@@ -37,9 +37,12 @@ class PreviewStart(QFrame):
         self.symbol = QLabel()
         self.symbol.setPixmap(tool_icon('iso').pixmap(48, 48))
         layout.addWidget(self.symbol, 0, Qt.AlignCenter)
-        title = QLabel("将 STEP 文件拖到这里")
+        title = QLabel("拖入 STEP，开始看图")
         title.setObjectName('startTitle')
         layout.addWidget(title, 0, Qt.AlignCenter)
+        hint = QLabel('查看尺寸   ·   检查筋位和柱位   ·   核对拔模方向')
+        hint.setStyleSheet('color:#506d89; padding-bottom:12px;')
+        layout.addWidget(hint, 0, Qt.AlignCenter)
         row = QHBoxLayout()
         row.addStretch()
         self.open_step = QPushButton('打开 STEP')

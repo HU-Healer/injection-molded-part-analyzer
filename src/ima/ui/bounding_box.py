@@ -184,7 +184,8 @@ class BoundingBoxOverlay(QObject):
         actor.SetFont("Microsoft YaHei")
         actor.SetHeight(height * self.viewport.devicePixelRatioF())
         actor.SetPosition(gp_Pnt(*position))
-        actor.SetColor(Quantity_Color(*_ORANGE, Quantity_TOC_RGB))
+        ink = {'X': (.50,.055,.04), 'Y': (0.,.19,.11), 'Z': (.01,.10,.48)}
+        actor.SetColor(Quantity_Color(*ink.get(text[0], (.02,.065,.14)), Quantity_TOC_RGB))
         actor.SetZoomable(False)
         actor.SetHJustification(Graphic3d_HTA_CENTER)
         actor.SetVJustification(Graphic3d_VTA_CENTER)
@@ -217,7 +218,7 @@ class BoundingBoxOverlay(QObject):
                      (xx - dx * 0.10, yy - dy * 0.20, (z + zz) / 2))
         self.label_actors = [self._text(f"{axis} {dimension:.6g} mm", position)
                              for axis, dimension, position in zip("XYZ", dimensions, positions)]
-        self.title_actor = self._text("原装配AABB", ((x + xx) / 2, yy - dy * 0.10, zz), 12)
+        self.title_actor = self._text("外形尺寸", ((x + xx) / 2, yy - dy * 0.10, zz), 12)
 
     def _remove_display(self):
         context = self._display_context

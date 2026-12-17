@@ -160,6 +160,7 @@ class ViewToolsController(QObject):
         if getattr(self.window, 'review', None):
             self.window.review.reset()
         self.window.workspace.set_mode('preview')
+        self.window.statusBar().clearMessage()
         if name == 'bbox' and self.viewport.bounding_box.enabled:
             self.auxiliary.toggle_bbox()
             if self.active_tool == 'bbox':

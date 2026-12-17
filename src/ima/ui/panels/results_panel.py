@@ -1,5 +1,5 @@
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QTextBrowser, QPushButton, QProgressBar, QLabel, QWidget
+from PySide6.QtWidgets import QTextBrowser, QPushButton
 from ima.ui.structure_summary import structure_summary
 from ima.ui.widgets import Panel, rich_details, STATUS, fmt
 
@@ -10,17 +10,6 @@ class ResultsPanel(Panel):
 
     def __init__(self):
         super().__init__()
-        self.stage = QLabel()
-        self.stage.setWordWrap(True)
-        self.stage.setStyleSheet('background:#e6f1ff;color:#134679;padding:12px;font-weight:bold')
-        self.bar = QProgressBar()
-        self.bar.setStyleSheet('QProgressBar {background:#dce6f2;color:#153855;text-align:center;border:0;height:20px} QProgressBar::chunk {background:#65cbb4}')
-        for widget in (self.stage, self.bar):
-            self.outer.addWidget(widget)
-            widget.hide()
-        self.space = QWidget()
-        self.space.hide()
-        self.outer.addWidget(self.space, 1)
         self.details = QTextBrowser()
         self.details.setStyleSheet('QTextBrowser {background:#f8fafd; border:0; padding:3px; font-size:13px;}')
         self.details.setOpenLinks(False)
@@ -30,28 +19,6 @@ class ResultsPanel(Panel):
         self.loads = QPushButton('可选 · 受力计算')
         self.loads.setToolTip('只有估算受力变形时才需要设置载荷和固定位置')
         self.outer.addWidget(self.loads)
-
-    def checking(self, active):
-        self.stage.setVisible(active)
-        self.bar.setVisible(active)
-        self.space.setVisible(active)
-        self.details.setVisible(not active)
-        self.loads.setVisible(not active)
-        self.minimum.setVisible(not active and bool(self.body and self.body.thickness and not self.body.stale))
-        if active:
-            self.bar.setRange(0, 0)
-            self.stage.setText('正在准备工程几何…')
-
-    def update_progress(self, text):
-        if self.bar.isHidden():
-            return text
-        prefix, _, message = text.partition('] ')
-        if prefix.startswith('[') and prefix[1:].isdigit():
-            self.bar.setRange(0, 100)
-            self.bar.setValue(int(prefix[1:]))
-            text = message
-        self.stage.setText(text)
-        return text
 
     def follow(self, url):
         key = url.toString()
