@@ -2,7 +2,7 @@
 
 Source B-reps, face identities and project settings never enter a transform.
 All coordinates accepted by the clipping plane are displayed world coordinates.
-Section capping is deliberately disabled, including on open reference surfaces.
+Only valid solids receive display caps. Open surfaces and overlays use a plain clip.
 """
 from __future__ import annotations
 
@@ -86,7 +86,8 @@ class SceneTools(QObject):
         self.plane_actor = None
         self.manipulator = None
         self._clip = None
-        self._clipped = []
+        self._solid_clip = None
+        self._clipped = {}
         self._offsets = {}
         self._directions = {}
         self._amplitude = 0.0
@@ -102,10 +103,9 @@ class SceneTools(QObject):
         else:
             self._remove_section_helpers()
             current_actors = tuple(self.viewport.actors.values())
-            for actor in self._clipped[:]:
+            for actor in tuple(self._clipped):
                 if actor not in current_actors:
-                    actor.RemoveClipPlane(self._clip)
-                    self._clipped.remove(actor)
+                    actor.RemoveClipPlane(self._clipped.pop(actor))
         self._prepare_explosion()
         if reset:
             self.explosion_percent = 0.0
@@ -288,6 +288,10 @@ class SceneTools(QObject):
         distance = sign * sum((point[i] - self._plane_origin[i]) * self.section.normal[i] for i in range(3))
         return distance >= -max(self._amplitude * 1e-10, 1e-10)
 
+    def _set_clip_equations(self, plane):
+        self._clip.SetEquation(plane)
+        self._solid_clip.SetEquation(plane)
+
     def _sync_section(self):
         context = self.viewport.context
         if context is None or not self.section.enabled or self._plane_origin is None:
@@ -298,13 +302,20 @@ class SceneTools(QObject):
         plane = gp_Pln(gp_Pnt(*self._plane_origin), direction)
         if self._clip is None:
             self._clip = Graphic3d_ClipPlane(plane)
-            self._clip.SetCapping(False)
+            self._solid_clip = Graphic3d_ClipPlane(plane)
+            self._solid_clip.SetCappingColor(Quantity_Color(0.95, 0.52, 0.14, Quantity_TOC_RGB))
+            self._solid_clip.SetCapping(True)
         else:
-            self._clip.SetEquation(plane)
-        for actor in self.viewport.actors.values():
-            if actor not in self._clipped:
-                actor.AddClipPlane(self._clip)
-                self._clipped.append(actor)
+            self._set_clip_equations(plane)
+        solids = {body.id for body in self._bodies() if body.kind == 'solid' and body.valid}
+        for body_id, actor in self.viewport.actors.items():
+            clip = self._solid_clip if body_id in solids else self._clip
+            previous = self._clipped.get(actor)
+            if previous is not clip:
+                if previous is not None:
+                    actor.RemoveClipPlane(previous)
+                actor.AddClipPlane(clip)
+                self._clipped[actor] = clip
         if self.display_bbox() is None:
             self._remove_section_helpers()
             return
@@ -363,11 +374,11 @@ class SceneTools(QObject):
 
     def _remove_section_display(self):
         self._remove_section_helpers()
-        if self._clip is not None:
-            for actor in self._clipped:
-                actor.RemoveClipPlane(self._clip)
+        for actor, clip in self._clipped.items():
+            actor.RemoveClipPlane(clip)
         self._clip = None
-        self._clipped = []
+        self._solid_clip = None
+        self._clipped.clear()
 
     def _redraw(self):
         if self.viewport.view is not None:
@@ -405,7 +416,7 @@ class SceneTools(QObject):
             self.manipulator.SetPosition(axes)
         self.section = replace(self.section, normal=normal, fraction=fraction)
         sign = -1 if self.section.reversed else 1
-        self._clip.SetEquation(gp_Pln(gp_Pnt(*self._plane_origin), gp_Dir(*(sign * v for v in normal))))
+        self._set_clip_equations(gp_Pln(gp_Pnt(*self._plane_origin), gp_Dir(*(sign * v for v in normal))))
         self._redraw()
         self.changed.emit()
         return True

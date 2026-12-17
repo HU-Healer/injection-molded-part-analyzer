@@ -75,6 +75,14 @@ def verify_review(w, app, source, folder):
                 w.viewport.view.SetZoom(1.17)
                 w.viewport.view.Redraw()
                 capture('boss_inside')
+                section = w.viewport.scene
+                saved_scene = section.snapshot()
+                section.configure_section(enabled=True, normal=(0, 1, 0), fraction=.68,
+                                          reversed=True, show_plane=False, show_gizmo=False)
+                capture('section')
+                section.configure_section(normal=(0, 0, 1), fraction=.5)
+                capture('section-side')
+                section.restore(saved_scene)
                 w.viewport.standard_view((.42, -1., .33))
                 capture('boss_outside')
                 w.viewport.standard_view((.42, 1., .33))
