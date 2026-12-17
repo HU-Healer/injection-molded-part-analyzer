@@ -49,7 +49,7 @@ class MainWindow(QMainWindow):
         self.runner = TaskRunner(self)
         self.runner.succeeded.connect(self._analysis_ready)
         self.runner.failed.connect(self.show_error)
-        self.runner.progress.connect(lambda text: self.statusBar().showMessage(text))
+        self.runner.progress.connect(self._task_progress)
         self.runner.busy_changed.connect(self._busy)
         self.runner.cancelled.connect(self._task_cancelled)
         self.importer = ImportController(self, cache_root=import_cache_root, prepare_measurements=True)
@@ -719,6 +719,9 @@ class MainWindow(QMainWindow):
             except Exception as error:
                 self.show_error(str(error))
 
+    def _task_progress(self, text):
+        self.statusBar().showMessage(self.panel_widgets[5].update_progress(text))
+
     def analyze(self):
         self.review.reset()
         if self.document and not self.runner.busy and not self.importer.busy:
@@ -734,7 +737,7 @@ class MainWindow(QMainWindow):
             self.runner.start(lambda cancel, progress: analyze(doc, ids, cancel, progress))
             self.set_step(5)
             self.workspace.set_issues_visible(False)
-            self.panel_widgets[5].details.setPlainText('正在检查壁厚、筋位和柱位…')
+            self.panel_widgets[5].checking(True)
 
     def _analysis_ready(self, document):
         from ima.features.draft_check import DraftReport
@@ -768,6 +771,8 @@ class MainWindow(QMainWindow):
             widget.setEnabled(not busy)
         self.workspace._visible(self.cancel_button, busy)
         self.view_tools.set_busy(busy)
+        if not busy:
+            self.panel_widgets[5].checking(False)
         if not busy and self.review.mode:
             self.selection_combo.setEnabled(False)
             self.viewport.set_selection_mode("face")

@@ -19,26 +19,26 @@ def structure_summary(body, expanded=''):
         if feature.state == 'rejected':
             continue
         d = feature.dimensions
-        link = f'<a href="part:{i}">'
+
         if feature.kind == 'boss':
             wall = _positive(d.get('wall_mm')) if d.get('coaxial_same_section') else None
-            bosses.append(link + f'柱 {i+1}</a> ' + (mm(wall)+' mm' if wall else '待测'))
+            bosses.append((i, '柱', wall, None))
         if feature.kind != 'rib':
             continue
         ribs += 1
         tr, h = (_positive(d.get(k)) for k in ('thickness_mm', 'height_mm'))
         limit = 3*tr if branch == '3tr' and tr else 3*t if branch == '3T' and t else None
-        def flag(title, suggestion, value):
+        def flag(title, suggestion, value, reference=None):
             rows.add(i)
-            groups.setdefault((title, suggestion), []).append(f'{link}筋位 {i+1} · {value}</a>')
+            groups.setdefault((title, suggestion), []).append((i, '筋位', value, reference))
         if tr and t and tr > .6*t+1e-10:
-            flag('筋偏厚', '根部堆料可能导致外观面缩印。核对能否减薄。', mm(tr)+' mm')
+            flag('筋偏厚', '根部堆料可能导致外观面缩印。核对能否减薄。', tr, .6*t)
         elif tr and t and tr < .4*t-1e-10:
-            flag('筋偏薄', '检查末端能否充满。', mm(tr)+' mm')
+            flag('筋偏薄', '检查末端能否充满。', tr, .4*t)
         if h and limit and h > limit+1e-10:
-            flag('筋高需确认', '先排除隔板。筋位偏高时，可考虑降低或分段。', f'{mm(h)} mm（参考上限 {mm(limit)} mm）')
+            flag('筋高需确认', '先排除隔板。筋位偏高时，可考虑降低或分段。', h, limit)
         if not (tr and t and h and limit):
-            flag('缺少尺寸', '先测量根部和主壁厚。', '待测')
+            flag('缺少尺寸', '先测量根部和主壁厚。', None)
     def card(bg, accent, title, text):
         return (f'<table width="100%" cellspacing="0" cellpadding="10" bgcolor="{bg}"><tr>'
                 f'<td><span style="color:{accent};font-size:16px"><b>{title}</b></span>'
@@ -51,7 +51,15 @@ def structure_summary(body, expanded=''):
         info += f'<br>主壁厚 <b>{mm(t)} mm</b>（{state}）<br>筋厚参考 <b>{mm(.4*t)}–{mm(.6*t)} mm</b>'
     html = [card('#deedff', '#114e94', f'建议复核 {len(rows)} 处筋位', info)]
     height = 'Covestro 第 26 页，筋厚的 3 倍' if branch == '3tr' else 'Eastman，主壁厚的 3 倍'
-    back = '<a href="summary">‹ 返回检查建议</a><br><br>'
+    def action(target, label, color):
+        return (f'<a href="{target}" style="text-decoration:none;color:{color}">'
+                f'<b>&nbsp;{label}{"" if target == "summary" else "　›"}&nbsp;</b></a>')
+
+    def button(target, label, bg='#235c96'):
+        return (f'<table cellspacing="0" cellpadding="6" bgcolor="{bg}"><tr><td>'
+                + action(target, label, '#ffffff') + '</td></tr></table>')
+
+    back = button('summary', '‹ 返回检查建议') + '<div style="font-size:6px">&nbsp;</div>'
     if expanded == 'rules':
         return back + card('#deedff', '#114e94', '参考依据 · R-02 / R-03',
             f'Protolabs 筋厚为主壁厚的 40%–60%。<br>筋高参考 {height}。<br>实际需结合树脂和成型条件。')
@@ -62,8 +70,23 @@ def structure_summary(body, expanded=''):
         colors = palette.get(title, ('#fff0dc', '#994509'))
         heading = f'{title}　·　{len(links)} 处'
         if expanded == key:
-            return back + card(*colors, heading, suggestion) + '<p>' + '</p><p>'.join(links) + '</p>'
-        more = f'<a href="group:{key}">查看全部 {len(links)} 处 ›</a>' if len(links) > 1 else links[0]
+            detail = [back, card(*colors, heading, suggestion)]
+            bound = '下限' if title == '筋偏薄' else '上限'
+            for index, kind, value, ref in links:
+                target = f'part:{index}'
+                number = mm(value) + ' mm' if value else '待测'
+                comparison = ''
+                if ref:
+                    diff = abs(value-ref)
+                    comparison = (f'<br><span style="color:#53647b">参考{bound} {mm(ref)} mm　'
+                                  f'{"低" if value < ref else "高"} {mm(diff)} mm</span>')
+                detail.append(f'<table width="100%" bgcolor="#ffffff" cellspacing="0" cellpadding="8"><tr>'
+                              f'<td bgcolor="{colors[0]}">{action(target, kind+" "+str(index+1), colors[1])}</td>'
+                              f'<td><a href="{target}" style="text-decoration:none;color:#153659;font-size:15px"><b>{number}</b>{comparison}</a></td>'
+                              f'<td valign="middle" align="center" bgcolor="{colors[1]}">{action(target, "定位", "#ffffff")}</td>'
+                              '</tr></table><div style="font-size:6px">&nbsp;</div>')
+            return ''.join(detail)
+        more = button(f'group:{key}', f'查看全部 {len(links)} 处', colors[1])
         html.append(card(*colors, heading, f'{suggestion}<p style="margin-top:8px">{more}</p>'))
 
     for j, ((title, suggestion), links) in enumerate(sorted(groups.items())):
@@ -77,4 +100,5 @@ def structure_summary(body, expanded=''):
         if detail:
             return detail
     return ''.join(html) + ('<span style="color:#50627a">同一处可有多项提示，请核对类型和尺寸。</span>'
-                            '<p><a href="group:rules">参考依据</a>　 |　 <a href="details">查看采样和计算明细</a></p>')
+                            + '<p></p>' + button('group:rules', '参考依据') + '<p></p>'
+                            + button('details', '采样和计算明细'))

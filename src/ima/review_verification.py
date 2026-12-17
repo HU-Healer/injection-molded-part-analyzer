@@ -199,6 +199,22 @@ def verify_review(w, app, source, folder):
             assert tools.workflow.preview
             result['pair'] = tools.workflow.preview[0].value
             capture('pair')
+            active = next(iter(tools.annotations.labels.values()))
+            leader = active.leader
+            pos = v.rect().center()
+            QTest.mousePress(v, Qt.RightButton, pos=pos)
+            origin = v.view.Convert(*active.anchor)
+            errors = []
+            for offset in range(10, 161, 10):
+                QTest.mouseMove(v, pos + QPoint(offset, offset))
+                corner = active.geometry().center() * v.devicePixelRatioF()
+                errors.append((QPoint(*v.view.Convert(*active.last)) - corner).manhattanLength())
+                assert active.leader is leader and leader is not None
+            QTest.mouseRelease(v, Qt.RightButton, pos=pos + QPoint(160, 160))
+            result['pixel_error'] = errors
+            result['pan_px'] = (QPoint(*origin)-QPoint(*v.view.Convert(*active.anchor))).manhattanLength()
+            assert result['pan_px'] > 100 and max(errors) <= 2
+            capture('pan')
             blank()
             v.standard_view((.42,1.,.33))
             QTest.qWait(200)
@@ -257,7 +273,14 @@ def verify_review(w, app, source, folder):
             assert not tools.measurements and not tools.annotations.labels
             tools.close_panel()
             start = time.perf_counter()
+            def progress_shot():
+                bar = w.panel_widgets[5].bar
+                if bar.isVisible() and bar.value() >= 32:
+                    w.screen().grabWindow(int(w.winId())).save(str(folder/'progress.png'))
+                elif w.runner.busy:
+                    QTimer.singleShot(250, progress_shot)
             click(w.analyze_button)
+            QTimer.singleShot(250, progress_shot)
         except Exception:
             import traceback
             finish(traceback.format_exc())
@@ -276,13 +299,14 @@ def verify_review(w, app, source, folder):
             browser = w.panel_widgets[5].details
             def follow(prefix):
                 for y in range(4, browser.viewport().height(), 4):
-                    point = QPoint(32, y)
+                    point = QPoint(48, y)
                     if browser.anchorAt(point).startswith(prefix):
                         QTest.mouseClick(browser.viewport(), Qt.LeftButton, pos=point)
                         QTest.qWait(200)
                         return
                 raise RuntimeError(prefix)
-            follow('group:')
+            follow('group:1')
+            capture('group')
             follow('part:')
             capture('location')
             follow('summary')

@@ -35,6 +35,7 @@ class CadViewport(QWidget):
     geometry_selected = Signal(object)
     measurement_hint = Signal(str)
     measurement_blank = Signal()
+    camera_moved = Signal()
     error = Signal(str)
     initialized = Signal()
     display_scale_changed = Signal()
@@ -354,6 +355,7 @@ class CadViewport(QWidget):
                 box.Update(*values)
                 self.view.FitAll(box, 0.08, False)
             self.view.ZFitAll()
+            self.camera_moved.emit()
             self.view.Redraw()
 
     def standard_view(self, direction=(1, -1, 1)):
@@ -476,6 +478,7 @@ class CadViewport(QWidget):
     def resizeEvent(self, event):
         if self.view:
             self.view.MustBeResized()
+            self.camera_moved.emit()
             self._refresh_cube_scale()
             self.view.Redraw()
 
@@ -500,6 +503,15 @@ class CadViewport(QWidget):
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:
             self.view.StartRotation(*self._press)
 
+    def _navigate(self, operation, *args):
+        previous = self.view.SetImmediateUpdate(False)
+        try:
+            operation(*args)
+            self.camera_moved.emit()
+        finally:
+            self.view.SetImmediateUpdate(previous)
+        self.view.Redraw()
+
     def mouseMoveEvent(self, event):
         if not self.view:
             return
@@ -513,10 +525,10 @@ class CadViewport(QWidget):
                 self._dragged = True
             if event.buttons() & (Qt.MiddleButton | Qt.RightButton) or event.modifiers() & Qt.ShiftModifier:
                 self.navigation_epoch += 1
-                self.view.Pan(x - self._last[0], self._last[1] - y)
+                self._navigate(self.view.Pan, x - self._last[0], self._last[1] - y)
             elif event.buttons() & Qt.LeftButton and self._dragged:
                 self.navigation_epoch += 1
-                self.view.Rotation(x, y)
+                self._navigate(self.view.Rotation, x, y)
             self._last = x, y
         else:
             self.context.MoveTo(x, y, self.view, True)
@@ -600,5 +612,4 @@ class CadViewport(QWidget):
     def wheelEvent(self, event):
         if self.view:
             self.navigation_epoch += 1
-            self.view.SetScale(self.view.Scale() * (1.15 if event.angleDelta().y() > 0 else 1 / 1.15))
-            self.view.Redraw()
+            self._navigate(self.view.SetScale, self.view.Scale() * (1.15 if event.angleDelta().y() > 0 else 1 / 1.15))

@@ -1,8 +1,8 @@
 """Draggable, screen-space measurement value with a projected CAD leader."""
 from PySide6.QtCore import Qt, QPoint, QTimer
 from PySide6.QtWidgets import QLabel
-from OCP.AIS import AIS_Shape
-from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.AIS import AIS_Line
+from OCP.Geom import Geom_CartesianPoint
 from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.gp import gp_Pnt
@@ -35,7 +35,8 @@ class Callout(QLabel):
         self.move(14 if left else view.width()-self.width()-38, min(180, view.height()//2) + index*(self.height()+8))
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.sync)
-        self.timer.start(75)
+        self.timer.start(250)  # Camera changes outside direct navigation.
+        view.camera_moved.connect(self.follow_camera)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -50,7 +51,10 @@ class Callout(QLabel):
         self.mouseMoveEvent(event)
         self.press = None
 
-    def sync(self):
+    def follow_camera(self):
+        self.sync(redraw=False)
+
+    def sync(self, redraw=True):
         v = self.v
         if not self.isVisible() or not v.view or not v.context:
             return
@@ -59,17 +63,27 @@ class Callout(QLabel):
         end = v.view.ConvertWithProj(p.x(),p.y())[:3]
         if end == self.last:
             return
-        self.remove_line()
         self.last = end
         if gp_Pnt(*self.anchor).Distance(gp_Pnt(*end)) > 1e-7:
-            line = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*self.anchor),gp_Pnt(*end)).Shape())
+            start_point = Geom_CartesianPoint(gp_Pnt(*self.anchor))
+            end_point = Geom_CartesianPoint(gp_Pnt(*end))
+            if self.leader is not None:
+                self.leader.SetPoints(start_point, end_point)
+                v.context.Redisplay(self.leader, False)
+                if redraw:
+                    v.view.Redraw()
+                return
+            line = AIS_Line(start_point, end_point)
             line.SetColor(Quantity_Color(.01,.21,.61,Quantity_TOC_RGB))
             line.SetWidth(2.)
             line.SetInfiniteState(True)
             line.SetZLayer(Graphic3d_ZLayerId_Topmost)
             v.context.Display(line,0,-1,False)
             self.leader = line
-        v.view.Redraw()
+        else:
+            self.remove_line()
+        if redraw:
+            v.view.Redraw()
 
     def remove_line(self):
         if self.leader is not None and self.v.context:
@@ -78,6 +92,7 @@ class Callout(QLabel):
 
     def dispose(self):
         self.timer.stop()
+        self.v.camera_moved.disconnect(self.follow_camera)
         self.hide()
         self.remove_line()
         self.deleteLater()
