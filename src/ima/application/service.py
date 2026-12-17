@@ -25,6 +25,18 @@ class ApplicationService:
         return read_step(path, unit_override, cancel=cancel, progress=progress)
 
     def analyze_preview(self, preview, body_ids, cancel, progress):
+        from ima.application.parallel_check import eligible, prepare_parallel
+        if eligible(preview, body_ids):
+            try:
+                exact = prepare_parallel(preview, cancel, progress)
+            except (RuntimeError, OSError, EOFError):
+                progress('[1] 并行校验未完成，重新按顺序检查')
+            else:
+                progress('[97] 汇总检查建议')
+                result = self.analyze(exact, body_ids, cancel)
+                result.timings.update(thickness_s=exact.timings['thickness_s'], recognition_s=exact.timings['features_s'],
+                    fingerprints_s=exact.timings['faces_s'], source_bounds_s=exact.timings['bounds_s'])
+                return result
         exact = self.prepare_original(preview, cancel, progress, structure=True)
         return self.analyze(exact, body_ids, cancel, progress)
 

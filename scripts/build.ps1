@@ -12,9 +12,10 @@ if (-not $SkipTests) {
     & $taskPython -m pytest -q -p no:cacheprovider --basetemp artifacts/build-tests
     if ($LASTEXITCODE -ne 0) { throw '验证失败，停止构建' }
 }
-& $taskPython -m PyInstaller --clean --noconfirm injection_analyzer.spec
+& $taskPython -m PyInstaller --clean --noconfirm --distpath 'dist\InjectionPartAnalyzer-0.3.5-preview' injection_analyzer.spec
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller 构建失败' }
 $taskDistribution = Join-Path $taskRoot 'dist\InjectionPartAnalyzer-0.3.5-preview'
+& (Join-Path $PSScriptRoot 'build-home.ps1') -Package $taskDistribution
 Copy-Item -LiteralPath (Join-Path $taskRoot 'docs\11-使用说明.md') -Destination (Join-Path $taskDistribution '使用说明.md')
 & $taskPython scripts/package_notices.py $taskDistribution
 if ($LASTEXITCODE -ne 0) { throw '依赖许可证收集失败' }

@@ -20,4 +20,4 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True,
           strip=False, upx=False, console=False, disable_windowed_traceback=False,
           icon=str(root / "src/ima/resources/icons/app.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
-               name="InjectionPartAnalyzer-0.3.5-preview")
+               name="workbench")
