@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QComboBox, QHBoxLayout, QVBoxLayout
 from ima.features.assembly_snaps import inspect_snaps
+from ima.ui.snap_trial import SnapTrial
 
 
 def start(window):
@@ -11,6 +12,7 @@ def start(window):
     window.review.reset()
     if len(parts) < 2:
         window.statusBar().showMessage('请导入已扣合的装配 STEP，至少纳入两个独立有效实体。单件无法测量扣合量。', 9000)
+        SnapTrial(window).exec()
         return
     window.end_pick()
     window.view_tools.before_engineering_pick()
@@ -36,12 +38,20 @@ class SnapResults(QWidget):
             self.values.append(value)
             line.addWidget(value)
         line.addStretch()
+        trial = QPushButton('卡扣试算')
+        trial.setObjectName('primary')
+        trial.clicked.connect(self.trial)
+        line.addWidget(trial)
         close = QPushButton('关闭检查')
         close.clicked.connect(lambda: review.reset())
         line.addWidget(close)
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         box.addWidget(self.hint)
+
+    def trial(self):
+        i = self.choice.currentIndex()
+        SnapTrial(self, self.pairs[i].depth if i >= 0 else None).exec()
 
     def populate(self, pairs):
         self.pairs = pairs

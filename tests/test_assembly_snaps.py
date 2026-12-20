@@ -68,3 +68,22 @@ def test_step_pair_in_window(qt_app, tmp_path):
         assert b.features[0].kind == 'boss' and b.features[0].state == 'candidate'
     finally:
         w.close()
+
+
+def test_trial(qt_app):
+    from ima.ui.snap_trial import SnapTrial
+    from ima.calculations.snap import sizing
+    assert sizing(None, 1, .5, .5)['length_min'] == pytest.approx((.5/.00335)**.5)
+    assert sizing(10, 1, .6, .5)['outside']
+    assert sizing(15, 2, .5, .5)['outside']
+    assert sizing(20, 1, 1, 1)['required_percent'] == pytest.approx(100/268)
+    dlg = SnapTrial(depth=.5)
+    assert not dlg.inputs[2].text()
+    for field, value in zip(dlg.inputs,['20','1','.5','.1']):
+        field.setText(value)
+    assert '超过许用' in dlg.result.text()
+    dlg.inputs[0].clear()
+    assert '至少' in dlg.result.text() and dlg.bar.isHidden()
+    dlg.inputs[3].setText('nan')
+    assert '正数' in dlg.result.text()
+    dlg.close()
