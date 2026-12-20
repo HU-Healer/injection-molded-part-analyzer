@@ -75,7 +75,7 @@ sealed class FileWindow : Form {
     }
     Rectangle BoundsWithOrigin() { return new Rectangle(Point.Empty, Size); }
     FileWindow() {
-        Text = "注塑零件分析工具 0.3.6 预览版";
+        Text = "注塑零件分析工具 0.3.7 预览版";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Microsoft YaHei UI", 10);
         StartPosition = FormStartPosition.CenterScreen;

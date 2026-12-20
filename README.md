@@ -1,68 +1,51 @@
 # 注塑零件分析工具
 
-当前阶段：**Windows 可运行预览已发布，真实 STEP 大模型预览、按需工程分析、保存恢复与报告已接通**。
+打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-软件版本：0.3.6-preview。更新日期：2026-12-20。全部时间按 Asia/Shanghai 记录。
+**[下载 Windows x64 安装程序 · 0.3.7 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.7-preview/InjectionPartAnalyzer-0.3.7-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
-## 启动与验证
+下载 `Setup.exe`，双击后可选择安装文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
-Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.6-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+适用 Intel / AMD 64 位 Windows 10、11。32 位 Windows 不支持。Windows 11 ARM64 的 x64 模拟运行尚未验证。
 
-[下载 0.3.6-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.6-preview/InjectionPartAnalyzer-0.3.6-preview-win64.zip) · [发行记录](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview)（私有仓库，需要已授权账户）。
+## 新对话从哪里接手？
 
-[Codex 对话交接文档](CODEX_CONTEXT.md) · [全部发行版本](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+先读 [对话交接](CODEX_CONTEXT.md) 和 [开发约定](AGENTS.md)，再按任务查 [进度与实测](docs/09-开发进度.md)、[恢复版本](docs/10-版本与恢复指南.md) 或 [设计规则依据](docs/02-设计依据与计算规则.md)。
 
-0.3.5 默认大模型预览，工程面板按需打开；测量栏位于画布外，确认/重选/返回固定可达，完成导入自动收起。精确选择缓存、独立测量进程和同会话已验收STEP准备结果复用，保留严格几何校验。947项完整原生回归通过，源码/独立EXE/真实ZIP解压版共15项验收及最终EXE桌面抽查通过；同一本机输入首次导入约48–51秒、同会话重复约7.8秒、原生点选回调约13–27毫秒。冷导入与基线相近，严格接收仍有短暂停顿，不作其他机器或模型的性能保证。服务端附件大小/SHA256已复读核对，详见[0.3.5交付记录](docs/27-0.3.5预览版交付.md)和[发布回执](docs/releases/0.3.5-published.json)；[0.3.4恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.4-preview)保留。
+- **已完成**　STEP 看图、测量与剖切、结构初检、拔模检查、材料选择、项目保存和报告导出。
+- **优先改进**　漏掉的筋位、隔板和带孔结构误判、大模型速度、不同电脑上的安装验证。候选和拔模风险仍需工程师确认。
+- **后续规划**　大模型 API 和本地部署、装配干涉、模具设计、注塑仿真与成本优化。
 
-0.3.4 新增距离/长度/角度分组、真实CAD有限/延伸参考、圆心/孔轴、wire及面边界周长、线面角与三点角；支持智能候选、预览确认、连续记录与单条删除。当前/整体世界AABB、透明0–100%及独立CAD边线保留源色和工程数据。682项完整回归通过；独立EXE和ZIP实际解压版的工程、查看器及同一本机实际输入复验均通过，服务端附件大小/SHA256已核对。详见[0.3.4交付记录](docs/24-0.3.4预览版交付.md)，[0.3.3恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.3-preview)保留。
+## 功能怎么实现？
 
-0.3.3 新增中文视图立方体、精确CAD测量与标注、爆炸滑条、可拖动剖切平面、分层模型属性和A折线M应用图标。显示操作保持原几何、面编号和工程设置；质量需要明确密度与来源，开放曲面不冒充封闭体积或物理壁厚。504项源码回归通过，独立EXE与ZIP实际解压版的工程流程、查看工具和同一本机实际输入复验均通过；服务端附件大小与SHA256已核对。详见[0.3.3交付记录](docs/21-0.3.3预览版交付.md)，[0.3.2恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.2-preview)继续保留。
+| 想改什么 | 实现方法与代码入口 |
+|---|---|
+| 打开模型 | [轻量首页](scripts/FileWindow.cs) 选文件后启动 [三维工作台](src/ima/ui)，[导入进程](src/ima/import_worker.py) 用 Open CASCADE 读取 STEP，按需分析。 |
+| 测量与剖切 | [看图工具](src/ima/ui/view_tools) 选取点、线、面。[截面计算](src/ima/cad/section_measure.py) 求实体和平面的交线，再量两条边的最短距离。 |
+| 看筋位和柱壁 | [特征识别](src/ima/features) 找几何候选，结合壁厚采样和 [规则](src/ima/rules) 给出建议，在模型上定位并人工确认。 |
+| 查拔模、选材料 | 从直边确定开模方向，结合面法向和遮挡采样标出风险。[材料](src/ima/materials) 与 [受力计算](src/ima/calculations) 按实体设置。 |
+| 保存和分享 | [存储](src/ima/storage) 保存项目数据，[报告](src/ima/reports) 导出 HTML 和 JSON。 |
 
-0.3.2 修复部分模型在88%处因原生位置/解析轴重建而被缓存校验误拒；保留严格的源拓扑、面序、参数、文件哈希和源项目恢复校验。导入区改为有边界的状态卡片与22px进度条，失败显示明确标题、错误色和中止位置，停止计时并支持重试。已用用户提供的同一输入在本机验证完整导入、实际选面和保存恢复；输入及详细记录不公开。见 [缓存与进度修复](docs/16-缓存往返校验与导入状态修复.md)。
+## 仓库里的文件做什么？
 
-0.3.1 增加立即可见的真实导入阶段、百分比、耗时和取消；独立进程解析、预网格与出模候选计算，分批准备显示与拾取。默认改为中灰表面与深色边线，选中/悬停保留细节，可切换源颜色。实测与合成原生截图见 [改进记录](docs/14-导入响应与模型对比度改进.md)。旧版 [0.3.0 恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.0-preview) 保留。
+| 文件或目录 | 用途 |
+|---|---|
+| [README.md](README.md) · [CODEX_CONTEXT.md](CODEX_CONTEXT.md) · [AGENTS.md](AGENTS.md) | 本页导航、对话记录与待办、每轮开发和发行要求。 |
+| [src/ima](src/ima) · [tests](tests) · [docs](docs) | 软件源码、自动化测试、设计与历史记录。 |
+| [scripts](scripts) | [准备开发环境](scripts/install.ps1)、[运行](scripts/run.ps1)、[构建](scripts/build.ps1)、[制作安装包](scripts/windows.iss)、[验证](scripts/verify-package.ps1)。 |
+| [pyproject.toml](pyproject.toml) · [requirements-lock.txt](requirements-lock.txt) | 软件版本和项目配置、构建时使用的依赖版本。 |
+| [injection_analyzer.spec](injection_analyzer.spec) · [third_party](third_party) · [.gitignore](.gitignore) | PyInstaller 打包配置、第三方资料、排除本地文件的规则。 |
 
-已接通真实 STEP/XDE 多实体与曲面、原生旋转/缩放/拾取、独立分析范围、材料/载荷/支承、材料内壁厚采样、特征候选与人工覆盖、带来源的规则参考、限定梁/卡扣模板、项目保存恢复及 HTML/JSON 报告。
+## 0.3 和 0.3.5 是什么？
 
-源代码安装：Python 3.12 x64，运行 `scripts/install.ps1 -Python 'python.exe完整路径'`。全量测试：Windows交互桌面先设`IMA_NATIVE_GUI_TESTS=1`和`IMA_VIEWER_VERIFICATION_TESTS=1`，再运行`.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp artifacts/pytest`。构建：`scripts/build.ps1`；独立包实测：`scripts/verify-package.ps1`，`-ViewerChecks`检查合成查看工具，详细命令见使用说明。
+`0.3` 是版本系列，`0.3.5` 是其中一次更新，`preview` 表示预览版。文档名前的 `15`、`27` 等是文档编号。直接使用软件只需下载页首安装程序。
 
-详细流程见 [使用说明](docs/11-使用说明.md)，实际验证与限制见 [验证记录](docs/12-验证记录.md)，最新版本与恢复点见 [开发进度](docs/09-开发进度.md)。预览版的法向壁厚是采样估计，自动特征和制造规则需人工复核；工程结论仅限明确的等效模型与匹配条件。真实项目和独立干净 Windows 机器验收仍需进行。
-
-## 项目目标
-
-面向入门结构工程师，把 STEP 模型的几何测量、注塑设计规则、材料与工况信息结合起来，逐个实体分析主体壁厚、加强筋、BOSS 柱和卡扣，并展示测量位置、建议值、公式、来源及适用条件。
-
-最终目标包含材料、玻纤、温度、化学环境和受力条件分析。用户已选择首版包含几何与设计规则及限定形状/工况的受力计算。软件按通用注塑零件工具规划；首版UI基于已确认的“均衡工作台”，0.3.5按实际反馈默认大模型预览，工程分析仍可按需进入。
-
-## 文档入口
-
-| 文档 | 内容 |
-| --- | --- |
-| [项目方案](docs/01-项目方案.md) | 已确认需求、功能方案、技术路线比较、阶段划分 |
-| [设计依据与计算规则](docs/02-设计依据与计算规则.md) | 网上查到的候选规则、公式、条件及冲突处理 |
-| [需求确认清单](docs/03-需求确认清单.md) | 分轮讨论的问题、推荐选项和确认状态 |
-| [验收与验证计划](docs/04-验收与验证计划.md) | 几何精度、多实体隔离、识别能力和计算验证 |
-| [决策与会话协作](docs/05-决策与会话协作.md) | 需求总调度与开发会话分工、变更记录和启动条件 |
-| [资料来源](docs/06-资料来源.md) | 官方资料链接、页码、查阅状态和使用范围 |
-| [主体 UI 方案](docs/07-主体UI方案.md) | 已确认的均衡工作台、基线截图、关键交互和待细化项 |
-| [开发启动与交接](docs/08-开发启动与交接.md) | 启动授权、首版实现范围、执行约定与开发会话记录 |
-| [开发进度](docs/09-开发进度.md) | 实际命令、提交同步、交付路径与限制 |
-| [使用说明](docs/11-使用说明.md) | 启动、六步骤、保存恢复与能力边界 |
-| [验证记录](docs/12-验证记录.md) | 已执行基准、原生窗口与独立包验证 |
-| [0.3.5交付记录](docs/27-0.3.5预览版交付.md) | 大预览、后台精确测量、947项回归、三条路径性能及发布回执 |
-| [0.3.4交付记录](docs/24-0.3.4预览版交付.md) | 分组测量、AABB/外观、682项回归、新包哈希与服务端发布回执 |
-| [0.3.3交付记录](docs/21-0.3.3预览版交付.md) | 新包、源SHA、验证、哈希、恢复标签和服务端附件回执 |
-
-## 当前约定
-
-1. 本对话长期负责需求、规则确认、阶段验收与总调度。
-2. 用户已明确回复“开始执行代码”，软件实现的启动条件已满足。
-3. 具体代码开发另建本项目下的会话；会话标识与交接记录见开发启动文档。
-4. 首个目标平台为 Windows；Windows 版本、离线要求与安装方式尚未确认。
-5. 一个 STEP 内的多个实体必须分别进行壁厚分析，不得把不同实体之间的间隙测成壁厚。
-6. 网上资料目前是候选设计依据，尚未经用户确认；厂商经验规则不标注为强制国家标准。
-7. 首版工程UI基于“均衡工作台”：步骤、实体树、模型、参数与公式、问题列表；0.3.5默认预览隐藏常驻工程区，对象/工程分析/问题按需展开。中文加关键英文术语，保持易读字号。
-8. 全部代码按功能模块封装，界面、CAD/几何、识别、规则、材料与工况、计算、保存和报告通过明确接口连接，方便扩展和迭代。
-9. 使用 Git 保留完整修改历史，并同步到 GitHub；仓库名已确认为 `injection-molded-part-analyzer`，软件与 README 名称保留“注塑零件分析工具”。可运行版本建立稳定标签，后续通过新增提交保留修改与恢复记录。
-
-本文档中的“建议”“候选”“待确认”仍不表示相应细节已经逐项确认。开发可采用可调整的技术默认方案并记录依据，保持材料规则与计算结论的适用边界；这些待定项不重新阻塞已经授权的独立开发工作。
+| 版本与记录 | 主要变化 |
+|---|---|
+| [0.3.7](docs/28-Windows安装版.md) | 单文件安装、自选目录、开始菜单和卸载。 |
+| [0.3.6](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview) | 结构检查、直边定向、实体剖切和截面测厚。 |
+| [0.3.5](docs/27-0.3.5预览版交付.md) | 大模型优先预览，后台精确测量。 |
+| [0.3.4](docs/24-0.3.4预览版交付.md) | 分组测量、外形尺寸和模型外观。 |
+| [0.3.3](docs/21-0.3.3预览版交付.md) | 视图立方体、测量标注、爆炸和剖切。 |
+| [0.3.2](docs/17-0.3.2预览版交付.md) · [0.3.1](docs/15-0.3.1预览版交付.md) | 修复导入校验问题、增加进度和取消操作。 |
+| [0.3.0](docs/13-预览版发布说明.md) | Windows 初版预览，STEP 导入和工程分析。 |
