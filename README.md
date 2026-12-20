@@ -2,13 +2,15 @@
 
 当前阶段：**Windows 可运行预览已发布，真实 STEP 大模型预览、按需工程分析、保存恢复与报告已接通**。
 
-软件版本：0.3.5-preview。更新日期：2026-11-04。全部时间按 Asia/Shanghai 记录。
+软件版本：0.3.6-preview。更新日期：2026-12-20。全部时间按 Asia/Shanghai 记录。
 
 ## 启动与验证
 
-Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.5-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
+Windows 绿色包解压后运行 `InjectionPartAnalyzer-0.3.6-preview/注塑零件分析工具.exe`，保留 `_internal` 目录，无需 Python/CAD 开发环境。开发工作目录可运行 `scripts/run.ps1`；`-Demo` 为明确标识的合成教学样件。
 
-[下载 0.3.5-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.5-preview/InjectionPartAnalyzer-0.3.5-preview-win64.zip) · [发布说明与校验文件](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.5-preview)（私有仓库，需要已授权账户）。
+[下载 0.3.6-preview Windows 包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.6-preview/InjectionPartAnalyzer-0.3.6-preview-win64.zip) · [发行记录](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview)（私有仓库，需要已授权账户）。
+
+[Codex 对话交接文档](CODEX_CONTEXT.md) · [全部发行版本](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 0.3.5 默认大模型预览，工程面板按需打开；测量栏位于画布外，确认/重选/返回固定可达，完成导入自动收起。精确选择缓存、独立测量进程和同会话已验收STEP准备结果复用，保留严格几何校验。947项完整原生回归通过，源码/独立EXE/真实ZIP解压版共15项验收及最终EXE桌面抽查通过；同一本机输入首次导入约48–51秒、同会话重复约7.8秒、原生点选回调约13–27毫秒。冷导入与基线相近，严格接收仍有短暂停顿，不作其他机器或模型的性能保证。服务端附件大小/SHA256已复读核对，详见[0.3.5交付记录](docs/27-0.3.5预览版交付.md)和[发布回执](docs/releases/0.3.5-published.json)；[0.3.4恢复包](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.4-preview)保留。
 
