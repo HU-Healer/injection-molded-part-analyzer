@@ -2,7 +2,14 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 当前交付 · 0.3.7-preview
+## 当前交付 · 0.3.8-preview
+
+- 用户反馈安装页英文。改为 Inno Setup 全量简体中文语言并跳过无用开始菜单页，核对目录、准备和退出页，未覆盖用户已装版本。来源为 jrsoftware/issrc 的 Files/Languages/ChineseSimplified.isl，保留译者说明。
+- 柱位显示卡扣源于手动改类。禁用候选直接改为卡扣，手动选面仍可标注。工具栏“卡扣检查”按原装配位置配对独立实体的直边钩和矩形台阶，显示扣合量、宽度、间隙、角度及疑似死扣/活扣。阈值见 [说明](docs/11-使用说明.md)，不代表实际可拆。合成双实体 STEP 通过。待用户提供已扣合公母壳体，复核圆角、非平行面、多个扣、漏检和误报。
+- 用户分享《硬件产品开发笔记》卡扣断了，先别加厚！公开正文，参考正反算思路。未使用付费软件。复用 R-05 等厚矩形悬臂公式，加入示意图、实时应变、臂长反推和退让上限。几何扣合量须主动选择才带入，不自动套材料参数。根部圆角应力集中、摩擦插拔力和多次拆装待验证。试算是临时的，不写入报告。
+- 本轮应用提交 4f26655。123 项通过、1 项默认跳过。主机外壳单件打开手动试算，示例参数非自动识别。截图 artifacts/pair038.png 和 trial038.png 仅在本地。
+
+## 上一交付 · 0.3.7-preview
 
 [README 导航](README.md) → [发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.7-preview) → [安装验证与架构评估](docs/28-Windows安装版.md)。用户希望新对话通过 README 查功能、文件、版本与进度，普通用户只下载一个安装程序。已重写首页并用 scripts/windows.iss 生成 `dist\InjectionPartAnalyzer-0.3.7-preview-x64-Setup.exe`。以后发安装程序，取代旧 ZIP 要求。自选路径静默安装、开始菜单、安装后截面测量和卸载保留用户文件已验证。下一步检查跨机安装、升级、签名和 ARM64 模拟，x86 暂缓。工程功能与下述 0.3.6 一致。
 
