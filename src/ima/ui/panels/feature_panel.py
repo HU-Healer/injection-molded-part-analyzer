@@ -94,6 +94,7 @@ class FeaturePanel(Panel):
             return
         feature = self.body.features[index]
         self.kind.blockSignals(True)
+        self.kind.model().item(self.kind.findData('snap')).setEnabled(feature.kind == 'snap')
         select_combo(self.kind, feature.kind)
         self.kind.blockSignals(False)
         select_combo(self.state, feature.state)
@@ -131,6 +132,8 @@ class FeaturePanel(Panel):
         if self.body and 0 <= index < len(self.body.features):
             values = self.dimensions.read_values()
             feature = self.body.features[index]
+            if self.kind.currentData() == 'snap' and feature.kind != 'snap':
+                raise ValueError('请先手动选面标注卡扣，或使用装配体卡扣检查')
             if not feature.original_dimensions:
                 feature.original_dimensions = deepcopy(feature.dimensions)
             feature.dimensions = values

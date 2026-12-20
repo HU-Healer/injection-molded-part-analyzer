@@ -46,6 +46,9 @@ class ReviewTools(QWidget):
         self.report = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 4, 6, 4)
+        from ima.ui.snap_results import SnapResults
+        self.snaps = SnapResults(self)
+        layout.addWidget(self.snaps)
         self.choice = QWidget()
         layout.addWidget(self.choice)
         box = QVBoxLayout(self.choice)
@@ -166,7 +169,10 @@ class ReviewTools(QWidget):
         w.viewport.set_selection_mode('face')
         self.choice.setVisible(mode == 'review')
         self.draft.setVisible(mode == 'draft')
+        self.snaps.setVisible(mode == 'snaps')
         self.show()
+        if mode == 'snaps':
+            return
         if mode == 'review':
             features = w.current_body.features
             self.items.blockSignals(True)
@@ -174,6 +180,8 @@ class ReviewTools(QWidget):
             self.items.addItem('手动补充 · 直接点模型')
             for i, f in enumerate(features, 1):
                 state = {'candidate':'待确认', 'confirmed':'已确认', 'rejected':'已排除'}[f.state]
+                if f.kind == 'snap' and f.state == 'confirmed':
+                    state = '人工标注'
                 self.items.addItem(f'{i} / {len(features)}    {state} · {NAMES.get(f.kind, f.kind)}')
             self.items.setCurrentIndex(min(index, len(features)))
             self.items.blockSignals(False)
@@ -275,6 +283,8 @@ class ReviewTools(QWidget):
             item.setEnabled(index > 0)
         if index > 0:
             f = self.w.current_body.features[index-1]
+            self.types['snap'].setEnabled(False)
+            self.types['snap'].setToolTip('人工标注请先手动选面。装配体请用上方“卡扣检查”。')
             self.w.feature_overlay.display('all', f)
             self.hint.setText('只确认类型，尺寸需复核。可点模型切换区域。')
         else:
@@ -310,6 +320,8 @@ class ReviewTools(QWidget):
         w = self.w
         b = w.current_body
         i = self.items.currentIndex()
+        if i and kind == 'snap':
+            return
         if not i:
             if not self.faces or not kind:
                 return
