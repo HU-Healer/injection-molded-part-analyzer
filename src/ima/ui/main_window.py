@@ -109,6 +109,9 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self.workspace_combo)
         self.review_button = self._tool_button(toolbar, "找筋位和柱", lambda: self.review.start("review"))
         self.review_button.setToolTip('查找可能的筋位和 BOSS 柱，逐处确认类型。要看设计建议，请点结构检查。')
+        from ima.ui import snap_results
+        self.snap_button = self._tool_button(toolbar, '卡扣检查', lambda: snap_results.start(self))
+        self.snap_button.setToolTip('从已扣合的装配体查找直边卡扣，测量扣合量和有效宽度。')
         self.draft_button = self._tool_button(toolbar, "拔模检查", lambda: self.review.start("draft"))
         self.issues_button = self._tool_button(toolbar, '检查明细', lambda: self.workspace.set_issues_visible(self.issues_button.isChecked()))
         self.issues_button.setCheckable(True)
@@ -519,6 +522,8 @@ class MainWindow(QMainWindow):
         self.pick_label.show()
 
     def _picked(self, body_id, face_id):
+        if self.review.mode == 'snaps':
+            return
         if self.review.mode == 'draft' and not face_id:
             return
         if self.review.mode and body_id == self.current_body_id and face_id:
@@ -753,6 +758,11 @@ class MainWindow(QMainWindow):
 
     def _analysis_ready(self, document):
         from ima.features.draft_check import DraftReport
+        if isinstance(document, tuple) and document[0] == 'snaps':
+            self.review.open_mode('snaps')
+            self.review.snaps.populate(document[1])
+            self.statusBar().clearMessage()
+            return
         if isinstance(document, DraftReport):
             self.review.show_result(document)
             self.statusBar().clearMessage()
@@ -777,7 +787,7 @@ class MainWindow(QMainWindow):
 
     def _busy(self, busy):
         busy = self.runner.busy or self.importer.busy
-        for widget in (self.review_button, self.draft_button, self.review):
+        for widget in (self.review_button, self.snap_button, self.draft_button, self.review):
             widget.setEnabled(not busy)
         if self.document is None:
             # No editable panels or active viewer tools on the start page.

@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.7 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.7-preview/InjectionPartAnalyzer-0.3.7-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.7 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.8-preview/InjectionPartAnalyzer-0.3.8-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
@@ -23,6 +23,7 @@
 | 打开模型 | [轻量首页](scripts/FileWindow.cs) 选文件后启动 [三维工作台](src/ima/ui)，[导入进程](src/ima/import_worker.py) 用 Open CASCADE 读取 STEP，按需分析。 |
 | 测量与剖切 | [看图工具](src/ima/ui/view_tools) 选取点、线、面。[截面计算](src/ima/cad/section_measure.py) 求实体和平面的交线，再量两条边的最短距离。 |
 | 看筋位和柱壁 | [特征识别](src/ima/features) 找几何候选，结合壁厚采样和 [规则](src/ima/rules) 给出建议，在模型上定位并人工确认。 |
+| 查卡扣 | [装配初筛](src/ima/features/assembly_snaps.py) 匹配两个独立实体，查看扣合量、宽度和退扣倾向。单件可直接[试算](src/ima/ui/snap_trial.py)。 |
 | 查拔模、选材料 | 从直边确定开模方向，结合面法向和遮挡采样标出风险。[材料](src/ima/materials) 与 [受力计算](src/ima/calculations) 按实体设置。 |
 | 保存和分享 | [存储](src/ima/storage) 保存项目数据，[报告](src/ima/reports) 导出 HTML 和 JSON。 |
 
@@ -42,6 +43,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.8](docs/11-使用说明.md) | 中文安装、直边卡扣配对、应变试算和臂长反推。 |
 | [0.3.7](docs/28-Windows安装版.md) | 单文件安装、自选目录、开始菜单和卸载。 |
 | [0.3.6](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview) | 结构检查、直边定向、实体剖切和截面测厚。 |
 | [0.3.5](docs/27-0.3.5预览版交付.md) | 大模型优先预览，后台精确测量。 |

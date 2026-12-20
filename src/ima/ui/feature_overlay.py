@@ -11,7 +11,7 @@ from OCP.Aspect import Aspect_TOL_SOLID
 
 
 COLORS = {"rib": (.015, .47, .94), "boss": (1., .25, .018), "snap": (.1, .72, .28)}
-NAMES = {"rib": "筋位", "boss": "BOSS 柱", "snap": "卡扣"}
+NAMES = {"rib": "筋位", "boss": "BOSS 柱", "snap": "卡扣标注"}
 NAMES.update(lip="正止口", groove="反止口", other="其他")
 COLORS.update(lip=(.56,.15,.89), groove=(.01,.72,.7), other=(.95,.62,.04))
 
