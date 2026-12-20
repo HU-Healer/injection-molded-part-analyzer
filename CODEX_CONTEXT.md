@@ -2,9 +2,13 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 当前交付与下一步 · 2026-12-20
+## 当前交付 · 0.3.7-preview
 
-- 私有仓库 [HU-Healer/injection-molded-part-analyzer](https://github.com/HU-Healer/injection-molded-part-analyzer)，Windows 工作目录 `E:\注塑件分析工具`。当前交付 [0.3.6-preview](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview)，应用源码 `01d1f84`，上一发行 `v0.3.5-preview`。本轮汇总 PR #17–28，旧阶段标签保留。发行是否完成以链接可访问、非草稿且 ZIP 校验一致为准。
+[README 导航](README.md) → [发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.7-preview) → [安装验证与架构评估](docs/28-Windows安装版.md)。用户希望新对话通过 README 查功能、文件、版本与进度，普通用户只下载一个安装程序。已重写首页并用 scripts/windows.iss 生成 `dist\InjectionPartAnalyzer-0.3.7-preview-x64-Setup.exe`。以后发安装程序，取代旧 ZIP 要求。自选路径静默安装、开始菜单、安装后截面测量和卸载保留用户文件已验证。下一步检查跨机安装、升级、签名和 ARM64 模拟，x86 暂缓。工程功能与下述 0.3.6 一致。
+
+## 上一版及工程待办 · 2026-12-20
+
+- 私有仓库 [HU-Healer/injection-molded-part-analyzer](https://github.com/HU-Healer/injection-molded-part-analyzer)，Windows 工作目录 `E:\注塑件分析工具`。历史交付 [0.3.6-preview](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview)，应用源码 `01d1f84`，上一发行 `v0.3.5-preview`。本轮汇总 PR #17–28，旧阶段标签保留。发行是否完成以链接可访问、非草稿且 ZIP 校验一致为准。
 - 本机直接运行 `dist\InjectionPartAnalyzer-0.3.6-preview\注塑零件分析工具.exe`。入口是轻量首页，选文件后进入工作台。旧 `artifacts\SectionMeasure` 目录留作历史对照。每次交付都要给用户新版路径和可点链接，避免误开旧包。
 - 已有完整看图与初步审查路径。打开 STEP → 三维看图 → 按需测量、剖切或拔模检查 → 结构检查 → 点建议定位 → 人工确认特征与局部主壁厚 → 保存项目或导出报告。普通检查无需填写载荷。
 - 接下来优先根据用户反馈验证漏筋、隔板误判、带孔结构误判及复杂截面。建议建立多零件人工标注集，分别统计漏检和误报。继续核对大模型耗时、不同 DPI 拖动和另一台干净 Windows 的运行情况。单个样件通过不能代表全部模型。
@@ -39,4 +43,4 @@
 - 工程入口 `scripts/FileWindow.cs`，Python 工作台 `src/ima`，界面 `src/ima/ui`，截面计算 `src/ima/cad/section_measure.py`，拾取 `src/ima/ui/view_tools/section_edges.py`。按模块封装，不把厂商经验当作通用硬标准。缺少来源、工况或适用条件时写明未判定。
 - 0.3.6 相关测试 69 通过，1 项独立查看器测试默认跳过。`scripts/build.ps1 -SkipTests` 在已单独测试的干净提交构建。设置 `IMA_SECTION_QA=1` 后用程序的 `--verify-review` 指定本机 STEP，`--verify-output` 指定独立目录。本轮 `artifacts/qa036/review.json` 通过，`wall.png`、`rib.png`、`boss.png` 对应 2.2、1.0、1.75 mm。仅代表这三处。未重跑全套回归。
 - 每轮先核对分支和未提交修改，记录用户新要求、原因、处理、验证、未解决项、下一步和版本位置。更新本文顶部现状并追加历史，旧结论被替代时写明原因。不要上传原始私有附件或凭据。同步 [进度](docs/09-开发进度.md)和[恢复指南](docs/10-版本与恢复指南.md)。
-- 使用 `codex/` 工作分支，验证后具体备注提交、推送、检查 PR、保留历史合并，再核对远程 main。每版核对标签、Release、Windows 包及校验值。上传失败要写明真实阻碍，不能把标签或草稿当成已发行。下一位可按“用户要求 → 改动位置和原因 → 实测 → 遗留与下一步 → 交付链接”追加记录。
+- 使用 `codex/` 工作分支，验证后具体备注提交、推送、检查 PR、保留历史合并，再核对远程 main。每版核对标签、Release、Windows 安装程序及校验值。上传失败要写明真实阻碍，不能把标签或草稿当成已发行。下一位可按“用户要求 → 改动位置和原因 → 实测 → 遗留与下一步 → 交付链接”追加记录。
