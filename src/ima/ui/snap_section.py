@@ -6,7 +6,7 @@ from OCP.AIS import AIS_Shape
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from .render_style import make_actor
-from .view_tools.callout import Callout
+from .snap_callout import Callout
 
 
 class SnapSection:
@@ -78,6 +78,7 @@ class SnapSection:
         self.labels.append(label)
         label.setText(text)
         if right:
+            label.accent = '#cf4909'
             label.setStyleSheet(label.styleSheet().replace('#053d65','#97370a').replace('#0672bf','#cf4909'))
         label.adjustSize()
         label.move(v.width()-label.width()-32 if right else 32,int(v.height()*(.59 if right else .25)))
