@@ -33,6 +33,7 @@ from ima.ui.model_appearance import ModelAppearance
 class CadViewport(QWidget):
     section_blank = Signal()
     snap_detail = False
+    snap_meter = None
     selected = Signal(str, int)
     geometry_selected = Signal(object)
     measurement_hint = Signal(str)
@@ -538,6 +539,8 @@ class CadViewport(QWidget):
             self._last = x, y
         else:
             if self.snap_detail:
+                if self.snap_meter:
+                    self.snap_meter.hover(x,y)
                 return
             self.context.MoveTo(x, y, self.view, True)
             if self.selection_mode in ('edge', 'vertex', 'auto', 'point'):
@@ -587,7 +590,8 @@ class CadViewport(QWidget):
                 self.context.MoveTo(*self._xy(event), self.view, False)
                 blank = not self.context.HasDetected()
                 self.context.ClearDetected(False)
-                if blank:
+                picked = self.snap_meter and self.snap_meter.click(*self._xy(event))
+                if blank and not picked:
                     self.section_blank.emit()
             self._press = None
             return

@@ -10,13 +10,18 @@ from .view_tools.callout import Callout
 
 
 class SnapSection:
-    def __init__(self, v, pair, result):
+    def __init__(self, v, pair, result, hint, previous=None):
         self.v = v
         self.camera = Graphic3d_Camera(v.view.Camera())
         self.visible = [a for a in v.actors.values() if v.context.IsDisplayed(a)]
+        if previous:
+            self.camera,self.visible = previous.camera,previous.visible
+            previous.restore(False)
         self.actors, self.labels = [], []
         try:
             self.display(pair, result)
+            from .snap_meter import SectionMeter
+            self.meter = v.snap_meter = SectionMeter(v,pair,result,hint)
         except Exception:
             self.restore()
             raise
@@ -79,13 +84,18 @@ class SnapSection:
         label.show()
         label.sync(False)
 
-    def restore(self):
+    def restore(self, refresh=True):
         v = self.v
+        if v.snap_meter:
+            v.snap_meter.clear()
+            v.snap_meter = None
         v.snap_detail = False
         for label in self.labels:
             label.dispose()
         for actor in self.actors:
             v.context.Remove(actor,False)
+        if not refresh:
+            return
         for actor in self.visible:
             if actor in v.actors.values():
                 v.context.Display(actor,1,v._selection_number(),False)

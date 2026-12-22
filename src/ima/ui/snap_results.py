@@ -28,6 +28,7 @@ class SnapResults(QWidget):
         self.review = review
         self.labels = []
         self.detail = None
+        self.request_id = 0
         self.layout_timer = QTimer(self,interval=180,singleShot=True)
         self.layout_timer.timeout.connect(self.arrange)
         box = QVBoxLayout(self)
@@ -58,6 +59,36 @@ class SnapResults(QWidget):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         box.addWidget(self.hint)
+        from PySide6.QtWidgets import QSpinBox
+        self.tools = QWidget()
+        row = QHBoxLayout(self.tools)
+        row.setContentsMargins(4,2,4,2)
+        row.addWidget(QLabel('剖切范围'))
+        self.scale = QSpinBox()
+        self.scale.setRange(1,12)
+        self.scale.setSuffix(' 倍')
+        self.scale.setValue(2)
+        self.scale.setKeyboardTracking(False)
+        row.addWidget(self.scale)
+        self.apply = QPushButton('应用范围')
+        self.apply.clicked.connect(lambda: self.section(self.choice.currentIndex()))
+        row.addWidget(self.apply)
+        self.measure_buttons = []
+        for mode in ('厚度','长度','角度','清除'):
+            button = QPushButton(mode)
+            button.setCheckable(mode!='清除')
+            button.clicked.connect(lambda _,m=mode:self.measure(m))
+            self.measure_buttons.append(button)
+            row.addWidget(button)
+        row.addStretch()
+        box.addWidget(self.tools)
+        self.tools.hide()
+
+    def measure(self,mode):
+        if self.detail:
+            for b in self.measure_buttons:
+                b.setChecked(b.text()==mode)
+            self.detail.meter.start(mode)
 
     def trial(self):
         i = self.choice.currentIndex()
@@ -98,24 +129,34 @@ class SnapResults(QWidget):
         if index >= 0 and self.review.mode == 'snaps' and not w.runner.busy:
             self.choice.setCurrentIndex(index)
             pair = self.pairs[index]
+            scale = self.scale.value()
+            self.request_id += 1
+            request = self.request_id
             parts = w.document.geometries
             def build(cancel,progress):
                 progress('正在剖切公母扣…')
-                return 'snap_section',pair,local_solids(parts,pair)
+                return 'snap_section',pair,local_solids(parts,pair,scale),request,scale
             w.runner.start(build)
 
-    def show_section(self,pair,result):
+    def show_section(self,pair,result,request,scale):
+        if self.request_id != request:
+            return
         if self.review.mode != 'snaps' or self.pairs[self.choice.currentIndex()] is not pair:
             return
         for label in self.labels:
             label.hide()
             label.remove_line()
-        self.detail = SnapSection(self.review.w.viewport,pair,result)
+        self.scale.setValue(scale)
+        self.tools.show()
+        self.detail = SnapSection(self.review.w.viewport,pair,result,self.hint,self.detail)
+        self.measure('清除')
         self.cut.setText('返回装配体')
         self.cut.setToolTip('单击视口空白处也可返回原视角')
 
     def back(self,refresh=True):
+        self.request_id += 1
         if self.detail:
+            self.tools.hide()
             self.detail.restore()
             self.detail = None
             self.cut.setText('查看剖面')
@@ -178,6 +219,7 @@ class SnapResults(QWidget):
             return
         if self.detail:
             self.back(False)
+            self.focus_pair(index)
             self.section(index)
             return
         p = self.pairs[index]

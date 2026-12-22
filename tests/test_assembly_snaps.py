@@ -113,3 +113,26 @@ def test_trial(qt_app):
     dlg.inputs[3].setText('nan')
     assert '正数' in dlg.result.text()
     dlg.close()
+
+
+def test_local_section_meter():
+    from ima.cad.snap_section import local_solids
+    from ima.cad.snap_meter import contours, measure
+    parts = pair()
+    snap, = inspect_snaps(parts)
+    narrow = local_solids(parts,snap)
+    wide = local_solids(parts,snap,3)
+    assert wide[-1] == pytest.approx(3*narrow[-1])
+    clipped = next(e for e in contours(narrow,snap.anchor) if e[2])
+    with pytest.raises(ValueError,match='截断'):
+        measure('长度',clipped)
+    edges = list(contours(wide,snap.anchor))
+    def vertical(x):
+        return next(e for e in edges if all(abs(p[0]-x)<1e-6 for p in e[1]))
+    back,front = vertical(-1),vertical(0)
+    assert '9.0000 mm' in measure('长度',back)[0]
+    assert '1.0000 mm' in measure('厚度',back,front)[0]
+    flat = next(e for e in edges if all(abs(p[2]-5)<1e-6 for p in e[1]))
+    assert '90.0000°' in measure('角度',back,flat)[0]
+    with pytest.raises(ValueError,match='同一零件'):
+        measure('厚度',front,vertical(1))
