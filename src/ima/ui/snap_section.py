@@ -1,104 +1,94 @@
-from PySide6.QtCore import Qt, QPointF, QRectF, QTimer
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QWidget
-from ima.cad.snap_section import profiles
+"""Temporary local solids in the workbench's existing OCCT view."""
+import numpy as np
+from OCP.Graphic3d import Graphic3d_Camera, Graphic3d_ZLayerId_Topmost
+from OCP.gp import gp_Pnt, gp_Dir
+from OCP.AIS import AIS_Shape
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
+from .render_style import make_actor
+from .view_tools.callout import Callout
 
 
-class SectionCanvas(QWidget):
-    loops = None
-    status = '正在剖切公母扣…'
+class SnapSection:
+    def __init__(self, v, pair, result):
+        self.v = v
+        self.camera = Graphic3d_Camera(v.view.Camera())
+        self.visible = [a for a in v.actors.values() if v.context.IsDisplayed(a)]
+        self.actors, self.labels = [], []
+        try:
+            self.display(pair, result)
+        except Exception:
+            self.restore()
+            raise
 
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor('#f6f9fc'))
-        if not self.loops:
-            p.drawText(self.rect(), Qt.AlignCenter, self.status)
-            return
-        pair = self.pair
-        cx, cy = self.width()*.46, self.height()*.51
-        scale = min(self.height()/4.65, self.width()/7, self.width()*.32/pair.depth,
-                    self.height()*.35/max(.001,pair.gap))
-        for loops,fill,stroke in zip(self.loops, ['#acd9ff','#98e4c9'], ['#165997','#11624c']):
-            path = QPainterPath()
-            for loop in loops:
-                path.addPolygon(QPolygonF([QPointF(cx+x*scale,cy+y*scale) for x,y in loop]))
-                path.closeSubpath()
-            p.fillPath(path,QColor(fill))
-            p.strokePath(path,QPen(QColor(stroke),1.6))
+    def display(self, pair, result):
+        shapes,x,y,z,r = result
+        v = self.v
+        v.snap_detail = True
+        v.clear_overlays()
+        v.context.ClearDetected(False)
+        for actor in self.visible:
+            v.context.Erase(actor,False)
+        for shape,color in zip(shapes,[(.085,.46,.96),(.07,.72,.42)]):
+            actor = make_actor(shape,color,'solid','source')
+            self.actors.append(actor)
+            v.context.Display(actor,1,0,False)
+        c = np.array(pair.anchor)
+        cam = v.view.Camera()
+        cam.SetProjectionType(Graphic3d_Camera.Projection_Orthographic)
+        cam.SetEyeAndCenter(gp_Pnt(*(c+20*r*(-z+.26*x-.04*y))),gp_Pnt(*c))
+        cam.SetUp(gp_Dir(*(-y)))
+        cam.OrthogonalizeUp()
+        cam.SetScale(2.55*r*max(1.,v.height()/v.width()))
+        v.view.ZFitAll()
+        n = np.array(pair.normal)
+        tangent = x-n*(n@x)
+        tangent /= tangent@x
+        gap = n*pair.gap/2
+        # For a sloped lock the projected limits are offset on opposite sides.
+        left = c+gap-tangent*(pair.depth/2+gap@x)
+        right = c-gap+tangent*(pair.depth/2+gap@x)
+        a,b = c-x*pair.depth/2-y*r*.55,c+x*pair.depth/2-y*r*.55
+        self.dimension([(left,a),(right,b),(a,b)],(a+b)/2,
+                       f'扣合量  {pair.depth:.4f} mm',False)
+        offset = tangent*r*.69
+        a,b = c-gap+offset,c+gap+offset
+        self.dimension([(c-gap,a),(c+gap,b),(a,b)],(a+b)/2,
+                       f'间隙  {pair.gap:.4f} mm',True)
+        v.camera_moved.emit()
+        v.view.Redraw()
 
-        def line(x,y,u,v):
-            p.drawLine(QPointF(x,y),QPointF(u,v))
+    def dimension(self,lines,anchor,text,right):
+        v = self.v
+        for a,b in lines:
+            if np.linalg.norm(a-b)<1e-6:
+                continue
+            edge = AIS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(*a),gp_Pnt(*b)).Edge())
+            edge.SetWidth(2.)
+            edge.SetColor(Quantity_Color(*((.85,.13,.015) if right else (.01,.04,.17)),Quantity_TOC_RGB))
+            edge.SetZLayer(Graphic3d_ZLayerId_Topmost)
+            self.actors.append(edge)
+            v.context.Display(edge,0,-1,False)
+        label = Callout(v,tuple(anchor),[],0)
+        self.labels.append(label)
+        label.setText(text)
+        if right:
+            label.setStyleSheet(label.styleSheet().replace('#053d65','#97370a').replace('#0672bf','#cf4909'))
+        label.adjustSize()
+        label.move(v.width()-label.width()-32 if right else 32,int(v.height()*(.59 if right else .25)))
+        label.show()
+        label.sync(False)
 
-        def tag(x,y,text,color):
-            font = p.font()
-            font.setPixelSize(16)
-            font.setBold(True)
-            p.setFont(font)
-            box = QRectF(x-98,y-19,196,38)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(color))
-            p.drawRoundedRect(box,5,5)
-            p.setPen(Qt.white)
-            p.drawText(box, Qt.AlignCenter, text)
-
-        # The depth is a projection. For sloped locks account for the normal offset.
-        import math
-        a = math.radians(pair.angle)
-        dx = pair.depth*scale/2
-        gx,gy = math.sin(a)*pair.gap*scale/2,math.cos(a)*pair.gap*scale/2
-        left,right = cx-dx,cx+dx
-        level = self.height()*.21
-        ink = '#183c67'
-        p.setPen(QPen(QColor(ink),1.5))
-        for x,sign in [(left,1),(right,-1)]:
-            y = cy+sign*gy-(x-cx-sign*gx)*math.tan(a)
-            line(x,y,x,level-10)
-            line(x,level,x+sign*8,level-4)
-            line(x,level,x+sign*8,level+4)
-        line(left,level,right,level)
-        tag(cx,level-36,f'扣合量  {pair.depth:.4f} mm',ink)
-        ink = '#ad440d'
-        p.setPen(QPen(QColor(ink),1.6))
-        p.save()
-        p.translate(cx,cy)
-        p.rotate(-pair.angle)
-        end = min(self.width()*.33,self.height()*.42)
-        for sign in (-1,1):
-            y = sign*pair.gap*scale/2
-            line(0,y,end+10,y)
-            line(end,y,end,y+sign*40)
-            line(end,y,end-4,y+sign*9)
-            line(end,y,end+4,y+sign*9)
-        pos = p.transform().map(QPointF(end,pair.gap*scale/2+56))
-        p.restore()
-        tag(pos.x(),pos.y(),f'间隙  {pair.gap:.4f} mm',ink)
-
-
-class SnapSection(QDialog):
-    def __init__(self,parent,parts,pair,index):
-        super().__init__(parent)
-        self.setWindowTitle('卡扣剖面')
-        self.resize(940,690)
-        self.setMinimumSize(680,470)
-        layout = QVBoxLayout(self)
-        row = QHBoxLayout()
-        layout.addLayout(row)
-        for text,color in [(f'{index+1:02}   扣合剖面   ·   {pair.kind}','#183c67'),('■  公扣','#165997'),('■  母扣','#11624c')]:
-            label = QLabel(text)
-            label.setStyleSheet(f'color:{color};font-size:16px;font-weight:bold;padding:8px')
-            row.addWidget(label)
-        row.addStretch()
-        back = QPushButton('返回装配体')
-        back.clicked.connect(self.accept)
-        row.addWidget(back)
-        self.canvas = SectionCanvas()
-        self.canvas.pair = pair
-        layout.addWidget(self.canvas,1)
-        def build():
-            try:
-                self.canvas.loops = profiles(parts,pair)
-            except (ValueError,RuntimeError) as exc:
-                self.canvas.status = f'剖切失败 · {exc}'
-            self.canvas.update()
-        QTimer.singleShot(50,self,build)
+    def restore(self):
+        v = self.v
+        v.snap_detail = False
+        for label in self.labels:
+            label.dispose()
+        for actor in self.actors:
+            v.context.Remove(actor,False)
+        for actor in self.visible:
+            if actor in v.actors.values():
+                v.context.Display(actor,1,v._selection_number(),False)
+        v.view.SetCamera(self.camera)
+        v.camera_moved.emit()
+        v.view.Redraw()
