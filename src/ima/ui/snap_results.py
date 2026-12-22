@@ -69,6 +69,27 @@ class SnapResults(QWidget):
         self.hint = QLabel()
         self.hint.setTextFormat(Qt.PlainText)
         self.hint.setWordWrap(True)
+        from PySide6.QtWidgets import QSlider
+        self.ghost = QWidget()
+        controls = QHBoxLayout(self.ghost)
+        controls.setContentsMargins(6, 0, 6, 0)
+        controls.addWidget(QLabel('周围透明度'))
+        self.opacity = QSlider(Qt.Horizontal)
+        self.opacity.setRange(0, 100)
+        self.opacity.setValue(65)
+        self.opacity.setFixedWidth(155)
+        self.opacity.setAccessibleName('周围透明度')
+        controls.addWidget(self.opacity)
+        self.percent = QLabel('65%')
+        self.percent.setMinimumWidth(42)
+        controls.addWidget(self.percent)
+        self.width_info = QLabel()
+        controls.addWidget(self.width_info)
+        controls.addStretch()
+        self.opacity.valueChanged.connect(self.change_alpha)
+        self.ghost.hide()
+        self.sides = []
+        box.addWidget(self.ghost)
         box.addWidget(self.hint)
         from PySide6.QtWidgets import QSpinBox
         self.tools = QWidget()
@@ -134,6 +155,40 @@ class SnapResults(QWidget):
         else:
             self.hint.setText('未找到匹配的直边卡扣。请核对两件是否已扣合；圆角过渡、曲面扣或间隙较大的结构请剖切复核。')
 
+    def change_alpha(self, percent):
+        self.percent.setText(f'{percent}%')
+        if self.focus:
+            self.focus.transparency(percent)
+
+    def clear_sides(self):
+        for label in self.sides:
+            label.dispose()
+        self.sides.clear()
+
+    def widths(self, pair):
+        from ima.cad.snap_width import width_section
+        self.clear_sides()
+        w = self.review.w
+        self.width_info.setText('中截面宽度待复核')
+        try:
+            result = width_section(w.document.geometries, pair)
+        except RuntimeError:
+            return
+        if result is None:
+            return
+        hook, seat, sides = result
+        self.width_info.setText(f'中截面   扣头 {hook:.4f} mm   /   窗口挡面 {seat:.4f} mm')
+        self.width_info.setToolTip('沿扣合量中点截取两挡面。左右按初始观察方向，侧余量不是全程最小间隙。')
+        for i, (gap, pos) in enumerate(sides):
+            label = Callout(w.viewport, tuple(pos), [], 0)
+            label.accent = '#087e71'
+            label.setStyleSheet(label.styleSheet().replace('#0672bf', label.accent))
+            title = ('左', '右')[i] + ('侧间隙' if gap >= 0 else '侧超出')
+            label.setText(f'{title}  {abs(gap):.4f} mm')
+            label.setToolTip(self.width_info.toolTip())
+            label.adjustSize()
+            self.sides.append(label)
+
     def activate(self, index):
         from .snap_focus import SnapFocus
         w = self.review.w
@@ -143,8 +198,10 @@ class SnapResults(QWidget):
             self.back(False)
         self.choice.setCurrentIndex(index)
         if not self.focus:
-            self.focus = SnapFocus(w.viewport)
+            self.focus = SnapFocus(w.viewport, self.opacity.value())
         self.overview.show()
+        self.ghost.show()
+        self.widths(self.pairs[index])
         self.focus.aim(self.pairs[index])
         self.focus_pair(index)
         self.hint.setText(f'蓝色公扣  /  绿色母扣    间隙 {self.pairs[index].gap:.4f} mm    拖动旋转 · 点空白返回总览    可拆性需复核'
@@ -183,12 +240,15 @@ class SnapResults(QWidget):
         self.tools.show()
         self.detail = SnapSection(self.review.w.viewport,pair,result,self.hint,self.detail)
         self.measure('清除')
+        self.schedule()
         self.cut.setText('返回装配体')
         self.cut.setToolTip('单击视口空白处也可返回原视角')
 
     def back(self,refresh=True):
         self.request_id += 1
         if self.focus:
+            self.clear_sides()
+            self.ghost.hide()
             self.focus.restore()
             self.focus = None
             self.overview.hide()
@@ -204,7 +264,10 @@ class SnapResults(QWidget):
                 self.focus_pair(self.choice.currentIndex())
 
     def schedule(self):
-        self.layout_timer.start()
+        if self.review.w.viewport.snap_detail:
+            self.layout_timer.start(120)
+        else:
+            self.layout_timer.start(180)
 
     def eventFilter(self,obj,event):
         from PySide6.QtCore import QEvent
@@ -226,7 +289,26 @@ class SnapResults(QWidget):
 
     def arrange(self):
         v = self.review.w.viewport
-        if self.detail or not self.labels or not v.view:
+        if not self.labels or not v.view:
+            return
+        if self.detail:
+            for i, label in enumerate(self.detail.labels):
+                label.place(i == 1, (-64, 64)[i])
+            if self.detail.meter.label:
+                self.detail.meter.label.place(False, 98)
+            return
+        if self.focus:
+            for i, label in enumerate(self.labels):
+                if i != self.choice.currentIndex():
+                    label.hide()
+                else:
+                    label.accent = '#0766bf'
+                    label.place(False, -140, .26)
+            if self.sides:
+                positions = [v.view.Convert(*l.anchor) for l in self.sides]
+                for i, label in enumerate(self.sides):
+                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 68, .16)
+            v.snap_leaders.update()
             return
         points = [v.view.Convert(*l.anchor) for l in self.labels]
         order = sorted(range(len(points)),key=lambda i:points[i][0])
@@ -240,7 +322,7 @@ class SnapResults(QWidget):
             shown = side[first:first+rows]
             for i in side:
                 l = self.labels[i]
-                if i not in shown or ((self.focus or v.width()<590) and active!=i):
+                if i not in shown or (v.width()<590 and active!=i):
                     l.hide()
                     l.remove_line()
                     continue
@@ -250,8 +332,6 @@ class SnapResults(QWidget):
                 l.setStyleSheet(f'background:white;color:{color};border:2px solid {color};border-radius:6px;padding:6px;font:bold 13px "Microsoft YaHei UI";')
                 l.adjustSize()
                 y = top + (v.height()-top-24)* (shown.index(i)+.5)/len(shown)
-                if self.focus:
-                    y, right = v.height()*.31, False
                 l.move(v.width()-l.width()-22 if right else 12,int(y-l.height()/2))
                 l.show()
                 l.sync(False)

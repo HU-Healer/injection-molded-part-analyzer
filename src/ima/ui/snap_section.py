@@ -30,6 +30,7 @@ class SnapSection:
         shapes,x,y,z,r = result
         v = self.v
         v.snap_detail = True
+        v.snap_pivot = pair.anchor
         v.clear_overlays()
         v.context.ClearDetected(False)
         for actor in self.visible:

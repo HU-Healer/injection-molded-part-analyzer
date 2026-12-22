@@ -531,7 +531,22 @@ class CadViewport(QWidget):
                 self._navigation_press = 'scene'
                 return
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:
-            self.view.StartRotation(*self._press)
+            if not self.snap_detail:
+                self.view.StartRotation(*self._press)
+
+    def _orbit_snap(self, x, y):
+        # OCCT's default trackball uses the whole scene's gravity point.
+        # Rotate eye, target and up about the actual mating point instead.
+        from OCP.gp import gp_Ax1
+        cam = self.view.Camera()
+        step = .003 / self.devicePixelRatioF()
+        pivot = gp_Pnt(*self.snap_pivot)
+        for delta, axis in ((self._last[0]-x, cam.Up()),
+                            (self._last[1]-y, cam.Direction().Crossed(cam.Up()))):
+            turn = gp_Trsf()
+            turn.SetRotation(gp_Ax1(pivot, axis), delta*step)
+            cam.Transform(turn)
+        self.view.ZFitAll()
 
     def _navigate(self, operation, *args):
         previous = self.view.SetImmediateUpdate(False)
@@ -558,7 +573,7 @@ class CadViewport(QWidget):
                 self._navigate(self.view.Pan, x - self._last[0], self._last[1] - y)
             elif event.buttons() & Qt.LeftButton and self._dragged:
                 self.navigation_epoch += 1
-                self._navigate(self.view.Rotation, x, y)
+                self._navigate(self._orbit_snap if self.snap_detail else self.view.Rotation, x, y)
             self._last = x, y
         else:
             if not self.selection_enabled and not self.tool_selection:
