@@ -119,6 +119,7 @@ def main():
         result["heartbeat_ms"] = {name: {"ticks": len(values), "max": round(max(values), 3), "p95": round(sorted(values)[min(len(values)-1, int(len(values)*0.95))], 3)} for name, values in gaps.items()}
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         print(json.dumps(result, ensure_ascii=False), flush=True)
+        viewport.shutdown()
         app.quit()
 
     runner.succeeded.connect(received)

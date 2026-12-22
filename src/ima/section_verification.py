@@ -4,21 +4,28 @@ from PySide6.QtTest import QTest
 
 
 def verify_sections(w, capture, result):
+    import json
+    import os
+    from pathlib import Path
+    cases = json.loads(Path(os.environ['IMA_SECTION_QA']).read_text(encoding='utf-8'))
     v, tools = w.viewport, w.view_tools
+    def await_edges():
+        for _ in range(500):
+            if v.section_edges.actors:
+                return
+            QTest.qWait(30)
+        raise AssertionError('截面边超时')
     panel = tools.overlay
     QTest.mouseClick(panel.buttons['section'], Qt.LeftButton)
     v.scene.configure_section(normal=(0,1,0), fraction=.765, reversed=True, show_gizmo=False, show_plane=False)
     QTest.mouseClick(panel.buttons['measure'], Qt.LeftButton)
-    QTest.qWait(350)
+    await_edges()
     v.standard_view((0,1,0))
     y = v.scene.snapshot()['plane_origin'][1]
     result['plane'] = y
     assert v.section_edges.actors
     capture('overview')
-    for name, x, z, dx, dz, expected in [
-            ('wall', -39.09, 19, 2.2, 0, 2.2),
-            ('boss', -27.86, 35.2646, 1.4, 1.05, 1.75),
-            ('rib', -13.95, -38, 1, 0, 1)]:
+    for name, x, z, dx, dz, expected in cases:
         v.standard_view((0,1,0))
         v.view.SetScale(v.view.Scale()*3.6)
         v.view.SetAt(x,y,z)
@@ -44,6 +51,7 @@ def verify_sections(w, capture, result):
             assert not tools.pending and not tools.annotations.labels
         elif name == 'rib':
             v.scene.configure_section(fraction=.75)
+            await_edges()
             assert not tools.pending and not tools.annotations.labels and v.section_edges.actors
             v.scene.disable_section()
             assert not v.section_edges.actors

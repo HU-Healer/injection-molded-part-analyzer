@@ -296,9 +296,10 @@ class MeasurementToolController(QObject):
         if context is not None and epochs is not None:
             matches = (document is not None and source == getattr(context, '_ima_parent_source', source)
                 and len(epochs) == len(document.geometries)
-                and all(document.geometries.get(name) is geometry and root.IsEqual(geometry.shape)
+                and all((geometry := reference()) is not None
+                        and document.geometries.get(name) is geometry and root.IsEqual(geometry.shape)
                         and values is geometry._values_for(geometry.shape)
-                        for name, geometry, root, values in epochs))
+                        for name, reference, root, values in epochs))
             if not matches:
                 if context is not self.compute:
                     context.stop()
@@ -322,7 +323,7 @@ class MeasurementToolController(QObject):
             return
         context.setParent(self)
         if epochs is None:
-            context._ima_parent_epochs = tuple((name, geometry, self._compute_roots[name], self._compute_epochs[name])
+            context._ima_parent_epochs = tuple((name, weakref.ref(geometry), self._compute_roots[name], self._compute_epochs[name])
                                                for name, geometry in document.geometries.items())
             context._ima_parent_source = source
         self._compute_cache_owner = getattr(document, '_runtime_cache_owner',

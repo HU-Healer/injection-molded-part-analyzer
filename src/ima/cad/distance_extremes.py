@@ -1,5 +1,5 @@
 """Extrema on trimmed planar faces, straight segments and circular arcs."""
-from math import atan2, dist, pi
+from math import atan2, dist, pi, isfinite
 from itertools import product
 
 from OCP.BRep import BRep_Tool
@@ -81,7 +81,13 @@ def _piece(curve, lo, hi):
     ends = [curve.Value(u).Coord() for u in (lo, hi)]
     if curve.GetType() == GeomAbs_BSplineCurve:
         spline = curve.BSpline().Copy()
-        spline.Segment(lo, hi)
+        try:
+            spline.Segment(lo, hi)
+        except Exception as exc:
+            raise ValueError('无法截取样条曲线') from exc
+        if spline.IsRational() and any(not isfinite(w) or w <= 0 for w in
+                                      (spline.Weight(i) for i in range(1, spline.NbPoles()+1))):
+            raise ValueError('样条权重无效')
         hull = [spline.Pole(i).Coord() for i in range(1, spline.NbPoles()+1)]
     else:
         from math import cos
@@ -129,9 +135,11 @@ def _bounded_maximum(first, second):
         _, _, a, b = heappop(heap)
         def span(piece):
             return max(dist(piece[3][0], p) for p in piece[4])
-        split_first = span(a) >= span(b)
+        split_first = a[0] is not None and (b[0] is None or span(a) >= span(b))
         curve, lo, hi, _, _ = a if split_first else b
         mid = (lo+hi)/2
+        if curve is None or not lo < mid < hi:
+            raise ValueError('最远点未收敛')
         for child in (_piece(curve,lo,mid), _piece(curve,mid,hi)):
             consider(child,b) if split_first else consider(a,child)
     raise ValueError('最远点未收敛')

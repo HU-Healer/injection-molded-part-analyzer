@@ -48,7 +48,7 @@ def run_server(init_json_path) -> int:
     try:
         init_path = Path(init_json_path).resolve(strict=True)
         init = json.loads(init_path.read_text(encoding='utf-8'))
-        if (not isinstance(init, dict) or set(init) - {'preview_digest'} != {'job_id', 'manifest_path'}
+        if (not isinstance(init, dict) or set(init) - {'preview_digest', 'source_digest'} != {'job_id', 'manifest_path'}
                 or not isinstance(init['manifest_path'], str) or not init['manifest_path']):
             return 2
         job_id = _identifier(init['job_id'])
@@ -79,7 +79,11 @@ def run_server(init_json_path) -> int:
                 manifest = directory / manifest
             # Preview picks refer only to this session's identical decoded binary.
             digest = init.get('preview_digest')
-            document = load_display_cache(manifest, preview=digest is not None, expected_digest=digest)
+            if init.get('source_digest') is not None:
+                from ima.cad.measurement_source import reopen
+                document = reopen(manifest, init['source_digest'])
+            else:
+                document = load_display_cache(manifest, preview=digest is not None, expected_digest=digest)
             send('ready')
         except Exception as exception:
             error(exception)
@@ -100,4 +104,11 @@ def run_server(init_json_path) -> int:
                     send('result', request_id=request_id, choices=encode_choices(choices))
                 except Exception as exception:
                     error(exception, request_id)
+                finally:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass  # Keep the failed filename in seen until shutdown.
+                    else:
+                        seen.discard(path.name)
             time.sleep(.02)

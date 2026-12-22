@@ -6,6 +6,8 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QSplitter, QStackedWidget, QScrollArea, QToolBar, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox, QComboBox, QAbstractItemView
 
 from ima.application.service import ApplicationService
+from ima.ui.analysis_jobs import bind_measurements, start_analysis
+from ima.ui.widgets import safe_hint
 from ima.tasks.runner import TaskRunner
 from ima.tasks.import_controller import ImportController
 from ima.ui.import_progress import ImportProgressPanel
@@ -94,6 +96,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(toolbar)
         self.title_label = QLabel("  ◇  注塑零件分析工具    ", self)
         self.title_label.hide()
+        self.title_label.setTextFormat(Qt.PlainText)
         self.title_label.setObjectName("title")
         self.title_label.setMaximumWidth(440)
         self.import_button = self._tool_button(toolbar, "打开 STEP", self.import_dialog)
@@ -188,6 +191,7 @@ class MainWindow(QMainWindow):
         view_layout.addWidget(self.viewer_context_host)
         self.viewer_context_host.hide()
         self.selection_label = QLabel()
+        self.selection_label.setTextFormat(Qt.PlainText)
         self.selection_label.setObjectName("muted")
         self.selection_label.setTextFormat(Qt.PlainText)
         self.selection_label.setMinimumWidth(0)
@@ -207,6 +211,7 @@ class MainWindow(QMainWindow):
         view_layout.addWidget(self.viewport, 1)
         pick_row = QHBoxLayout()
         self.pick_label = QLabel('')
+        self.pick_label.setTextFormat(Qt.PlainText)
         self.pick_label.setObjectName("muted")
         self.pick_label.setWordWrap(True)
         self.pick_label.hide()
@@ -346,6 +351,7 @@ class MainWindow(QMainWindow):
             return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
 
     def set_document(self, document, prepared=False):
+        bind_measurements(document)
         self.review.reset(False)
         self.feature_overlay.elapsed.clear()
         previous = self.current_body_id
@@ -359,7 +365,7 @@ class MainWindow(QMainWindow):
         self.select_body(previous if previous in ids else document.project.bodies[0].id)
         self._refresh_issues()
         self.title_label.setText("  ◇  注塑零件分析工具    " + document.project.source_name + "    ")
-        self.title_label.setToolTip(document.project.source_name)
+        self.title_label.setToolTip(safe_hint(document.project.source_name))
         self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版 · {document.project.source_name}")
         self._update_analyze_label()
         self.dirty = self.pending_action not in ("open", "import")
@@ -370,7 +376,7 @@ class MainWindow(QMainWindow):
         self.pending_action = self.pending_path = None
         self._refresh_preview()
         self.statusBar().clearMessage()
-        self.statusBar().setToolTip('\n'.join(document.project.diagnostics))
+        self.statusBar().setToolTip(safe_hint('\n'.join(document.project.diagnostics)))
         if document.project.diagnostics and not document.project.diagnostics[0].startswith("尺寸基准："):
             self.statusBar().showMessage(document.project.diagnostics[0], 8000)
 
@@ -401,7 +407,7 @@ class MainWindow(QMainWindow):
         dims = " × ".join(f"{d:.2f}" for d in body.dimensions)
         size = f"    外形约 {dims} mm" if dims else ""
         self.selection_label.setText(f"   {KIND[body.kind]}{size}    {body.name}")
-        self.selection_label.setToolTip(f'{body.name}\n外形尺寸按装配坐标 X、Y、Z 方向计算')
+        self.selection_label.setToolTip(safe_hint(f'{body.name}\n外形尺寸按装配坐标 X、Y、Z 方向计算'))
 
     def select_feature(self, body_id, feature_id):
         self.select_body(body_id)
@@ -478,7 +484,7 @@ class MainWindow(QMainWindow):
                 self.issue_table.insertRow(row)
                 for column, value in enumerate([STATUS.get(finding.status, finding.status), body.name + (" / " + finding.feature_id.rsplit("/", 1)[-1] if finding.feature_id else ""), finding.title, finding.measured, finding.suggestion]):
                     item = QTableWidgetItem(value)
-                    item.setToolTip(value)
+                    item.setToolTip(safe_hint(value))
                     item.setData(Qt.UserRole, finding)
                     self.issue_table.setItem(row, column, item)
         stale = sum(b.stale for b in self.document.project.bodies)
@@ -706,6 +712,12 @@ class MainWindow(QMainWindow):
             return
         path, _ = QFileDialog.getSaveFileName(self, "保存项目（内含原 STEP）", self.project_path or self.document.project.source_name + ".ima-project", "分析项目 (*.ima-project)")
         if path:
+            from ima.storage.project import project_target
+            target = project_target(path)
+            if target != Path(path) and target.exists():
+                if QMessageBox.question(self, "确认覆盖", f"文件 {target.name} 已存在，确认覆盖？",
+                                        QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                    return
             self._save_to(path)
 
     def _save_to(self, path):
@@ -751,9 +763,7 @@ class MainWindow(QMainWindow):
             self.end_pick()
             self.view_tools.before_engineering_pick()
             self._analysis_start = time.perf_counter()
-            doc = self.document
-            analyze = self.service.analyze_preview if doc.preview_only else self.service.analyze
-            self.runner.start(lambda cancel, progress: analyze(doc, ids, cancel, progress))
+            start_analysis(self, ids)
             self.workspace.set_issues_visible(False)
 
     def _analysis_ready(self, document):
@@ -828,7 +838,7 @@ class MainWindow(QMainWindow):
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage(text)
         if not self.automated:
-            QMessageBox.warning(self, "操作未完成", text)
+            QMessageBox.warning(self, "操作未完成", safe_hint(text))
 
     def closeEvent(self, event):
         if self.runner.busy or self.importer.busy:

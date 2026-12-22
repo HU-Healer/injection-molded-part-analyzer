@@ -3,6 +3,8 @@ from typing import Any
 import hashlib
 import io
 import math
+from threading import RLock
+from functools import wraps
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
@@ -56,13 +58,45 @@ def center(shape):
     return props.CentreOfMass()
 
 
+class EdgeKey:
+    """Topology identity ignores orientation, but includes instance location."""
+    __slots__ = ('edge',)
+
+    def __init__(self, edge):
+        self.edge = edge
+
+    def __hash__(self):
+        return hash(self.edge)
+
+    def __eq__(self, other):
+        return isinstance(other, EdgeKey) and self.edge.IsSame(other.edge)
+
+
+def _locked(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return guarded
+
+
 @dataclass
 class BodyGeometry:
     shape: Any
     faces: list
     _exact_root: Any = field(default=None, init=False, repr=False, compare=False)
     _exact_cache: list = field(default_factory=list, init=False, repr=False, compare=False)
+    _lock: Any = field(default_factory=RLock, init=False, repr=False, compare=False)
 
+    def detached(self):
+        """Copy geometry before dispatch, preserving the document's face IDs."""
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+        operation = BRepBuilderAPI_Copy(self.shape, True, True)
+        copied = [TopoDS.Face_s(operation.ModifiedShape(face).Oriented(face.Orientation()))
+                  for face in self.faces]
+        return BodyGeometry(operation.Shape(), copied)
+
+    @_locked
     def invalidate_exact_properties(self):
         """Call after an in-place edit to shared native topology/geometry.
 
@@ -73,6 +107,7 @@ class BodyGeometry:
         self._exact_root = None
         self._exact_cache.clear()
 
+    @_locked
     def _values_for(self, shape):
         if self._exact_root is None or not self._exact_root.IsEqual(self.shape):
             self._exact_root = self.shape.Located(self.shape.Location())
@@ -86,6 +121,7 @@ class BodyGeometry:
         self._exact_cache.append((shape.Located(shape.Location()), values))
         return values
 
+    @_locked
     def seed_exact_properties(self, *, area_mm2, volume_mm3=None):
         """Seed only from source CAD integration or a validated worker cache.
 
@@ -109,6 +145,7 @@ class BodyGeometry:
         if exact_volume is not None:
             values["volume"] = exact_volume
 
+    @_locked
     def seed_exact_bounds(self, values):
         """Seed native decoded bounds only after strict transport validation.
 
@@ -128,12 +165,14 @@ class BodyGeometry:
             raise ValueError("原始 CAD 包围盒不是有效的有限有序范围")
         self._values_for(self.shape)["bounds"] = checked
 
+    @_locked
     def exact_bounds(self):
         values = self._values_for(self.shape)
         if "bounds" not in values:
             self.seed_exact_bounds(bounds(self.shape))
         return values["bounds"]
 
+    @_locked
     def exact_area(self, shape=None):
         shape = self.shape if shape is None else shape
         values = self._values_for(shape)
@@ -144,6 +183,7 @@ class BodyGeometry:
             values["area"] = value
         return values["area"]
 
+    @_locked
     def exact_volume(self):
         values = self._values_for(self.shape)
         if "volume" not in values:
@@ -155,6 +195,7 @@ class BodyGeometry:
             values["volume"] = value
         return values["volume"]
 
+    @_locked
     def exact_length(self, edge):
         values = self._values_for(edge)
         if "length" not in values:

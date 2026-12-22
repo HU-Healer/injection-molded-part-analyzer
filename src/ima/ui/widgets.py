@@ -8,6 +8,10 @@ KIND = {"solid": "实体 Solid", "surface": "曲面 Surface", "boss": "BOSS 柱"
 KIND.update(lip="正止口", groove="反止口", other="其他")
 
 
+def safe_hint(text):
+    return '<qt>' + escape(text).replace('\n', '<br>') + '</qt>' if '<' in text else text
+
+
 def number(text, label, optional=True):
     if not str(text).strip() and optional:
         return None
@@ -45,6 +49,7 @@ class Panel(QWidget):
         self.outer = QVBoxLayout(self)
         self.outer.setContentsMargins(16, 12, 16, 12)
         self.heading = QLabel("请导入 STEP 并选择对象")
+        self.heading.setTextFormat(Qt.PlainText)
         self.heading.setObjectName("panelHeading")
         self.heading.setWordWrap(True)
         self.outer.addWidget(self.heading)
@@ -69,6 +74,7 @@ class Panel(QWidget):
 
     def note(self, text):
         label = QLabel(text)
+        label.setTextFormat(Qt.PlainText)
         label.setWordWrap(True)
         label.setObjectName("muted")
         self.outer.addWidget(label)

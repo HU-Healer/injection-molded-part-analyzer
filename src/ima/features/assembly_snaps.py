@@ -7,7 +7,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Line, GeomAbs_Plane
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_REVERSED
 from OCP.TopoDS import TopoDS
-from ima.cad.topology import explore
+from ima.cad.topology import EdgeKey, explore
 from ima.geometry.thickness import AnalysisCancelled
 
 
@@ -64,7 +64,7 @@ def _plates(geometry, cancel):
             continue
         plate = Plate(i, normal, np.array([p for _, a, b in edges for p in (a,b)]), edges)
         for edge, _, _ in edges:
-            adjacent.setdefault(hash(edge), []).append(plate)
+            adjacent.setdefault(EdgeKey(edge), []).append(plate)
         if len(edges) == 4 and len(explore(face, TopAbs_EDGE)) == 4:
             u = edges[0][2] - edges[0][1]
             u /= np.linalg.norm(u)
@@ -78,8 +78,11 @@ def _hooks(plates, adjacent):
         for edge, a, b in lock.edges:
             width = (b-a)/np.linalg.norm(b-a)
             across = lock.points.mean(axis=0) - (a+b)/2
-            across /= np.linalg.norm(across)
-            for arm in adjacent[hash(edge)]:
+            length = np.linalg.norm(across)
+            if not np.isfinite(length) or length < 1e-7:
+                continue
+            across /= length
+            for arm in adjacent[EdgeKey(edge)]:
                 if arm is lock or arm.normal @ across < .5:
                     continue
                 # Re-entrant root: arm extends towards the locking normal.
@@ -88,7 +91,7 @@ def _hooks(plates, adjacent):
                 for opp, p, q in lock.edges:
                     if (p-a) @ across < 1e-5 or (q-a) @ across < 1e-5:
                         continue
-                    tip = [f for f in adjacent[hash(opp)] if f is not lock]
+                    tip = [f for f in adjacent[EdgeKey(opp)] if f is not lock]
                     if not tip:
                         continue
                     ramp = tip[0]
@@ -97,7 +100,7 @@ def _hooks(plates, adjacent):
                         far = next((e for e,x,y in ramp.edges if not e.IsSame(opp) and abs((x-y) @ width) > 1e-5), None)
                         if far is None:
                             continue
-                        ramp = next((f for f in adjacent[hash(far)] if f is not tip[0]), None)
+                        ramp = next((f for f in adjacent[EdgeKey(far)] if f is not tip[0]), None)
                         if ramp is None:
                             continue
                     if not .02 < ramp.normal @ arm.normal < .99999 or ramp.normal @ lock.normal >= -.01:

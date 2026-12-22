@@ -3,7 +3,7 @@ from ima.features.assembly_snaps import inspect_snaps
 from ima.ui.snap_trial import SnapTrial
 from ima.ui.view_tools.callout import Callout
 from ima.ui.snap_section import SnapSection
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Qt
 
 
 def start(window):
@@ -19,6 +19,11 @@ def start(window):
         return
     window.end_pick()
     window.view_tools.before_engineering_pick()
+    try:
+        parts = {key: geometry.detached() for key, geometry in parts.items()}
+    except Exception as exc:
+        window.show_error(f'无法准备卡扣检查：{exc}')
+        return
     window.runner.start(lambda cancel, progress: ('snaps', inspect_snaps(parts, cancel, progress)))
 
 
@@ -57,6 +62,7 @@ class SnapResults(QWidget):
         close.clicked.connect(lambda: review.reset())
         line.addWidget(close)
         self.hint = QLabel()
+        self.hint.setTextFormat(Qt.PlainText)
         self.hint.setWordWrap(True)
         box.addWidget(self.hint)
         from PySide6.QtWidgets import QSpinBox
@@ -132,7 +138,11 @@ class SnapResults(QWidget):
             scale = self.scale.value()
             self.request_id += 1
             request = self.request_id
-            parts = w.document.geometries
+            try:
+                parts = {key: w.document.geometries[key].detached() for key in (pair.hook, pair.seat)}
+            except Exception as exc:
+                w.show_error(f'无法准备剖切：{exc}')
+                return
             def build(cancel,progress):
                 progress('正在剖切公母扣…')
                 return 'snap_section',pair,local_solids(parts,pair,scale),request,scale

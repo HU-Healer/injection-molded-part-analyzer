@@ -58,6 +58,7 @@ class _Win32:
         self.kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         signatures = {
             "CreateJobObjectW": ([ctypes.c_void_p, wintypes.LPCWSTR], wintypes.HANDLE),
+            "AssignProcessToJobObject": ([wintypes.HANDLE, wintypes.HANDLE], wintypes.BOOL),
             "SetInformationJobObject": ([wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD], wintypes.BOOL),
             "InitializeProcThreadAttributeList": ([ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_size_t)], wintypes.BOOL),
             "UpdateProcThreadAttribute": ([ctypes.c_void_p, wintypes.DWORD, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_void_p], wintypes.BOOL),
@@ -76,31 +77,35 @@ class _Win32:
     def create_job(self):
         job = self.kernel.CreateJobObjectW(None, None)
         if not job:
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         limits = _ExtendedLimits()
         limits.basic.flags = 0x00002000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         if not self.kernel.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):
-            error = ctypes.WinError()
+            error = ctypes.WinError(ctypes.get_last_error())
             self.close(job)
             raise error
         return job
+
+    def assign_worker(self, job, process_handle):
+        if not self.kernel.AssignProcessToJobObject(job, process_handle):
+            raise ctypes.WinError(ctypes.get_last_error())
 
     def create_process(self, command, cwd, job):
         size = ctypes.c_size_t()
         self.kernel.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(size))
         if not size.value:
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         storage = ctypes.create_string_buffer(size.value)
         attributes = ctypes.cast(storage, ctypes.c_void_p)
         if not self.kernel.InitializeProcThreadAttributeList(attributes, 1, 0, ctypes.byref(size)):
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         jobs = (wintypes.HANDLE * 1)(job)
         try:
             # Job assignment is part of CreateProcess, not a later race-prone
             # AssignProcessToJobObject call. Handles are never inherited.
             if not self.kernel.UpdateProcThreadAttribute(attributes, 0, 0x0002000D,
                     ctypes.cast(jobs, ctypes.c_void_p), ctypes.sizeof(jobs), None, None):
-                raise ctypes.WinError()
+                raise ctypes.WinError(ctypes.get_last_error())
             startup = _StartupInfoEx()
             startup.startup.cb = ctypes.sizeof(startup)
             startup.attributes = attributes
@@ -109,7 +114,7 @@ class _Win32:
             flags = 0x00080000 | 0x08000000  # EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW
             if not self.kernel.CreateProcessW(command[0], command_line, None, None, False,
                     flags, None, cwd, ctypes.byref(startup), ctypes.byref(information)):
-                raise ctypes.WinError()
+                raise ctypes.WinError(ctypes.get_last_error())
             self.close(information.thread)
             return information.process, information.pid
         finally:
@@ -126,10 +131,10 @@ class _Win32:
         if status == 0x00000102:  # WAIT_TIMEOUT
             return None
         if status != 0:
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         code = wintypes.DWORD()
         if not self.kernel.GetExitCodeProcess(process, ctypes.byref(code)):
-            raise ctypes.WinError()
+            raise ctypes.WinError(ctypes.get_last_error())
         return code.value
 
 

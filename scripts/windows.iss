@@ -1,4 +1,4 @@
-﻿#define Ver "0.3.12-preview"
+﻿#define Ver "0.3.13-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
 [Setup]
@@ -9,8 +9,9 @@ DefaultDirName={localappdata}\Programs\{#Product}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 ShowLanguageDialog=no
-AppVerName={#Product} 0.3.12 预览版
+AppVerName={#Product} 0.3.13 预览版
 PrivilegesRequired=lowest
+CloseApplications=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -24,6 +25,7 @@ SolidCompression=yes
 [Files]
 Source: "{#Package}\{#Product}.exe"; DestDir: "{app}"
 Source: "{#Package}\使用说明.md"; DestDir: "{app}"
+Source: "{#Package}\build.json"; DestDir: "{app}"
 Source: "{#Package}\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs
 Source: "{#Package}\workbench\*"; DestDir: "{app}\workbench"; Flags: recursesubdirs createallsubdirs
 [Icons]

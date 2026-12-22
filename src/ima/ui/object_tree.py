@@ -41,7 +41,8 @@ class ObjectTree(QTreeWidget):
                     parent = groups[key]
                 item = QTreeWidgetItem(parent, [body.name])
                 item.setData(0, Qt.UserRole, (body.id, ""))
-                item.setToolTip(0, f"{KIND[body.kind]}\n{body.instance_path}\n{body.id}")
+                from ima.ui.widgets import safe_hint
+                item.setToolTip(0, safe_hint(f"{KIND[body.kind]}\n{body.instance_path}\n{body.id}"))
                 item.setCheckState(1, Qt.Checked if body.visible else Qt.Unchecked)
                 item.setCheckState(2, Qt.Checked if body.included else Qt.Unchecked)
                 self.body_items[body.id] = item

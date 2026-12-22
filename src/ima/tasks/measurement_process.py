@@ -27,6 +27,7 @@ class MeasurementProcess(QObject):
         self.poll.timeout.connect(self._read_events)
         self.manifest = None
         self.preview_digest = None
+        self.source_digest = None
         self._folder = None
         self._pending = None
         self._sent = False
@@ -52,7 +53,8 @@ class MeasurementProcess(QObject):
         self._offset, self._buffer = 0, b''
         init = self.directory / 'init.json'
         init.write_text(json.dumps({'job_id': self.job_id, 'manifest_path': str(self.manifest),
-                                    'preview_digest': self.preview_digest},
+                                    'preview_digest': self.preview_digest,
+                                    'source_digest': self.source_digest},
                                    ensure_ascii=False), encoding='utf-8')
         if getattr(sys, 'frozen', False):
             arguments = ['--measurement-server', str(init)]

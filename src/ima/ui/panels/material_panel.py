@@ -1,5 +1,5 @@
 import json
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
                                QListWidget, QLineEdit, QTabWidget, QScrollArea)
 from ima.ui.widgets import Panel, number, set_text, select_combo
@@ -76,6 +76,7 @@ class MaterialLibrary(QDialog):
         self.tabs.addTab(scroll, '添加材料')
         layout.addWidget(self.tabs)
         self.error = QLabel()
+        self.error.setTextFormat(Qt.PlainText)
         self.error.setWordWrap(True)
         layout.addWidget(self.error)
         line = QHBoxLayout()
