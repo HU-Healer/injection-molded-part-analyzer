@@ -2,7 +2,11 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 当前交付 · 0.3.8-preview
+## 当前交付 · 0.3.9-preview
+
+用户要求把临时测量集成进卡扣检查，并纠正角落漏检。旧版整体有效性过滤导致装配体无法配对，临时人工选面漏掉斜向反装扣。现仅卡扣初筛允许整体异常时核验局部面，保留警告。snap_windows.py 双向找平头、分段斜面和相邻圆柱过渡，做挡面求交和中截面测量。snap_results.py 复用测量引线。真实双壳 STEP 通过工作台导入并点击按钮，原 9 处和漏掉的角落均出现，10 处均提示疑似死扣。截图只在本机 artifacts/assembly39-0.png 和 assembly39-1.png。124 项通过，独立查看器 1 项默认跳过。下一步验证不同装配轴、真实活扣、复杂曲面和误报，当前不能推断实际拆卸力。
+
+## 历史交付 · 0.3.8-preview
 
 - 用户反馈安装页英文。改为 Inno Setup 全量简体中文语言并跳过无用开始菜单页，核对目录、准备和退出页，未覆盖用户已装版本。来源为 jrsoftware/issrc 的 Files/Languages/ChineseSimplified.isl，保留译者说明。
 - 柱位显示卡扣源于手动改类。禁用候选直接改为卡扣，手动选面仍可标注。工具栏“卡扣检查”按原装配位置配对独立实体的直边钩和矩形台阶，显示扣合量、宽度、间隙、角度及疑似死扣/活扣。阈值见 [说明](docs/11-使用说明.md)，不代表实际可拆。合成双实体 STEP 通过。待用户提供已扣合公母壳体，复核圆角、非平行面、多个扣、漏检和误报。

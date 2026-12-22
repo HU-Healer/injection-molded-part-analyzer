@@ -1,6 +1,8 @@
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QComboBox, QHBoxLayout, QVBoxLayout
 from ima.features.assembly_snaps import inspect_snaps
 from ima.ui.snap_trial import SnapTrial
+from ima.ui.view_tools.callout import Callout
+from PySide6.QtCore import QTimer
 
 
 def start(window):
@@ -8,10 +10,10 @@ def start(window):
     if not doc:
         return
     parts = {b.id: doc.geometries[b.id] for b in doc.project.bodies
-             if b.kind == 'solid' and b.valid and b.included}
+             if b.kind == 'solid' and b.included}
     window.review.reset()
     if len(parts) < 2:
-        window.statusBar().showMessage('请导入已扣合的装配 STEP，至少纳入两个独立有效实体。单件无法测量扣合量。', 9000)
+        window.statusBar().showMessage('请纳入两个独立实体。单件无法测量扣合量。', 9000)
         SnapTrial(window).exec()
         return
     window.end_pick()
@@ -23,6 +25,9 @@ class SnapResults(QWidget):
     def __init__(self, review):
         super().__init__()
         self.review = review
+        self.labels = []
+        self.layout_timer = QTimer(self,interval=180,singleShot=True)
+        self.layout_timer.timeout.connect(self.arrange)
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         line = QHBoxLayout()
@@ -66,8 +71,68 @@ class SnapResults(QWidget):
             item.setVisible(bool(pairs))
         if pairs:
             self.focus_pair(0)
+            v = self.review.w.viewport
+            if v.view:
+                for i,p in enumerate(pairs):
+                    label = Callout(v,p.anchor,[],0)
+                    label.setText(f'{i+1:02}   {p.kind}    ·    mm\n扣合量  {p.depth:.4f}     宽度  {p.width:.4f}')
+                    label.setToolTip('双击选择此扣位，拖动调整标注位置')
+                    label.mouseDoubleClickEvent = lambda event,j=i: self.choice.setCurrentIndex(j)
+                    self.labels.append(label)
+                v.camera_moved.connect(self.schedule)
+                v.installEventFilter(self)
+                self.arrange()
+                self.schedule()
         else:
             self.hint.setText('未找到匹配的直边卡扣。请核对两件是否已扣合；圆角过渡、曲面扣或间隙较大的结构请剖切复核。')
+
+    def schedule(self):
+        self.layout_timer.start()
+
+    def eventFilter(self,obj,event):
+        from PySide6.QtCore import QEvent
+        if event.type() == QEvent.Resize:
+            self.schedule()
+        return False
+
+    def clear_labels(self):
+        self.layout_timer.stop()
+        if self.labels:
+            v = self.review.w.viewport
+            v.camera_moved.disconnect(self.schedule)
+            v.removeEventFilter(self)
+            for label in self.labels:
+                label.dispose()
+            self.labels.clear()
+
+    def arrange(self):
+        v = self.review.w.viewport
+        if not self.labels or not v.view:
+            return
+        points = [v.view.Convert(*l.anchor) for l in self.labels]
+        order = sorted(range(len(points)),key=lambda i:points[i][0])
+        half = (len(order)+1)//2
+        for right,side in enumerate((order[:half],order[half:])):
+            side.sort(key=lambda i:points[i][1])
+            top = 86 if right else 8
+            rows = max(1,(v.height()-top-24)//60)
+            active = self.choice.currentIndex()
+            first = max(0,min(len(side)-rows,side.index(active)-rows//2)) if active in side else 0
+            shown = side[first:first+rows]
+            for i in side:
+                l = self.labels[i]
+                if i not in shown or (v.width()<590 and active!=i):
+                    l.hide()
+                    l.remove_line()
+                    continue
+                color = '#0766bf' if i==active else '#11746e'
+                l.setStyleSheet(f'background:white;color:{color};border:2px solid {color};border-radius:6px;padding:6px;font:bold 13px "Microsoft YaHei UI";')
+                l.adjustSize()
+                y = top + (v.height()-top-24)* (shown.index(i)+.5)/len(shown)
+                l.move(v.width()-l.width()-22 if right else 12,int(y-l.height()/2))
+                l.show()
+                l.sync(False)
+        v.view.Redraw()
 
     def focus_pair(self, index):
         if index < 0:
@@ -83,4 +148,6 @@ class SnapResults(QWidget):
         self.values[2].setText(f'退扣角  {p.angle:.2f}°')
         self.values[2].setToolTip('相对直挡面的角度。直挡或反斜提示死扣，退扣斜面达到 10° 提示活扣，其余待确认。仅作形状初筛。')
         self.hint.setText(f'蓝色公扣 · {self.names[p.hook].name}   /   绿色母扣 · {self.names[p.seat].name}'
-                          f'    面间隙 {p.gap:.4f} mm    可拆性还需核对材料、摩擦和退让空间。')
+                          f'    面间隙 {p.gap:.4f} mm    可拆性还需核对材料、摩擦和退让空间。'
+                          + ('  实体校验异常，仅复核局部挡面。' if any(not self.names[k].valid for k in (p.hook,p.seat)) else ''))
+        self.arrange()

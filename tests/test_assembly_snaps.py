@@ -41,6 +41,22 @@ def test_unpaired():
     assert not inspect_snaps(pair(gap=-.1))
 
 
+def test_rotated_window_with_taper_and_reverse_order():
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Trsf
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    transform = gp_Trsf()
+    transform.SetRotation(gp_Ax1(gp_Pnt(),gp_Dir(1,0,0)),.58)
+    parts = {}
+    for key, geo in [('window',prism([(1,2),(4,2),(3.9,4.9),(1,4.9)],1,4)),
+                     ('hook',pair(land=.3)['a'])]:
+        shape = BRepBuilderAPI_Transform(geo.shape,transform,True).Shape()
+        parts[key] = BodyGeometry(shape,faces(shape))
+    p, = inspect_snaps(parts)
+    assert p.hook == 'hook' and p.kind == '疑似死扣'
+    assert (p.depth,p.width,p.gap) == pytest.approx((1,4,.1))
+    assert p.anchor == pytest.approx(gp_Pnt(1.5,3,4.95).Transformed(transform).Coord())
+
+
 def test_step_pair_in_window(qt_app, tmp_path):
     from tests.cad_fixtures import compound, write_step
     from ima.cad.step_reader import read_step

@@ -128,6 +128,8 @@ class ReviewTools(QWidget):
 
     def reset(self, restore=True):
         if self.mode:
+            if self.mode == 'snaps':
+                self.snaps.clear_labels()
             self.picking_edge = False
             self.w.selection_combo.show()
             self.edge_button.setChecked(False)
