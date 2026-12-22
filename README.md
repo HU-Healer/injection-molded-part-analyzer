@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.15 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.15-preview/InjectionPartAnalyzer-0.3.15-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.16 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.16-preview/InjectionPartAnalyzer-0.3.16-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
@@ -43,6 +43,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.16](src/ima/ui/snap_focus.py) | 单击卡扣高亮公母扣，周围半透明。[曲线引线](src/ima/ui/snap_callout.py)跟随模型，剖面单独打开。 |
 | [0.3.15](src/ima/application/parallel_check.py) | 单实体首次结构检查时在独立进程转换 STEP，分开识别筋位和柱位，合并结果重绘。 |
 | [0.3.14](第三方许可说明.md) | 启动页随屏幕缩放，减少结构检查重复计算和视口重绘。商用分发仍需核对库源码和授权。 |
 | [0.3.13](src/ima/ui/analysis_jobs.py) | 隔离后台分析，改进剖切和测量，保存时保留版本号。分析后首次精确测量请保留原 STEP。 |

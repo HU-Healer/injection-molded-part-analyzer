@@ -5,7 +5,7 @@ from OCP.Graphic3d import Graphic3d_ZLayerId_Topmost
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.gp import gp_Pnt
 from ima.cad.snap_meter import contours, measure
-from .view_tools.callout import Callout
+from .snap_callout import Callout
 
 
 class SectionMeter:
@@ -86,6 +86,7 @@ class SectionMeter:
                 self.mark(BRepBuilderAPI_MakeEdge(gp_Pnt(*a),gp_Pnt(*b)).Edge())
             self.label = Callout(self.v,tuple(anchor),[],0)
             self.label.setText(text)
+            self.label.accent = '#dc3260'
             self.label.setStyleSheet('background:white;color:#a31346;border:2px solid #dc3260;border-radius:6px;padding:8px;font:bold 15px "Microsoft YaHei UI";')
             self.label.adjustSize()
             self.label.move(32,int(self.v.height()*.69))

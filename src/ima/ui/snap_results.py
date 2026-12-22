@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QComboBox, QHBoxLayout, QVBoxLayout
 from ima.features.assembly_snaps import inspect_snaps
 from ima.ui.snap_trial import SnapTrial
-from ima.ui.view_tools.callout import Callout
+from ima.ui.snap_callout import Callout
 from ima.ui.snap_section import SnapSection
 from PySide6.QtCore import QTimer, Qt
 
@@ -33,6 +33,7 @@ class SnapResults(QWidget):
         self.review = review
         self.labels = []
         self.detail = None
+        self.focus = None
         self.request_id = 0
         self.layout_timer = QTimer(self,interval=180,singleShot=True)
         self.layout_timer.timeout.connect(self.arrange)
@@ -42,11 +43,15 @@ class SnapResults(QWidget):
         box.addLayout(line)
         self.choice = QComboBox()
         self.choice.setMinimumWidth(160)
-        self.choice.currentIndexChanged.connect(self.focus_pair)
+        self.choice.activated.connect(self.activate)
         line.addWidget(self.choice)
         self.cut = QPushButton('查看剖面')
         self.cut.clicked.connect(lambda: self.back() if self.detail else self.section(self.choice.currentIndex()))
         line.addWidget(self.cut)
+        self.overview = QPushButton('返回总览')
+        self.overview.clicked.connect(lambda: self.back())
+        self.overview.hide()
+        line.addWidget(self.overview)
         self.values = []
         for bg, fg in [('dbeefe','115da2'), ('d6f6eb','036551'), ('fff0d6','874900')]:
             value = QLabel()
@@ -118,8 +123,8 @@ class SnapResults(QWidget):
                 for i,p in enumerate(pairs):
                     label = Callout(v,p.anchor,[],0)
                     label.setText(f'{i+1:02}   {p.kind}    ·    mm\n扣合量  {p.depth:.4f}     宽度  {p.width:.4f}')
-                    label.setToolTip('单击查看剖面，拖动调整位置')
-                    label.on_click = lambda j=i: self.section(j)
+                    label.setToolTip('单击高亮公母扣，周围半透明，拖动调整位置')
+                    label.on_click = lambda j=i: self.activate(j)
                     self.labels.append(label)
                 v.camera_moved.connect(self.schedule)
                 v.section_blank.connect(self.back)
@@ -128,6 +133,22 @@ class SnapResults(QWidget):
                 self.schedule()
         else:
             self.hint.setText('未找到匹配的直边卡扣。请核对两件是否已扣合；圆角过渡、曲面扣或间隙较大的结构请剖切复核。')
+
+    def activate(self, index):
+        from .snap_focus import SnapFocus
+        w = self.review.w
+        if index < 0 or w.runner.busy or not self.labels:
+            return
+        if self.detail:
+            self.back(False)
+        self.choice.setCurrentIndex(index)
+        if not self.focus:
+            self.focus = SnapFocus(w.viewport)
+        self.overview.show()
+        self.focus.aim(self.pairs[index])
+        self.focus_pair(index)
+        self.hint.setText(f'蓝色公扣  /  绿色母扣    间隙 {self.pairs[index].gap:.4f} mm    拖动旋转 · 点空白返回总览    可拆性需复核'
+                          + (' · 实体校验异常' if any(not self.names[k].valid for k in (self.pairs[index].hook, self.pairs[index].seat)) else ''))
 
     def section(self,index):
         from ima.cad.snap_section import local_solids
@@ -153,6 +174,8 @@ class SnapResults(QWidget):
             return
         if self.review.mode != 'snaps' or self.pairs[self.choice.currentIndex()] is not pair:
             return
+        if self.focus:
+            self.back(False)
         for label in self.labels:
             label.hide()
             label.remove_line()
@@ -165,6 +188,12 @@ class SnapResults(QWidget):
 
     def back(self,refresh=True):
         self.request_id += 1
+        if self.focus:
+            self.focus.restore()
+            self.focus = None
+            self.overview.hide()
+            if refresh:
+                self.focus_pair(self.choice.currentIndex())
         if self.detail:
             self.tools.hide()
             self.detail.restore()
@@ -211,14 +240,18 @@ class SnapResults(QWidget):
             shown = side[first:first+rows]
             for i in side:
                 l = self.labels[i]
-                if i not in shown or (v.width()<590 and active!=i):
+                if i not in shown or ((self.focus or v.width()<590) and active!=i):
                     l.hide()
                     l.remove_line()
                     continue
                 color = '#0766bf' if i==active else '#11746e'
+                l.accent = color
+                l.setCursor(Qt.PointingHandCursor)
                 l.setStyleSheet(f'background:white;color:{color};border:2px solid {color};border-radius:6px;padding:6px;font:bold 13px "Microsoft YaHei UI";')
                 l.adjustSize()
                 y = top + (v.height()-top-24)* (shown.index(i)+.5)/len(shown)
+                if self.focus:
+                    y, right = v.height()*.31, False
                 l.move(v.width()-l.width()-22 if right else 12,int(y-l.height()/2))
                 l.show()
                 l.sync(False)
@@ -227,15 +260,12 @@ class SnapResults(QWidget):
     def focus_pair(self, index):
         if index < 0:
             return
-        if self.detail:
-            self.back(False)
-            self.focus_pair(index)
-            self.section(index)
-            return
         p = self.pairs[index]
         w = self.review.w
         w.viewport.clear_overlays()
         groups = {(p.hook,'hook'):p.hook_faces, (p.seat,'seat'):[p.seat_face]}
+        if self.focus:
+            groups = {k: self.focus.local_faces(k[0], ids, p) for k, ids in groups.items()}
         w.feature_overlay.paint({k:v for k,v in groups.items() if self.names[k[0]].visible},
                                 {'hook':(.03,.51,.98), 'seat':(.04,.78,.46)})
         self.values[0].setText(f'扣合量  {p.depth:.4f} mm')
