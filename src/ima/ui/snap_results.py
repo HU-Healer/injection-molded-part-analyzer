@@ -84,6 +84,11 @@ class SnapResults(QWidget):
         self.percent.setMinimumWidth(42)
         controls.addWidget(self.percent)
         self.width_info = QLabel()
+        self.hook_only = QPushButton('只看公扣')
+        self.hook_only.setCheckable(True)
+        self.hook_only.setToolTip('暂时取消母扣高亮，保留透明装配体。再次点击恢复。')
+        self.hook_only.clicked.connect(self.show_hook)
+        controls.addWidget(self.hook_only)
         controls.addWidget(self.width_info)
         controls.addStretch()
         self.opacity.valueChanged.connect(self.change_alpha)
@@ -189,6 +194,14 @@ class SnapResults(QWidget):
             label.adjustSize()
             self.sides.append(label)
 
+    def show_hook(self):
+        if self.focus:
+            p = self.pairs[self.choice.currentIndex()]
+            self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
+            self.paint_pair(p)
+            self.update_hint(p)
+            self.arrange()
+
     def activate(self, index):
         from .snap_focus import SnapFocus
         w = self.review.w
@@ -202,10 +215,19 @@ class SnapResults(QWidget):
         self.overview.show()
         self.ghost.show()
         self.widths(self.pairs[index])
-        self.focus.aim(self.pairs[index])
+        p = self.pairs[index]
+        self.focus_groups = {(p.hook, 'hook'): self.focus.local_faces(p.hook, p.hook_faces, p),
+                             (p.seat, 'seat'): self.focus.local_faces(p.seat, [p.seat_face], p)}
+        self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
         self.focus_pair(index)
-        self.hint.setText(f'蓝色公扣  /  绿色母扣    间隙 {self.pairs[index].gap:.4f} mm    拖动旋转 · 点空白返回总览    可拆性需复核'
-                          + (' · 实体校验异常' if any(not self.names[k].valid for k in (self.pairs[index].hook, self.pairs[index].seat)) else ''))
+        self.update_hint(p)
+
+    def update_hint(self, p):
+        single = self.hook_only.isChecked()
+        self.hook_only.setText('恢复公母扣' if single else '只看公扣')
+        mode = '蓝色公扣 · 母扣已淡化' if single else '蓝色公扣  /  绿色母扣'
+        warning = ' · 实体校验异常' if any(not self.names[k].valid for k in (p.hook, p.seat)) else ''
+        self.hint.setText(f'{mode}    间隙 {p.gap:.4f} mm    拖动旋转 · 点空白返回总览    可拆性需复核{warning}')
 
     def section(self,index):
         from ima.cad.snap_section import local_solids
@@ -248,6 +270,7 @@ class SnapResults(QWidget):
         self.request_id += 1
         if self.focus:
             self.clear_sides()
+            self.hook_only.setChecked(False)
             self.ghost.hide()
             self.focus.restore()
             self.focus = None
@@ -304,7 +327,10 @@ class SnapResults(QWidget):
                 else:
                     label.accent = '#0766bf'
                     label.place(False, -140, .26)
-            if self.sides:
+            if self.hook_only.isChecked():
+                for label in self.sides:
+                    label.hide()
+            elif self.sides:
                 positions = [v.view.Convert(*l.anchor) for l in self.sides]
                 for i, label in enumerate(self.sides):
                     label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 68, .16)
@@ -341,13 +367,7 @@ class SnapResults(QWidget):
         if index < 0:
             return
         p = self.pairs[index]
-        w = self.review.w
-        w.viewport.clear_overlays()
-        groups = {(p.hook,'hook'):p.hook_faces, (p.seat,'seat'):[p.seat_face]}
-        if self.focus:
-            groups = {k: self.focus.local_faces(k[0], ids, p) for k, ids in groups.items()}
-        w.feature_overlay.paint({k:v for k,v in groups.items() if self.names[k[0]].visible},
-                                {'hook':(.03,.51,.98), 'seat':(.04,.78,.46)})
+        self.paint_pair(p)
         self.values[0].setText(f'扣合量  {p.depth:.4f} mm')
         self.values[1].setText(f'扣合宽度  {p.width:.4f} mm')
         self.values[2].setText(f'退扣角  {p.angle:.2f}°')
@@ -356,3 +376,14 @@ class SnapResults(QWidget):
                           f'    面间隙 {p.gap:.4f} mm    可拆性还需核对材料、摩擦和退让空间。'
                           + ('  实体校验异常，仅复核局部挡面。' if any(not self.names[k].valid for k in (p.hook,p.seat)) else ''))
         self.arrange()
+
+    def paint_pair(self, p):
+        w = self.review.w
+        w.viewport.clear_overlays()
+        groups = {(p.hook,'hook'):p.hook_faces, (p.seat,'seat'):[p.seat_face]}
+        if self.focus:
+            groups = self.focus_groups
+            if self.hook_only.isChecked():
+                groups = {k: v for k,v in groups.items() if k[1] == 'hook'}
+        w.feature_overlay.paint({k:v for k,v in groups.items() if self.names[k[0]].visible},
+                                {'hook':(.03,.51,.98), 'seat':(.04,.78,.46)})

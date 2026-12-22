@@ -77,6 +77,10 @@ class FeatureOverlay(QWidget):
                 builder.Add(shape, geometry.face(face_id))
             actor = AIS_Shape(shape)
             actor.SetColor(Quantity_Color(*palette[kind], Quantity_TOC_RGB))
+            if kind in ('hook', 'seat'):
+                from OCP.Graphic3d import Graphic3d_TypeOfBackfacingModel_DoubleSided
+                actor.Attributes().ShadingAspect().Aspect().SetFaceCulling(
+                    Graphic3d_TypeOfBackfacingModel_DoubleSided)
             actor.Attributes().SetFaceBoundaryDraw(True)
             actor.Attributes().SetFaceBoundaryAspect(Prs3d_LineAspect(
                 Quantity_Color(*(v * .38 for v in palette[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
