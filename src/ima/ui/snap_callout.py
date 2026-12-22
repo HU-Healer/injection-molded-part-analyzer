@@ -83,6 +83,26 @@ class Callout(BaseCallout):
         path.addRoundedRect(0., 0., self.width(), self.height(), 6., 6.)
         self.setMask(QRegion(path.toFillPolygon().toPolygon()))
 
+    def follow_camera(self):
+        if self.v.snap_detail:
+            self.hide()
+            self.layer.update()
+        else:
+            self.sync(False)
+
+    def place(self, right, offset, fraction=.17):
+        v = self.v
+        point = QPointF(*v.view.Convert(*self.anchor)) / v.devicePixelRatioF()
+        if not v.rect().contains(point.toPoint()):
+            self.hide()
+            self.layer.update()
+            return
+        reach = v.width()*fraction
+        x = point.x() + reach if right else point.x() - reach - self.width()
+        self.move(round(x), round(point.y()+offset-self.height()/2))
+        self.show()
+        self.sync(False)
+
     def sync(self, redraw=True):
         if self.isVisible():
             self.move(max(0, min(self.x(), self.v.width()-self.width()-8)),

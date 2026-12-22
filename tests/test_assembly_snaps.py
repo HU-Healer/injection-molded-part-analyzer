@@ -136,3 +136,15 @@ def test_local_section_meter():
     assert '90.0000°' in measure('角度',back,flat)[0]
     with pytest.raises(ValueError,match='同一零件'):
         measure('厚度',front,vertical(1))
+
+
+@pytest.mark.parametrize("offset, expected", [(1, (-1, -1)), (-.25, (.25, .75))])
+def test_width_section(offset, expected):
+    from ima.cad.snap_width import width_section
+    parts = pair()
+    seat_width = 4 if offset == 1 else 7
+    parts["b"] = prism([(1,2),(4,2),(4,4.9),(1,4.9)], offset, seat_width)
+    snap, = inspect_snaps(parts)
+    hook, seat, sides = width_section(parts, snap)
+    assert (hook, seat) == pytest.approx((6, seat_width))
+    assert tuple(value for value, _ in sides) == pytest.approx(expected)

@@ -5,7 +5,7 @@ from OCP.gp import gp_Pnt, gp_Dir
 
 
 class SnapFocus:
-    def __init__(self, v):
+    def __init__(self, v, percent):
         self.v = v
         self.camera = Graphic3d_Camera(v.view.Camera())
         self.original = {}
@@ -18,8 +18,13 @@ class SnapFocus:
                 drawer = actor.Attributes()
                 self.original[actor] = actor.Transparency(), drawer.FaceBoundaryDraw()
                 drawer.SetFaceBoundaryDraw(False)
-                v.context.SetTransparency(actor, .83, False)
+                v.context.SetTransparency(actor, percent/100, False)
                 v.context.Redisplay(actor, False)
+
+    def transparency(self, percent):
+        for actor in self.original:
+            self.v.context.SetTransparency(actor, percent/100, False)
+        self.v.view.Redraw()
 
     def local_faces(self, body, seeds, pair):
         """Extend display only along shared edges. Stop before large shell walls."""
@@ -36,8 +41,13 @@ class SnapFocus:
         result = set(seeds)
         seen = result.copy()
         frontier = result.copy()
-        radius = max(5., pair.width*.8, pair.depth*4)
-        for _ in range(3):
+        radius = max(6., pair.width*1.25, pair.depth*5)
+        across = np.cross(pair.depth_axis, pair.normal)
+        across /= np.linalg.norm(across)
+        from OCP.TopAbs import TopAbs_VERTEX
+        from OCP.BRep import BRep_Tool
+        from OCP.TopoDS import TopoDS
+        while frontier:
             neighbors = set()
             for i in frontier:
                 for edge in explore(geometry.face(i), TopAbs_EDGE):
@@ -46,13 +56,20 @@ class SnapFocus:
             for i in neighbors - seen:
                 box = np.array(bounds(geometry.face(i))).reshape(2, 3)
                 if np.max(np.abs(box - pair.anchor)) <= radius:
-                    frontier.add(i)
+                    # A short return wall can lie inside the world box at an
+                    # oblique corner. Stop at the lateral limits of the latch.
+                    vertices = explore(geometry.face(i), TopAbs_VERTEX)
+                    side_limit = max(4., pair.width/2 + 2.5)
+                    if all(abs((np.array(BRep_Tool.Pnt_s(TopoDS.Vertex_s(t)).Coord())
+                                - pair.anchor) @ across) <= side_limit for t in vertices):
+                        frontier.add(i)
             seen.update(neighbors)
             result.update(frontier)
         return result
 
     def aim(self, pair):
         v = self.v
+        v.snap_pivot = pair.anchor
         x = np.array(pair.depth_axis)
         z = np.cross(x, pair.normal)
         z /= np.linalg.norm(z)
@@ -60,11 +77,11 @@ class SnapFocus:
         c = np.array(pair.anchor)
         cam = v.view.Camera()
         cam.SetProjectionType(Graphic3d_Camera.Projection_Orthographic)
-        tilt = 1.25 if pair.width < 2*pair.depth + .5 else .58
+        tilt = 1.85
         cam.SetEyeAndCenter(gp_Pnt(*(c + 350*(-z + tilt*x - .21*y))), gp_Pnt(*c))
         cam.SetUp(gp_Dir(*(-y)))
         cam.OrthogonalizeUp()
-        cam.SetScale(max(17., 3.65*pair.width)*max(1., v.height()/max(1, v.width())))
+        cam.SetScale(max(15., 3.1*pair.width)*max(1., v.height()/max(1, v.width())))
         v.view.ZFitAll()
         v.camera_moved.emit()
         v.view.Redraw()
