@@ -86,7 +86,8 @@ class FeatureOverlay(QWidget):
             view.context.Display(actor, 1, -1, False)
             view.context.Deactivate(actor)
             view._register_overlay(actor, body_id)
-        view.view.Redraw()
+        if not getattr(view, "batching", False):
+            view.view.Redraw()
 
 
 def boss_caps(geometry, feature):

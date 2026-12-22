@@ -5,13 +5,15 @@ import multiprocessing
 import os
 from pathlib import Path
 import time
+from tempfile import TemporaryDirectory
 
 from OCP.BinTools import BinTools, BinTools_FormatVersion_CURRENT
-from ima.cad.step_reader import read_step
+from ima.cad.step_reader import read_step, CadDocument
+from ima.cad.topology import BodyGeometry, faces
 from ima.cad.topology import area, volume, bounds, face_fingerprints
 from ima.domain.errors import TaskCancelled
 from ima.features.draft import recommend
-from ima.features.recognizer import recognize
+from ima.features.recognizer import structure_candidates, boss_candidates, build_features
 from ima.geometry.thickness import analyze_thickness, merge_ranges
 
 
@@ -31,29 +33,110 @@ def _identity(doc):
             body.valid, hashlib.sha256(stream.getbuffer()).digest())
 
 
-def _worker(pipe, source, units, job, settings):
+def _order(geometry):
+    """Bind ordered faces to oriented edges, vertex coordinates and surface types."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX
+    from OCP.TopoDS import TopoDS
+    from ima.cad.topology import explore, EdgeKey
+    edges = {}
+    digest = hashlib.sha256()
+    for face in geometry.faces:
+        signature = (int(face.Orientation()), int(BRepAdaptor_Surface(face).GetType()),
+                     [(edges.setdefault(EdgeKey(e), len(edges)), int(e.Orientation()))
+                      for e in explore(face, TopAbs_EDGE)],
+                     [BRep_Tool.Pnt_s(TopoDS.Vertex_s(v)).Coord() for v in explore(face, TopAbs_VERTEX)])
+        digest.update(repr(signature).encode())
+    return digest.digest()
+
+
+def _restore(value, identity):
+    from OCP.TopoDS import TopoDS_Shape
+    from OCP.TopAbs import TopAbs_SOLID
+    project, timings, draft, data, digest, order = value
+    body, = project.bodies
+    shape = TopoDS_Shape()
+    if (project.source_sha256, body.id, body.definition_id, body.face_count, body.valid) != identity[:5]:
+        raise ValueError('工程实体与检查对象不一致')
+    if hashlib.sha256(data).digest() != digest:
+        raise RuntimeError('工程模型传输失败')
+    with TemporaryDirectory(prefix='ima-shape-') as folder:
+        path = Path(folder)/'shape.bin'
+        path.write_bytes(data)
+        if not BinTools.Read_s(shape, str(path)):
+            raise RuntimeError('工程实体读取失败')
+    if shape.IsNull() or shape.ShapeType() != TopAbs_SOLID:
+        raise RuntimeError('工程实体无效')
+    geometry = BodyGeometry(shape, faces(shape))
+    if len(geometry.faces) != body.face_count or _order(geometry) != order:
+        raise RuntimeError('模型面序校验失败')
+    # Only use decoded geometry for display here. All engineering results and
+    # the exact measurement source identity come from independent STEP readers.
+    geometry._step_digest = identity[-1].hex()
+    geometry.seed_exact_properties(area_mm2=body.area_mm2, volume_mm3=body.volume_mm3)
+    return CadDocument(project, {body.id: geometry}, timings=timings, draft_candidates={body.id: draft})
+
+
+def _worker(pipe, source, units, job, settings, slot):
     # Wait for parent ownership before opening any CAD data.
     if pipe.recv() != 'start':
         return
     start = time.perf_counter()
-    doc = read_step(source, units, preview=True)
+
+    def report(event):
+        if job == 'model' and event.stage == 'transfer':
+            pipe.send('[9] 转换原始 STEP 几何')
+
+    doc = read_step(source, units, preview=True, progress=report)
     body, = doc.project.bodies
     geometry = doc.geometries[body.id]
     identity = _identity(doc)
     loaded = time.perf_counter()
     compute = time.perf_counter()
-    if job == 'bounds':
-        value = bounds(geometry.shape)
+    # Overlap wall sampling with the independent whole-solid bounds check.
+    # Stride across faces to distribute expensive curved patches. Commit
+    # samples only for bit-identical extents, otherwise retry with full bounds.
+    if slot is not None:
+        from OCP.BRep import BRep_Builder
+        from OCP.TopoDS import TopoDS_Compound
+        builder, group = BRep_Builder(), TopoDS_Compound()
+        builder.MakeCompound(group)
+        for face in geometry.faces[slot[0]::slot[1]]:
+            builder.Add(group, face)
+        pipe.send(('extent', identity, bounds(group)))
+    if job == 'model':
+        pipe.send('[17] 计算面积、体积和出模方向')
+        body.area_mm2 = area(geometry.shape)
+        body.volume_mm3 = volume(geometry.shape)
+        doc.timings['integrals_s'] = time.perf_counter()-loaded
+        tick = time.perf_counter()
+        draft = recommend(body, geometry)
+        doc.timings['draft_s'] = time.perf_counter()-tick
+        with TemporaryDirectory(prefix='ima-shape-') as folder:
+            path = Path(folder)/'shape.bin'
+            if not BinTools.Write_s(geometry.shape, str(path)):
+                raise RuntimeError('工程实体传输失败')
+            data = path.read_bytes()
+        packet = doc.project, doc.timings, draft, data, hashlib.sha256(data).digest(), _order(geometry)
+        pipe.send((identity, packet, loaded-start, time.perf_counter()-loaded, time.perf_counter()-compute))
+        compute = time.perf_counter()
+        value = boss_candidates(geometry)
+    elif job == 'bounds':
+        box = bounds(geometry.shape)
+        pipe.send((identity, box, loaded-start, time.perf_counter()-loaded, time.perf_counter()-compute))
+        compute = time.perf_counter()
+        value = face_fingerprints(geometry, start=3*body.face_count//4)
     elif job == 'faces':
-        value = face_fingerprints(geometry)
+        value = face_fingerprints(geometry, stop=3*body.face_count//4)
     else:
         body.settings = settings
-        # Preserve the serial triangulation. Only the parent uses projected areas.
+        # Preserve the serial triangulation. Only the model worker uses projected areas.
         from OCP.BRepMesh import BRepMesh_IncrementalMesh
         BRepMesh_IncrementalMesh(geometry.shape, 0.05, False, 0.1, False)
         if job == 'features':
             compute = time.perf_counter()
-            value = recognize(body, geometry)
+            value = structure_candidates(body, geometry, include_bosses=False)
         else:
             geometry.seed_exact_bounds(pipe.recv())
             compute = time.perf_counter()
@@ -69,8 +152,14 @@ def prepare_parallel(preview, cancel, progress):
     units = preview.project.unit_override
     old, = preview.project.bodies
     count = old.face_count
+    # Split only contiguous ranges. Later partitions still reproduce the full
+    # serial sampling budget and their leading faces have to be visited again.
     ranges = [(1+i*count//3, 1+(i+1)*count//3) for i in range(3)]
-    jobs = ['bounds', 'faces', 'features', *ranges]
+    jobs = ['bounds', *ranges, 'model', 'faces', 'features']
+    partitions = [*ranges, 'features', 'faces']
+    slots = {job: (i, len(partitions)) for i, job in enumerate(partitions)}
+    follow_up = {'bounds': 'tail', 'model': 'bosses'}
+    total = len(jobs) + len(follow_up)
     pending = {}
     results = {}
     started = time.perf_counter()
@@ -85,7 +174,7 @@ def prepare_parallel(preview, cancel, progress):
             if cancel():
                 raise TaskCancelled('检查已取消')
             pipe, child = ctx.Pipe()
-            process = ctx.Process(target=_worker, args=(child, source, units, job, old.settings), daemon=True)
+            process = ctx.Process(target=_worker, args=(child, source, units, job, old.settings, slots.get(job)), daemon=True)
             try:
                 process.start()
             except BaseException:
@@ -97,71 +186,89 @@ def prepare_parallel(preview, cancel, progress):
             if group:
                 owner.assign_worker(group, process.sentinel)
             pipe.send('start')
-        # Fresh STEP roots only. Defer expensive properties until all workers agree.
-        def report_read(event):
-            if event.stage == 'transfer':
-                progress('[9] 转换原始 STEP 几何')
-            elif event.stage == 'properties' and event.percent == 45:
-                progress('[17] 核对实体和表面')
-        doc = read_step(source, units, preview=True, cancel=cancel, progress=report_read)
-        identity = _identity(doc)
-        body, = doc.project.bodies
-        if identity[0] != preview.project.source_sha256 or not body.valid or body.kind != 'solid':
-            raise ValueError('源文件已变化，请重新打开 STEP')
-        geometry = doc.geometries[body.id]
-        geometry._step_digest = identity[-1].hex()
-        progress('[22] 核对表面、测量尺寸和识别结构')
-        tick = time.perf_counter()
-        body.area_mm2 = area(geometry.shape)
-        body.volume_mm3 = volume(geometry.shape)
-        geometry.seed_exact_properties(area_mm2=body.area_mm2, volume_mm3=body.volume_mm3)
-        doc.timings['integrals_s'] = time.perf_counter()-tick
-        if cancel():
-            raise TaskCancelled('检查已取消')
-        # Dispatch bounds as soon as available. Avoid blocking the wall workers
-        # on the parent computing projected areas before polling their pipes.
-        while len(results) < len(jobs):
+
+        identity = None
+        timings = {'dispatch_s': time.perf_counter()-started}
+        extents = {}
+        sent = None
+        while len(results) < total:
             if cancel():
                 raise TaskCancelled('检查已取消')
             if time.perf_counter()-started > 180:
                 raise RuntimeError('并行任务超时')
             for job, (pipe, process) in pending.items():
                 if job in results:
-                    continue
+                    job = follow_up.get(job)
+                    if job is None or job in results:
+                        continue
                 if not pipe.poll():
                     if not process.is_alive():
                         raise RuntimeError('检查进程异常退出')
                     continue
                 try:
-                    key, value, read, elapsed, compute = pipe.recv()
+                    packet = pipe.recv()
+                    if isinstance(packet, str) and job == 'model':
+                        if not results:
+                            progress(packet)
+                        continue
+                    if packet[0] == 'extent':
+                        _, key, value = packet
+                    else:
+                        key, value, read, elapsed, compute = packet
                 except (TypeError, ValueError) as exc:
                     raise RuntimeError('并行检查结果格式异常') from exc
+                if identity is None:
+                    if key[:5] != (preview.project.source_sha256, old.id, old.definition_id, count, True):
+                        raise ValueError('源文件已变化，请重新打开 STEP')
+                    identity = key
                 if key != identity:
                     raise RuntimeError('原始几何不一致')
+                if packet[0] == 'extent':
+                    extents[job] = value
+                    if sent is None and len(extents) == len(slots):
+                        sent = [(min if i < 3 else max)(b[i] for b in extents.values()) for i in range(6)]
+                        for interval in ranges:
+                            pending[interval][0].send(sent)
+                        timings['extent_ready_s'] = time.perf_counter()-started
+                    continue
+                if job == 'model':
+                    tick = time.perf_counter()
+                    doc = _restore(value, identity)
+                    timings['decode_s'] = time.perf_counter()-tick
+                    body, = doc.project.bodies
+                    geometry = doc.geometries[body.id]
+                    value = True
                 results[job] = value
                 name = job if isinstance(job, str) else f'wall_{job[0]}'
-                doc.timings[name+'_s'] = compute
-                doc.timings[name+'_total_s'] = elapsed
-                doc.timings[name+'_read_s'] = read
-                if job == 'bounds':
+                timings[name+'_ready_s'] = time.perf_counter()-started
+                timings[name+'_s'] = compute
+                timings[name+'_total_s'] = elapsed
+                timings[name+'_read_s'] = read
+                if job == 'bounds' and sent is not None and sent != value:
+                    raise RuntimeError('分区边界不一致，丢弃本次采样')
+                if job == 'bounds' and sent is None:
+                    sent = value
                     for interval in ranges:
                         pending[interval][0].send(value)
-                    tick = time.perf_counter()
-                    doc.draft_candidates[body.id] = recommend(body, geometry)
-                    doc.timings['draft_s'] = time.perf_counter()-tick
                 done = sum(end-first for first, end in ranges if (first,end) in results)
-                progress(f'[{28+11*len(results)}] 壁厚已检查 {done}/{count} 面 · 已完成 {len(results)}/6 项')
+                progress(f'[{17+77*len(results)//total}] 壁厚已检查 {done}/{count} 面 · 已完成 {len(results)}/{total} 项')
             time.sleep(.02)
         if cancel():
             raise TaskCancelled('检查已取消')
+        results['faces'].extend(results['tail'])
         if len(results['faces']) != count or any(not isinstance(results[r], tuple) for r in ranges):
             raise RuntimeError('并行结果不完整')
+        # Aggregate work, not elapsed time. Use parallel_s for wall clock.
+        timings['ribs_s'] = timings['features_s']
+        timings['features_s'] = timings['ribs_s'] + timings['bosses_s']
+        timings['faces_head_s'] = timings['faces_s']
+        timings['faces_s'] = timings['faces_head_s'] + timings['tail_s']
+        doc.timings.update(timings)
         body.bbox = results['bounds']
         geometry.seed_exact_bounds(body.bbox)
         body.face_fingerprints = results['faces']
-        body.features = results['features']
+        body.features = build_features(body, results['bosses'] + results['features'])
         body.thickness = merge_ranges([results[r] for r in ranges], count)
-        doc.preview_only = False
         ApplicationService.carry_preview_settings(preview, doc)
         doc.timings['thickness_s'] = max(doc.timings[f'wall_{first}_s'] for first, _ in ranges)
         doc.timings['parallel_s'] = time.perf_counter()-started

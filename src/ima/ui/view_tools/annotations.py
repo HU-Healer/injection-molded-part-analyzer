@@ -164,4 +164,5 @@ class MeasurementAnnotations:
 
     def _redraw(self):
         if self.viewport.view:
-            self.viewport.view.Redraw()
+            if not getattr(self.viewport, "batching", False):
+                self.viewport.view.Redraw()
