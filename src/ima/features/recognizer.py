@@ -132,6 +132,17 @@ def _planes(geometry):
 
 
 def _rectangles(planes):
+    from functools import lru_cache
+
+    @lru_cache(maxsize=4096)
+    def extent(index, u, v):
+        plane = planes[index]
+        result = _span(plane.points, u), _span(plane.points, v)
+        if abs(plane.area - _width(result[0]) * _width(result[1])) <= 1e-5 * max(1, plane.area):
+            return result
+
+    indices = {p.id: i for i, p in enumerate(planes)}
+    axes = {p.id: (p.tangent, _axis(_cross(p.normal, p.tangent))) for p in planes}
     for first, second in itertools.combinations(planes, 2):
         if _dot(first.normal, second.normal) < 1 - TOL:
             continue
@@ -139,12 +150,13 @@ def _rectangles(planes):
         nr = sorted([first.offset, second.offset])
         if _width(nr) <= TOL:
             continue
-        u, v = first.tangent, _axis(_cross(n, first.tangent))
-        ar = (_span(first.points, u), _span(first.points, v))
-        br = (_span(second.points, u), _span(second.points, v))
+        u, v = axes[first.id]
+        ar = extent(indices[first.id], u, v)
+        if ar is None:
+            continue
+        br = extent(indices[second.id], u, v)
         # Holes, L shapes and trimmed planes are not rectangular patches.
-        if any(abs(p.area - _width(r[0]) * _width(r[1])) > 1e-5 * max(1, p.area)
-               for p, r in ((first, ar), (second, br))):
+        if br is None:
             continue
         yield first, second, n, nr, u, v, ar, br
 

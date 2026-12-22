@@ -22,6 +22,10 @@ def main(argv=None):
     parser.add_argument('--measurement-server', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--bounds-worker', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    import sys
+    if getattr(sys, 'frozen', False) and any((args.verify_analysis, args.verify_performance,
+            args.verify_review, args.verify_import, args.verify_viewer, args.smoke_dir)):
+        parser.error('发行版不包含开发验证工具，请在源码环境运行。')
     if args.verify_review and not args.verify_output:
         parser.error("--verify-review 需要 --verify-output")
     if args.verify_analysis and not args.verify_output:

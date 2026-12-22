@@ -48,7 +48,9 @@ def _worker(pipe, source, units, job, settings):
         value = face_fingerprints(geometry)
     else:
         body.settings = settings
-        recommend(body, geometry)
+        # Preserve the serial triangulation. Only the parent uses projected areas.
+        from OCP.BRepMesh import BRepMesh_IncrementalMesh
+        BRepMesh_IncrementalMesh(geometry.shape, 0.05, False, 0.1, False)
         if job == 'features':
             compute = time.perf_counter()
             value = recognize(body, geometry)
@@ -96,7 +98,12 @@ def prepare_parallel(preview, cancel, progress):
                 owner.assign_worker(group, process.sentinel)
             pipe.send('start')
         # Fresh STEP roots only. Defer expensive properties until all workers agree.
-        doc = read_step(source, units, preview=True, cancel=cancel)
+        def report_read(event):
+            if event.stage == 'transfer':
+                progress('[9] 转换原始 STEP 几何')
+            elif event.stage == 'properties' and event.percent == 45:
+                progress('[17] 核对实体和表面')
+        doc = read_step(source, units, preview=True, cancel=cancel, progress=report_read)
         identity = _identity(doc)
         body, = doc.project.bodies
         if identity[0] != preview.project.source_sha256 or not body.valid or body.kind != 'solid':
@@ -111,9 +118,8 @@ def prepare_parallel(preview, cancel, progress):
         doc.timings['integrals_s'] = time.perf_counter()-tick
         if cancel():
             raise TaskCancelled('检查已取消')
-        tick = time.perf_counter()
-        doc.draft_candidates[body.id] = recommend(body, geometry)
-        doc.timings['draft_s'] = time.perf_counter()-tick
+        # Dispatch bounds as soon as available. Avoid blocking the wall workers
+        # on the parent computing projected areas before polling their pipes.
         while len(results) < len(jobs):
             if cancel():
                 raise TaskCancelled('检查已取消')
@@ -140,6 +146,9 @@ def prepare_parallel(preview, cancel, progress):
                 if job == 'bounds':
                     for interval in ranges:
                         pending[interval][0].send(value)
+                    tick = time.perf_counter()
+                    doc.draft_candidates[body.id] = recommend(body, geometry)
+                    doc.timings['draft_s'] = time.perf_counter()-tick
                 done = sum(end-first for first, end in ranges if (first,end) in results)
                 progress(f'[{28+11*len(results)}] 壁厚已检查 {done}/{count} 面 · 已完成 {len(results)}/6 项')
             time.sleep(.02)

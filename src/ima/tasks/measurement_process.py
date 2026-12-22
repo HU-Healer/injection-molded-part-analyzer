@@ -134,6 +134,9 @@ class MeasurementProcess(QObject):
                 code = self.process.poll()
                 if code is not None:
                     self._finished(code)
+                elif self.is_ready and not self.busy:
+                    # A new request restarts polling and checks for worker exit.
+                    self.poll.stop()
         except (OSError, ValueError, TypeError, KeyError) as error:
             self._fail_pending('后台精确计算协议错误：' + str(error))
             self.stop()

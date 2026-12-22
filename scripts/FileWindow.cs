@@ -4,7 +4,6 @@ using System.Drawing;
 using System.Windows.Forms;
 using System.IO;
 using System.Linq;
-using System.Globalization;
 
 sealed class RoundButton : Button {
     bool hover, pressed;
@@ -21,7 +20,7 @@ sealed class RoundButton : Button {
         var fill=primary ? (pressed ? Color.FromArgb(0,68,132) : hover ? Color.FromArgb(0,85,165) : BackColor)
                          : (hover ? Color.FromArgb(226,238,252) : Parent.BackColor);
         using (var path=new System.Drawing.Drawing2D.GraphicsPath()) {
-            int d=16, x=Width-d-2, y=Height-d-2;
+            int d=Math.Max(4,Height*16/44), x=Width-d-2, y=Height-d-2;
             path.AddArc(1,1,d,d,180,90); path.AddArc(x,1,d,d,270,90);
             path.AddArc(x,y,d,d,0,90); path.AddArc(1,y,d,d,90,90); path.CloseFigure();
             using(var brush=new SolidBrush(fill)) g.FillPath(brush,path);
@@ -51,6 +50,57 @@ sealed class FileWindow : Form {
     readonly Label hint = new Label();
     readonly Button open = new RoundButton();
     readonly Panel card = new Panel();
+    readonly System.Collections.Generic.Dictionary<Control, Rectangle> layout96 =
+        new System.Collections.Generic.Dictionary<Control, Rectangle>();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetDpiForWindow(IntPtr window);
+    readonly System.Collections.Generic.Dictionary<int,Font> fonts = new System.Collections.Generic.Dictionary<int,Font>();
+    int currentDpi;
+    void LayoutAt(int dpi) {
+        if (dpi == currentDpi || dpi <= 0 || layout96.Count == 0) return;
+        currentDpi = dpi;
+        Func<int,int> px = n => (int)Math.Round(n * dpi / 96.0);
+        SuspendLayout();
+        card.SuspendLayout();
+        card.Size = new Size(px(540),px(240));
+        foreach (var pair in layout96) {
+            var r = pair.Value;
+            var c = pair.Key;
+            c.SetBounds(px(r.X),px(r.Y),px(r.Width),px(r.Height));
+            if (c is PictureBox) continue;
+            int size = px(c == hint ? 14 : c is Button ? 13 : 22);
+            int key = c == hint ? -size : size;
+            Font scaled;
+            if (!fonts.TryGetValue(key,out scaled)) {
+                scaled = Own(new Font(Font.FontFamily,size,c == hint ? FontStyle.Regular : FontStyle.Bold,GraphicsUnit.Pixel));
+                fonts.Add(key,scaled);
+            }
+            c.Font = scaled;
+        }
+        MinimumSize = new Size(px(580),px(325));
+        card.Location = new Point((ClientSize.Width-card.Width)/2,(ClientSize.Height-card.Height)/2);
+        card.ResumeLayout(false);
+        ResumeLayout(false);
+        Invalidate(true);
+    }
+    protected override void OnLoad(EventArgs e) {
+        base.OnLoad(e);
+        try { LayoutAt((int)GetDpiForWindow(Handle)); }
+        catch (EntryPointNotFoundException) { using (var g=CreateGraphics()) LayoutAt((int)g.DpiX); }
+    }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0x02E0 && currentDpi > 0) {
+            var rect = (NativeRect)System.Runtime.InteropServices.Marshal.PtrToStructure(m.LParam,typeof(NativeRect));
+            LayoutAt((int)(m.WParam.ToInt64() & 65535));
+            if (WindowState == FormWindowState.Normal)
+                SetBounds(rect.Left,rect.Top,rect.Right-rect.Left,rect.Bottom-rect.Top);
+            m.Result = IntPtr.Zero;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct NativeRect { public int Left,Top,Right,Bottom; }
     bool opening;
     static Process Launch(string args) {
         return Process.Start(new ProcessStartInfo(Core, args) { UseShellExecute = false });
@@ -70,32 +120,19 @@ sealed class FileWindow : Form {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         if (!File.Exists(Core)) { MessageBox.Show("请保留完整软件目录，包括 workbench 文件夹。"); return 1; }
-        bool verify = args.Length == 4 && args[0] == "--verify-review" && args[2] == "--verify-output";
-        if (args.Length > 0 && !verify) {
+        if (args.Length > 0) {
             using (var child = Launch(String.Join(" ", args.Select(Quote)))) {
                 child.WaitForExit(); return child.ExitCode;
             }
         }
         using (var home = new FileWindow()) {
-            if (verify) home.Shown += delegate { home.BeginInvoke(new Action(delegate {
-                home.Refresh();
-                if (!home.open.Visible || !home.open.Enabled || !home.IsHandleCreated) throw new InvalidOperationException();
-                Directory.CreateDirectory(args[3]);
-                File.WriteAllText(Path.Combine(args[3], "launcher-ready.txt"),
-                    ((DateTime.UtcNow.Ticks - 621355968000000000L) / 1e7).ToString("R", CultureInfo.InvariantCulture));
-                using (var bitmap = new Bitmap(home.Width, home.Height)) {
-                    home.DrawToBitmap(bitmap, home.BoundsWithOrigin());
-                    bitmap.Save(Path.Combine(args[3], "launcher.png"), System.Drawing.Imaging.ImageFormat.Png);
-                }
-                home.OpenModel(args[1], args[3]);
-            })); };
             Application.Run(home);
             return Environment.ExitCode;
         }
     }
-    Rectangle BoundsWithOrigin() { return new Rectangle(Point.Empty, Size); }
     FileWindow() {
-        Text = "注塑零件分析工具 0.3.13 预览版";
+        AutoScaleMode = AutoScaleMode.None;
+        Text = "注塑零件分析工具 0.3.14 预览版";
         Icon = Own(Icon.ExtractAssociatedIcon(Application.ExecutablePath));
         Font = Own(new Font("Microsoft YaHei UI", 10));
         StartPosition = FormStartPosition.CenterScreen;
@@ -115,11 +152,13 @@ sealed class FileWindow : Form {
         AddButton(open, "打开 STEP", 161,145,true,delegate { Pick("STEP 模型|*.step;*.stp"); });
         AddButton(new RoundButton(), "打开项目", 281,145,false,delegate { Pick("分析项目|*.ima-project"); });
         var demo = new RoundButton();
-        AddButton(demo,"查看示例壳体",198,196,false,delegate { OpenModel(null,null); });
+        AddButton(demo,"查看示例壳体",198,196,false,delegate { OpenModel(null); });
         demo.FlatAppearance.BorderSize = 0; AcceptButton = open;
+        foreach (Control c in card.Controls) layout96.Add(c,c.Bounds);
+
         AllowDrop = true;
         DragEnter += (s,e) => { if (Dropped(e)!=null) e.Effect = DragDropEffects.Copy; };
-        DragDrop += (s,e) => { var path = Dropped(e); if (path!=null) OpenModel(path,null); };
+        DragDrop += (s,e) => { var path = Dropped(e); if (path!=null) OpenModel(path); };
     }
     static string Dropped(DragEventArgs e) {
         var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
@@ -139,26 +178,23 @@ sealed class FileWindow : Form {
     }
     void Pick(string filter) {
         using (var picker = new OpenFileDialog { Filter=filter })
-            if (picker.ShowDialog(this)==DialogResult.OK) OpenModel(picker.FileName,null);
+            if (picker.ShowDialog(this)==DialogResult.OK) OpenModel(picker.FileName);
     }
-    void OpenModel(string path,string verify) {
+    void OpenModel(string path) {
         if (opening) return;
         opening=true; card.Enabled=false; UseWaitCursor=true;
         hint.Text="正在打开三维工作台…"; Refresh();
         try {
-            var args = verify != null
-                ? "--verify-review " + Quote(Path.GetFullPath(path)) + " --verify-output " + Quote(verify)
-                : path == null ? "--demo" : Quote(Path.GetFullPath(path));
+            var args = path == null ? "--demo" : Quote(Path.GetFullPath(path));
             var child=Launch(args);
             var timer=new Timer { Interval=60 };
             timer.Tick += delegate {
                 child.Refresh();
                 if (!child.HasExited && child.MainWindowHandle==IntPtr.Zero) return;
                 timer.Stop(); timer.Dispose();
-                if (verify!=null) { Hide(); child.WaitForExit(); }
                 if (child.HasExited) {
                     Environment.ExitCode=child.ExitCode;
-                    if (verify==null && child.ExitCode!=0)
+                    if (child.ExitCode!=0)
                         MessageBox.Show(this, "三维工作台启动失败，退出码 " + child.ExitCode, "打开失败");
                 }
                 child.Dispose(); Close();
