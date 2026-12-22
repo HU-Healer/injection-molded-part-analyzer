@@ -10,7 +10,7 @@ from OCP.TopoDS import TopoDS
 from .topology import explore
 
 
-def local_solids(parts, pair):
+def local_solids(parts, pair, scale=1.):
     """Keep a short length behind the mid-plane so the rest cannot occlude it."""
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Ax2
@@ -20,7 +20,7 @@ def local_solids(parts, pair):
     z = np.cross(x, pair.normal)
     z /= np.linalg.norm(z)
     y = np.cross(z,x)
-    r = max(2.7,2.5*pair.depth,4*pair.gap)
+    r = max(2.7,2.5*pair.depth,4*pair.gap)*scale
     corner = np.array(pair.anchor)-r*(x+y)
     frame = gp_Ax2(gp_Pnt(*corner),gp_Dir(*z),gp_Dir(*x))
     box = BRepPrimAPI_MakeBox(frame,2*r,2*r,min(r*.65,pair.width*.45)).Shape()
