@@ -55,6 +55,11 @@ def test_rotated_window_with_taper_and_reverse_order():
     assert p.hook == 'hook' and p.kind == '疑似死扣'
     assert (p.depth,p.width,p.gap) == pytest.approx((1,4,.1))
     assert p.anchor == pytest.approx(gp_Pnt(1.5,3,4.95).Transformed(transform).Coord())
+    from ima.cad.snap_section import profiles
+    hook, seat = profiles(parts,p)
+    assert hook[0][:,0].max() == pytest.approx(.5)
+    assert seat[0][:,0].min() == pytest.approx(-.5)
+    assert seat[0][:,1].min() == pytest.approx(.05)
 
 
 def test_step_pair_in_window(qt_app, tmp_path):

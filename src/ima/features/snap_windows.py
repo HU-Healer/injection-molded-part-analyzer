@@ -140,6 +140,6 @@ def window_pairs(parts, found, cancel, progress):
                     result = _overlap(f,seat,n,d,width,tip,gap)
                     if result:
                         depth,span,anchor = result
-                        found.append(SnapPair(key,other,(i,nose,r),j,depth,span,0.,max(0.,gap),anchor))
+                        found.append(SnapPair(key,other,(i,nose,r),j,depth,span,0.,max(0.,gap),anchor,tuple(d),tuple(n)))
                         known.add((key,i,other,j))
     return found

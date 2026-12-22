@@ -22,6 +22,8 @@ class SnapPair:
     angle: float
     gap: float
     anchor: tuple = ()
+    depth_axis: tuple = ()
+    normal: tuple = ()
 
     @property
     def kind(self):
@@ -146,7 +148,8 @@ def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
                         x,y = lock.points@axis,seat.points@axis
                         anchor += axis*((max(x.min(),y.min())+min(x.max(),y.max()))/2-root@axis)
                     found.append(SnapPair(key, other, (lock.index, arm.index, ramp.index),
-                                          seat.index, depth, span, angle, max(0., float(gap.mean())),tuple(anchor)))
+                                          seat.index, depth, span, angle, max(0., float(gap.mean())),tuple(anchor),
+                                          tuple(arm.normal),tuple(lock.normal)))
     from .snap_windows import window_pairs
     window_pairs(geometries, found, cancel, progress)
     if found:
