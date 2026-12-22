@@ -10,6 +10,37 @@ from OCP.TopoDS import TopoDS
 from .topology import explore
 
 
+def local_solids(parts, pair):
+    """Keep a short length behind the mid-plane so the rest cannot occlude it."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Ax2
+    from OCP.TopTools import TopTools_ListOfShape
+    from OCP.TopAbs import TopAbs_SOLID
+    x = np.array(pair.depth_axis)
+    z = np.cross(x, pair.normal)
+    z /= np.linalg.norm(z)
+    y = np.cross(z,x)
+    r = max(2.7,2.5*pair.depth,4*pair.gap)
+    corner = np.array(pair.anchor)-r*(x+y)
+    frame = gp_Ax2(gp_Pnt(*corner),gp_Dir(*z),gp_Dir(*x))
+    box = BRepPrimAPI_MakeBox(frame,2*r,2*r,min(r*.65,pair.width*.45)).Shape()
+    tools = TopTools_ListOfShape()
+    tools.Append(box)
+    shapes = []
+    for key in (pair.hook,pair.seat):
+        args = TopTools_ListOfShape()
+        args.Append(parts[key].shape)
+        op = BRepAlgoAPI_Common()
+        op.SetArguments(args)
+        op.SetTools(tools)
+        op.SetNonDestructive(True)
+        op.Build()
+        if not op.IsDone() or not explore(op.Shape(),TopAbs_SOLID):
+            raise ValueError('无法取得两个局部实体，请核对扣位')
+        shapes.append(op.Shape())
+    return shapes,x,y,z,r
+
+
 def profiles(parts, pair):
     origin = np.array(pair.anchor)
     x = np.array(pair.depth_axis)

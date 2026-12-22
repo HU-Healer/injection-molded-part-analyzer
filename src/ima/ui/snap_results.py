@@ -27,6 +27,7 @@ class SnapResults(QWidget):
         super().__init__()
         self.review = review
         self.labels = []
+        self.detail = None
         self.layout_timer = QTimer(self,interval=180,singleShot=True)
         self.layout_timer.timeout.connect(self.arrange)
         box = QVBoxLayout(self)
@@ -38,7 +39,7 @@ class SnapResults(QWidget):
         self.choice.currentIndexChanged.connect(self.focus_pair)
         line.addWidget(self.choice)
         self.cut = QPushButton('查看剖面')
-        self.cut.clicked.connect(lambda: self.section(self.choice.currentIndex()))
+        self.cut.clicked.connect(lambda: self.back() if self.detail else self.section(self.choice.currentIndex()))
         line.addWidget(self.cut)
         self.values = []
         for bg, fg in [('dbeefe','115da2'), ('d6f6eb','036551'), ('fff0d6','874900')]:
@@ -84,6 +85,7 @@ class SnapResults(QWidget):
                     label.on_click = lambda j=i: self.section(j)
                     self.labels.append(label)
                 v.camera_moved.connect(self.schedule)
+                v.section_blank.connect(self.back)
                 v.installEventFilter(self)
                 self.arrange()
                 self.schedule()
@@ -91,11 +93,35 @@ class SnapResults(QWidget):
             self.hint.setText('未找到匹配的直边卡扣。请核对两件是否已扣合；圆角过渡、曲面扣或间隙较大的结构请剖切复核。')
 
     def section(self,index):
-        if index >= 0 and self.review.mode == 'snaps':
+        from ima.cad.snap_section import local_solids
+        w = self.review.w
+        if index >= 0 and self.review.mode == 'snaps' and not w.runner.busy:
             self.choice.setCurrentIndex(index)
-            dlg = SnapSection(self,self.review.w.document.geometries,self.pairs[index],index)
-            dlg.exec()
-            dlg.deleteLater()
+            pair = self.pairs[index]
+            parts = w.document.geometries
+            def build(cancel,progress):
+                progress('正在剖切公母扣…')
+                return 'snap_section',pair,local_solids(parts,pair)
+            w.runner.start(build)
+
+    def show_section(self,pair,result):
+        if self.review.mode != 'snaps' or self.pairs[self.choice.currentIndex()] is not pair:
+            return
+        for label in self.labels:
+            label.hide()
+            label.remove_line()
+        self.detail = SnapSection(self.review.w.viewport,pair,result)
+        self.cut.setText('返回装配体')
+        self.cut.setToolTip('单击视口空白处也可返回原视角')
+
+    def back(self,refresh=True):
+        if self.detail:
+            self.detail.restore()
+            self.detail = None
+            self.cut.setText('查看剖面')
+            self.cut.setToolTip('')
+            if refresh:
+                self.focus_pair(self.choice.currentIndex())
 
     def schedule(self):
         self.layout_timer.start()
@@ -107,10 +133,12 @@ class SnapResults(QWidget):
         return False
 
     def clear_labels(self):
+        self.back(False)
         self.layout_timer.stop()
         if self.labels:
             v = self.review.w.viewport
             v.camera_moved.disconnect(self.schedule)
+            v.section_blank.disconnect(self.back)
             v.removeEventFilter(self)
             for label in self.labels:
                 label.dispose()
@@ -118,7 +146,7 @@ class SnapResults(QWidget):
 
     def arrange(self):
         v = self.review.w.viewport
-        if not self.labels or not v.view:
+        if self.detail or not self.labels or not v.view:
             return
         points = [v.view.Convert(*l.anchor) for l in self.labels]
         order = sorted(range(len(points)),key=lambda i:points[i][0])
@@ -147,6 +175,10 @@ class SnapResults(QWidget):
 
     def focus_pair(self, index):
         if index < 0:
+            return
+        if self.detail:
+            self.back(False)
+            self.section(index)
             return
         p = self.pairs[index]
         w = self.review.w

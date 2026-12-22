@@ -2,7 +2,11 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 当前交付 · 0.3.10-preview
+## 当前交付 · 0.3.11-preview
+
+用户要求去掉二维弹窗，直接在原视口旋转剖切结果，点空白恢复。cad/snap_section.py 后台用扣位局部坐标盒分别与原装配实体求交，ui/snap_section.py 临时显示双色三维实体和随动尺寸，返回时恢复相机与显示对象。修正任务结束重置拾取导致点击实体误退出。桌面装配 10 处均得到正体积局部实体，第 10 号工作台单击、实体点击、旋转和空白恢复实测，相机各项一致。截图 artifacts/snap311-1.png 至 snap311-3.png 留本机。外围为临时裁剪边界。待验证更多复杂曲面和多组件装配。
+
+## 历史交付 · 0.3.10-preview
 
 用户反馈外壳挡住扣位，需要点标注后直接放大看公母扣、扣合量和间隙。保留识别时的局部退让方向和挡面法向，cad/snap_section.py 以扣宽中点作局部平面与两实体求交，ui/snap_section.py 绘制双色轮廓及尺寸。保留拖动和返回原视角。实测十处闭合剖面，桌面原装配工作台点击斜扣第 10 号通过，本地截图 artifacts/cut310.png。仅展示局部静态剖面，尺寸沿用配对值。后续复核复杂斜挡面和更多装配体。
 

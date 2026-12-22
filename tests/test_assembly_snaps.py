@@ -1,3 +1,4 @@
+import math
 import pytest
 from OCP.gp import gp_Pnt, gp_Vec
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeFace
@@ -55,7 +56,11 @@ def test_rotated_window_with_taper_and_reverse_order():
     assert p.hook == 'hook' and p.kind == '疑似死扣'
     assert (p.depth,p.width,p.gap) == pytest.approx((1,4,.1))
     assert p.anchor == pytest.approx(gp_Pnt(1.5,3,4.95).Transformed(transform).Coord())
-    from ima.cad.snap_section import profiles
+    from ima.cad.snap_section import profiles,local_solids
+    from ima.cad.topology import volume
+    solids,x,y,z,r = local_solids(parts,p)
+    assert len(solids)==2 and all(volume(s)>0 for s in solids)
+    assert abs(z[2]) == pytest.approx(abs(math.sin(.58)))
     hook, seat = profiles(parts,p)
     assert hook[0][:,0].max() == pytest.approx(.5)
     assert seat[0][:,0].min() == pytest.approx(-.5)

@@ -31,6 +31,8 @@ from ima.ui.model_appearance import ModelAppearance
 
 
 class CadViewport(QWidget):
+    section_blank = Signal()
+    snap_detail = False
     selected = Signal(str, int)
     geometry_selected = Signal(object)
     measurement_hint = Signal(str)
@@ -280,6 +282,8 @@ class CadViewport(QWidget):
             self._rollback = None
 
     def set_selection_mode(self, mode, *, force=False):
+        if self.snap_detail:
+            return
         self._edge_preview(None)
         self.selection_mode = mode
         if not self.context:
@@ -533,6 +537,8 @@ class CadViewport(QWidget):
                 self._navigate(self.view.Rotation, x, y)
             self._last = x, y
         else:
+            if self.snap_detail:
+                return
             self.context.MoveTo(x, y, self.view, True)
             if self.selection_mode in ('edge', 'vertex', 'auto', 'point'):
                 owner = self.context.DetectedOwner() if self.context.HasDetected() else None
@@ -574,6 +580,15 @@ class CadViewport(QWidget):
             else:
                 self.scene.handle_release(*self._xy(event))
             self._navigation_press = None
+            self._press = None
+            return
+        if self.snap_detail:
+            if self._press and event.button() == Qt.LeftButton and not self._dragged:
+                self.context.MoveTo(*self._xy(event), self.view, False)
+                blank = not self.context.HasDetected()
+                self.context.ClearDetected(False)
+                if blank:
+                    self.section_blank.emit()
             self._press = None
             return
         if self.context and (self.selection_enabled or self.tool_selection) and event.button() == Qt.LeftButton and not self._dragged:

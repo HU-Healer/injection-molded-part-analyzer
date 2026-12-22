@@ -758,6 +758,10 @@ class MainWindow(QMainWindow):
 
     def _analysis_ready(self, document):
         from ima.features.draft_check import DraftReport
+        if isinstance(document, tuple) and document[0] == 'snap_section':
+            self.review.snaps.show_section(*document[1:])
+            self.statusBar().clearMessage()
+            return
         if isinstance(document, tuple) and document[0] == 'snaps':
             self.review.open_mode('snaps')
             self.review.snaps.populate(document[1])
