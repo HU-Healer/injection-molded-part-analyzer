@@ -148,3 +148,25 @@ def test_width_section(offset, expected):
     hook, seat, sides = width_section(parts, snap)
     assert (hook, seat) == pytest.approx((6, seat_width))
     assert tuple(value for value, _ in sides) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("angle", [0., .71, 1.57])
+def test_latch_long_side_faces(angle):
+    from types import SimpleNamespace
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Trsf
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from ima.ui.snap_focus import SnapFocus
+    # A long narrow rail should keep both flanks even when mounted obliquely.
+    move = gp_Trsf()
+    move.SetRotation(gp_Ax1(gp_Pnt(), gp_Dir(1,0,0)), angle)
+    def rail(width):
+        raw = prism([(0,-11),(1,-11),(1,1),(0,1)],-width/2,width)
+        shape = BRepBuilderAPI_Transform(raw.shape, move, True).Shape()
+        return BodyGeometry(shape, faces(shape))
+    pair_info = SimpleNamespace(anchor=(0,0,0), depth_axis=(1.,0.,0.), width=4.,
+                                depth=.7, seat='seat',
+                                normal=gp_Dir(0,0,1).Transformed(move).Coord())
+    doc = SimpleNamespace(geometries={'seat': rail(8.), 'wall': rail(60.)})
+    focus = SimpleNamespace(v=SimpleNamespace(document=doc), adjacency={})
+    assert len(SnapFocus.local_faces(focus, 'seat', [1], pair_info)) == 6
+    assert SnapFocus.local_faces(focus, 'wall', [1], pair_info) == {1}
