@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.7 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.8-preview/InjectionPartAnalyzer-0.3.8-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.9 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.9-preview/InjectionPartAnalyzer-0.3.9-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
@@ -43,6 +43,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.9](docs/11-使用说明.md) | [窗口扣配对](src/ima/features/snap_windows.py)与[三维标注](src/ima/ui/snap_results.py)，支持斜向窗口、分段导入面和部分圆角。 |
 | [0.3.8](docs/11-使用说明.md) | 中文安装、直边卡扣配对、应变试算和臂长反推。 |
 | [0.3.7](docs/28-Windows安装版.md) | 单文件安装、自选目录、开始菜单和卸载。 |
 | [0.3.6](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.6-preview) | 结构检查、直边定向、实体剖切和截面测厚。 |

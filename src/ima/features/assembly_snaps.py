@@ -1,6 +1,7 @@
 """Assembly snap screening v1: extruded straight hooks with planar seats (mm)."""
 from dataclasses import dataclass
-from math import asin, degrees
+from math import asin, degrees, atan2
+from OCP.BRepCheck import BRepCheck_Analyzer
 import numpy as np
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Line, GeomAbs_Plane
@@ -20,6 +21,7 @@ class SnapPair:
     width: float
     angle: float
     gap: float
+    anchor: tuple = ()
 
     @property
     def kind(self):
@@ -136,6 +138,18 @@ def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
                     if depth <= 1e-5 or span <= 1e-5 or overlap(across) <= 1e-5:
                         continue
                     angle = degrees(asin(float(np.clip(arm.normal @ lock.normal, -1, 1))))
+                    if not all(BRepCheck_Analyzer(geometries[k].faces[f.index-1]).IsValid()
+                               for k,f in ((key,lock),(key,arm),(key,ramp),(other,seat))):
+                        continue
+                    anchor = root + lock.normal*gap.mean()/2
+                    for axis in (width,across):
+                        x,y = lock.points@axis,seat.points@axis
+                        anchor += axis*((max(x.min(),y.min())+min(x.max(),y.max()))/2-root@axis)
                     found.append(SnapPair(key, other, (lock.index, arm.index, ramp.index),
-                                          seat.index, depth, span, angle, max(0., float(gap.mean()))))
+                                          seat.index, depth, span, angle, max(0., float(gap.mean())),tuple(anchor)))
+    from .snap_windows import window_pairs
+    window_pairs(geometries, found, cancel, progress)
+    if found:
+        x,y,_ = np.mean([p.anchor for p in found],axis=0)
+        found.sort(key=lambda p: atan2(x-p.anchor[0],p.anchor[1]-y) % (2*np.pi))
     return found
