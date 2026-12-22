@@ -37,7 +37,7 @@ class ApplicationService:
                 progress('[1] 并行校验未完成，重新按顺序检查')
             else:
                 progress('[97] 汇总检查建议')
-                result = self.analyze(exact, body_ids, cancel)
+                result = self.analyze(exact, body_ids, cancel, features_ready=True)
                 result.timings.update(thickness_s=exact.timings['thickness_s'], recognition_s=exact.timings['features_s'],
                     fingerprints_s=exact.timings['faces_s'], source_bounds_s=exact.timings['bounds_s'])
                 return result
@@ -112,7 +112,7 @@ class ApplicationService:
         body.findings = []
         body.calculation_result = {}
 
-    def analyze(self, document, body_ids, cancel=lambda: False, progress=lambda text: None):
+    def analyze(self, document, body_ids, cancel=lambda: False, progress=lambda text: None, *, features_ready=False):
         if document.preview_only:
             raise ValueError("请先完成工程几何校验")
         from ima.features.recognizer import recognize
@@ -139,7 +139,7 @@ class ApplicationService:
                 timings['thickness_s'] += time.perf_counter() - start
                 stage(65, '匹配结构侧面')
                 start = time.perf_counter()
-                if not body.features and body.kind == "solid" and body.valid:
+                if not features_ready and not body.features and body.kind == "solid" and body.valid:
                     steps = iter((68, 78, 90))
                     body.features = recognize(body, geometry, report=lambda text: stage(next(steps), text))
                 stage(98, '汇总检查建议')

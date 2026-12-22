@@ -429,7 +429,11 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
                 break
 
 
-def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None) -> list[Feature]:
+def boss_candidates(geometry):
+    return _bosses(_Solid(geometry.shape), geometry)
+
+
+def structure_candidates(body: Body, geometry: BodyGeometry, *, report=lambda text: None, include_bosses=True):
     """Return stable, 1-based-face candidates for one solid without mutating input."""
     solids = explore(geometry.shape, TopAbs_SOLID)
     if not body.valid or len(solids) != 1:
@@ -437,13 +441,21 @@ def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None) -
     solid, planes = _Solid(solids[0]), _planes(geometry)
     rectangles = tuple(_rectangles(planes))
     report('识别 BOSS 柱')
-    candidates = _bosses(solid, geometry)
+    candidates = _bosses(solid, geometry) if include_bosses else []
     report('检查加强筋和卡扣')
     candidates.extend(_ribs(body, solid, rectangles))
     candidates.extend(_snaps(solid, planes, rectangles))
     report('检查与壳体相连的筋位')
     known = {tuple(c[1]) for c in candidates if c[0] == "rib"}
     candidates.extend(_trimmed_ribs(body, geometry, planes, solid, known))
+    return candidates
+
+
+def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None) -> list[Feature]:
+    return build_features(body, structure_candidates(body, geometry, report=report))
+
+
+def build_features(body, candidates):
     candidates.sort(key=lambda c: (c[0], tuple(round(x, 6) for x in c[2].get("center", [])), c[1]))
     counts, seen, result = {}, set(), []
     for kind, face_ids, dimensions, evidence in candidates:

@@ -31,6 +31,12 @@ from ima.ui.model_appearance import ModelAppearance
 
 
 class CadViewport(QWidget):
+    batching = False
+
+    def redraw(self):
+        if not self.batching and self.view:
+            self.view.Redraw()
+
     section_blank = Signal()
     snap_detail = False
     snap_meter = None
@@ -119,7 +125,7 @@ class CadViewport(QWidget):
             self.cube.install()
             if self.document:
                 self.set_document(self.document)
-            self.view.Redraw()
+            self.redraw()
             qt_window = self.window().windowHandle()
             if qt_window is not None:
                 qt_window.screenChanged.connect(self._refresh_cube_scale)
@@ -201,8 +207,11 @@ class CadViewport(QWidget):
         self._overlay_clips.clear()
         for body in document.project.bodies:
             actor = make_actor(document.geometries[body.id].shape, body.color, body.kind, self.render_style)
-            self.context.Display(actor, False)
-            self.context.SetDisplayMode(actor, 1, False)
+            if self.batching:
+                self.context.Display(actor, 1, self._selection_number(), False)
+            else:
+                self.context.Display(actor, False)
+                self.context.SetDisplayMode(actor, 1, False)
             self.actors[body.id] = actor
             if not body.visible:
                 self.context.Erase(actor, False)
@@ -224,7 +233,7 @@ class CadViewport(QWidget):
                     apply_actor_style(actor, body.color, body.kind, style)
                     self.context.Redisplay(actor, False)
             self.appearance.apply_all()
-            self.view.Redraw()
+            self.redraw()
 
     def retire_actors(self, actors):
         was_empty = not self._retired
@@ -289,7 +298,7 @@ class CadViewport(QWidget):
         self.view.SetCamera(old_camera)
         self.cube.activate()
         self._rollback = None
-        self.view.Redraw()
+        self.redraw()
 
     def finalize_prepared(self):
         if self._rollback:
@@ -365,7 +374,7 @@ class CadViewport(QWidget):
             method = self.context.Display if visible else self.context.Erase
             method(self.actors[body_id], False)
             self.set_selection_mode(self.selection_mode)
-            self.view.Redraw()
+            self.redraw()
 
     def fit(self):
         self.navigation_epoch += 1
@@ -377,7 +386,7 @@ class CadViewport(QWidget):
                 self.view.FitAll(box, 0.08, False)
             self.view.ZFitAll()
             self.camera_moved.emit()
-            self.view.Redraw()
+            self.redraw()
 
     def standard_view(self, direction=(1, -1, 1)):
         if self.view:
@@ -387,7 +396,7 @@ class CadViewport(QWidget):
     def select_body(self, body_id):
         self.clear_overlays()
         if self.context and body_id in self.actors:
-            self.context.SetSelected(self.actors[body_id], True)
+            self.context.SetSelected(self.actors[body_id], not self.batching)
 
     def clear_overlays(self):
         if self.context:
@@ -396,7 +405,7 @@ class CadViewport(QWidget):
             self.overlays.clear()
             self._overlay_owners.clear()
             self._overlay_clips.clear()
-            self.view.Redraw()
+            self.redraw()
 
     def _register_overlay(self, actor, body_id=None):
         self.overlays.append(actor)
@@ -428,7 +437,7 @@ class CadViewport(QWidget):
         for actor in self.overlays:
             self._synchronize_overlay(actor)
         if self.view:
-            self.view.Redraw()
+            self.redraw()
 
     def highlight_faces(self, body_id, face_ids, color=(1.0, 0.62, 0.16), clear=True):
         if clear:
@@ -445,7 +454,7 @@ class CadViewport(QWidget):
             self.context.Display(actor, 0, -1, False)
             self.context.Deactivate(actor)
             self._register_overlay(actor, body_id)
-        self.view.Redraw()
+        self.redraw()
 
     def show_loads(self, body):
         if not self.context or not body.visible:
@@ -485,7 +494,7 @@ class CadViewport(QWidget):
             self.context.Display(actor, False)
             self.context.Deactivate(actor)
             self._register_overlay(actor, body_id)
-            self.view.Redraw()
+            self.redraw()
 
     def dump(self, path):
         if not self.view:
@@ -494,14 +503,14 @@ class CadViewport(QWidget):
 
     def paintEvent(self, event):
         if self.view:
-            self.view.Redraw()
+            self.redraw()
 
     def resizeEvent(self, event):
         if self.view:
             self.view.MustBeResized()
             self.camera_moved.emit()
             self._refresh_cube_scale()
-            self.view.Redraw()
+            self.redraw()
 
     def _xy(self, event):
         ratio = self.devicePixelRatioF()
@@ -531,7 +540,7 @@ class CadViewport(QWidget):
             self.camera_moved.emit()
         finally:
             self.view.SetImmediateUpdate(previous)
-        self.view.Redraw()
+        self.redraw()
 
     def mouseMoveEvent(self, event):
         if not self.view:
@@ -594,7 +603,7 @@ class CadViewport(QWidget):
             actor.SetZLayer(Graphic3d_ZLayerId_Topmost)
             self.context.Display(actor, 0, -1, False)
             self.hover_edge = actor
-        self.view.Redraw()
+        self.redraw()
         return True
 
     def mouseReleaseEvent(self, event):
@@ -635,7 +644,7 @@ class CadViewport(QWidget):
                 self._press = None
                 return
             self.context.SelectDetected()
-            self.view.Redraw()
+            self.redraw()
             self.context.InitSelected()
             if self.context.MoreSelected():
                 actor = self.context.SelectedInteractive()

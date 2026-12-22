@@ -228,7 +228,7 @@ def face_info(geometry: BodyGeometry, face_id: int) -> dict:
     return info
 
 
-def face_fingerprints(geometry: BodyGeometry) -> list[str]:
+def face_fingerprints(geometry: BodyGeometry, *, start=0, stop=None) -> list[str]:
     """Hash ordered exact faces without display triangulation, for validation.
 
     Requires the same source hash and parser version; no automatic remapping.
@@ -237,7 +237,7 @@ def face_fingerprints(geometry: BodyGeometry) -> list[str]:
     from OCP.BRepTools import BRepTools
     from OCP.TopTools import TopTools_FormatVersion_VERSION_3
     result = []
-    for face in geometry.faces:
+    for face in geometry.faces[start:stop]:
         stream = io.BytesIO()
         BRepTools.Write_s(face, stream, False, False, TopTools_FormatVersion_VERSION_3)
         result.append(hashlib.sha256(stream.getvalue()).hexdigest())

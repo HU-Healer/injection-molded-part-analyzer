@@ -88,7 +88,9 @@ class ModelAppearance(QObject):
             self._states.clear()
             self.scope, self.body_id = "current", None
         self._states = {key: self.state_for(key) for key in body_ids}
-        self.apply_all()
+        # A newly created actor already has the default opaque, edged style.
+        if not (reset and getattr(self.viewport, 'batching', False)):
+            self.apply_all()
         self.changed.emit()
 
     def snapshot(self):
@@ -122,7 +124,8 @@ class ModelAppearance(QObject):
                 # Redisplay preserves erased/displayed status and selection.
                 context.Redisplay(actor, False)
         if self.viewport.view is not None:
-            self.viewport.view.Redraw()
+            if not getattr(self.viewport, "batching", False):
+                self.viewport.view.Redraw()
 
     def reset(self, scope="all", body_id=None):
         scope = _scope(scope)

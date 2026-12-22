@@ -240,4 +240,5 @@ class BoundingBoxOverlay(QObject):
 
     def _redraw(self):
         if self.viewport.view is not None:
-            self.viewport.view.Redraw()
+            if not getattr(self.viewport, "batching", False):
+                self.viewport.view.Redraw()

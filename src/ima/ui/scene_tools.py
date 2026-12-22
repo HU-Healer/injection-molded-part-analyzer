@@ -386,7 +386,8 @@ class SceneTools(QObject):
 
     def _redraw(self):
         if self.viewport.view is not None:
-            self.viewport.view.Redraw()
+            if not getattr(self.viewport, "batching", False):
+                self.viewport.view.Redraw()
 
     def handle_press(self, x, y):
         if not self._detect_manipulator(x, y):

@@ -786,9 +786,14 @@ class MainWindow(QMainWindow):
             self.set_document(document[2])
             self.review.open_mode('review')
             return
-        self.set_document(document)
-        self.set_step(5)
-        self.workspace.set_issues_visible(False)
+        self.viewport.batching = 'parallel_s' in document.timings
+        try:
+            self.set_document(document)
+            self.set_step(5)
+            self.workspace.set_issues_visible(False)
+        finally:
+            self.viewport.batching = False
+            self.viewport.redraw()
         if any(b.stale and b.included for b in document.project.bodies):
             self.import_progress.fail('部分零件未完成，请打开检查明细。')
         else:

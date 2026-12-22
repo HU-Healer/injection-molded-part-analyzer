@@ -31,3 +31,20 @@ def test_cancel_and_fallback(tmp_path, monkeypatch):
     result = service.analyze_preview(doc, ids, lambda: False, lambda _: None)
     assert result.project.bodies[0].thickness['nominal_mm'] == 2
     assert doc.preview_only and not doc.project.bodies[0].thickness
+
+
+def test_worker_assembly_matches_original_step(tmp_path):
+    source = write_step(plate(), tmp_path/'solid.step')
+    preview = read_step(source, preview=True)
+    body, = preview.project.bodies
+    service = ApplicationService()
+    original = service.prepare_original(preview, lambda: False, lambda _: None)
+    expected = service.analyze(original, [body.id])
+    steps = []
+    result = parallel_check.prepare_parallel(preview, lambda: False, steps.append)
+    actual = service.analyze(result, [body.id], features_ready=True)
+    assert actual.project.to_dict() == expected.project.to_dict()
+    assert actual.draft_candidates == expected.draft_candidates
+    assert result.geometries[body.id]._step_digest == original.geometries[body.id]._step_digest
+    assert steps[-1].startswith('[94]')
+    assert preview.preview_only and not body.thickness
