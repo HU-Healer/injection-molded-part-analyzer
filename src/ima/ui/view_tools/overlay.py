@@ -203,6 +203,7 @@ class ViewerToolsOverlay(QObject):
         self.candidate_combo.setMaximumWidth(220)
         self.candidate_combo.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.instruction = InstructionLabel()
+        self.instruction.setTextFormat(Qt.PlainText)
         self.instruction.setText('选择工具后开始；使用原装配坐标。Esc停止选择。')
         self.instruction.setObjectName('muted')
         self.instruction.setWordWrap(False)

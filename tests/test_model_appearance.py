@@ -193,7 +193,9 @@ def test_appearance_keeps_native_explosion_clip_and_selection_modes(native_view)
         assert actor.LocalTransformation().TranslationPart().Coord() == pytest.approx(states[key][0])
         assert list(modes) == states[key][1]
         assert actor.ClipPlanes().Size() == 1
-        assert actor.ClipPlanes().First() == native_view.scene.clip_plane
+        plane = actor.ClipPlanes().First()
+        assert plane == native_view.scene._solid_clip and plane.IsCapping()
+        assert plane.ToPlane().Coefficients() == native_view.scene.clip_plane.ToPlane().Coefficients()
         assert actor.DisplayMode() == 1
     assert doc.project.to_dict() == before
 

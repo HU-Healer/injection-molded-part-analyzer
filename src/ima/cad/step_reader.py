@@ -170,6 +170,10 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
             body_id = "/".join(path_parts) + f"/{kind}:{index}"
             part_faces = faces(part)
             valid = BRepCheck_Analyzer(part).IsValid()
+            if not preview:
+                # Meshing and property queries can change OCCT serialization flags.
+                from ima.cad.measurement_source import root_digest
+                original_digest = root_digest(part)
             source_area = None if preview else area(part)
             source_volume = volume(part) if not preview and kind == "solid" and valid else None
             bounds_start = time.perf_counter()
@@ -178,6 +182,8 @@ def read_step(path, unit_override: str | None = None, *, cancel=lambda: False, p
             timings["source_bounds_s"] = timings.get("source_bounds_s", 0.0) + bounds_seconds
             body = Body(id=body_id, name=name if len(parts) == 1 else f"{name} · {index}", kind=kind, definition_id=_entry(definition) + f"/{kind}:{index}", instance_path=" / ".join(name_parts), color=rgb[:], included=kind == "solid", valid=valid, bbox=source_bounds, area_mm2=source_area, volume_mm3=source_volume, face_count=len(part_faces))
             geometries[body_id] = BodyGeometry(part, part_faces)
+            if not preview:
+                geometries[body_id]._step_digest = original_digest
             if preview:
                 project.bodies.append(body)
                 timings["properties_s"] += time.perf_counter() - property_start

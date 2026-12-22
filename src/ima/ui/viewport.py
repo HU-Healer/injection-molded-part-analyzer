@@ -98,7 +98,7 @@ class CadViewport(QWidget):
         try:
             ctypes.pythonapi.PyCapsule_New.restype = ctypes.py_object
             ctypes.pythonapi.PyCapsule_New.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
-            handle = ctypes.pythonapi.PyCapsule_New(ctypes.c_void_p(int(self.winId())), None, None)
+            hwnd_capsule = ctypes.pythonapi.PyCapsule_New(ctypes.c_void_p(int(self.winId())), None, None)
             self.driver = OpenGl_GraphicDriver(Aspect_DisplayConnection())
             self.viewer = V3d_Viewer(self.driver)
             self.viewer.SetDefaultLights()
@@ -109,7 +109,7 @@ class CadViewport(QWidget):
             for kind in (Prs3d_TypeOfHighlight_Selected, Prs3d_TypeOfHighlight_LocalSelected):
                 self.context.HighlightStyle(kind).SetColor(Quantity_Color(0.42, 0.62, 0.79, Quantity_TOC_RGB))
             self.view = self.viewer.CreateView()
-            self.native_window = WNT_Window(handle)
+            self.native_window = WNT_Window(hwnd_capsule)
             self.view.SetWindow(self.native_window)
             self.view.SetBackgroundColor(Quantity_Color(0.949, 0.961, 0.973, Quantity_TOC_RGB))
             configure_view(self.context, self.view, self.render_style)
@@ -117,14 +117,27 @@ class CadViewport(QWidget):
             self.view.TriedronDisplay(Aspect_TOTP_RIGHT_LOWER, Quantity_Color(Quantity_NOC_GRAY50), 0.08, V3d_ZBUFFER)
             self.view.MustBeResized()
             self.cube.install()
-            handle = self.window().windowHandle()
-            if handle is not None:
-                handle.screenChanged.connect(self._refresh_cube_scale)
             if self.document:
                 self.set_document(self.document)
             self.view.Redraw()
+            qt_window = self.window().windowHandle()
+            if qt_window is not None:
+                qt_window.screenChanged.connect(self._refresh_cube_scale)
             self.initialized.emit()
         except Exception as error:
+            from contextlib import suppress
+            failed_view, self.view = self.view, None
+            failed_context, self.context = self.context, None
+            self.cube.cube = None
+            self.actors.clear()
+            self.overlays.clear()
+            with suppress(Exception):
+                if failed_context is not None:
+                    failed_context.RemoveAll(False)
+            with suppress(Exception):
+                if failed_view is not None:
+                    failed_view.Remove()
+            self.viewer = self.native_window = self.driver = None
             self.error.emit(f"三维显示初始化失败：{error}")
 
     def shutdown(self):
@@ -136,6 +149,7 @@ class CadViewport(QWidget):
         if self._shutdown:
             return
         self._shutdown = True
+        self.section_edges.cancel()
         self.preparation.cancel()
         native_view, self.view = self.view, None
         self.bounding_box.clear()
@@ -283,7 +297,7 @@ class CadViewport(QWidget):
             self._rollback = None
 
     def set_selection_mode(self, mode, *, force=False):
-        if self.snap_detail:
+        if getattr(self, 'snap_detail', False):
             return
         self._edge_preview(None)
         self.selection_mode = mode
@@ -538,6 +552,8 @@ class CadViewport(QWidget):
                 self._navigate(self.view.Rotation, x, y)
             self._last = x, y
         else:
+            if not self.selection_enabled and not self.tool_selection:
+                return
             if self.snap_detail:
                 if self.snap_meter:
                     self.snap_meter.hover(x,y)

@@ -32,6 +32,9 @@ def _identity(doc):
 
 
 def _worker(pipe, source, units, job, settings):
+    # Wait for parent ownership before opening any CAD data.
+    if pipe.recv() != 'start':
+        return
     start = time.perf_counter()
     doc = read_step(source, units, preview=True)
     body, = doc.project.bodies
@@ -70,15 +73,28 @@ def prepare_parallel(preview, cancel, progress):
     results = {}
     started = time.perf_counter()
     progress('[2] 读取原始模型')
+    owner = group = None
     try:
+        if os.name == 'nt':
+            from ima.cad.bounds_process import _Win32
+            owner = _Win32()
+            group = owner.create_job()
         for job in jobs:
             if cancel():
                 raise TaskCancelled('检查已取消')
             pipe, child = ctx.Pipe()
             process = ctx.Process(target=_worker, args=(child, source, units, job, old.settings), daemon=True)
-            process.start()
-            child.close()
+            try:
+                process.start()
+            except BaseException:
+                pipe.close()
+                raise
+            finally:
+                child.close()
             pending[job] = pipe, process
+            if group:
+                owner.assign_worker(group, process.sentinel)
+            pipe.send('start')
         # Fresh STEP roots only. Defer expensive properties until all workers agree.
         doc = read_step(source, units, preview=True, cancel=cancel)
         identity = _identity(doc)
@@ -86,6 +102,7 @@ def prepare_parallel(preview, cancel, progress):
         if identity[0] != preview.project.source_sha256 or not body.valid or body.kind != 'solid':
             raise ValueError('源文件已变化，请重新打开 STEP')
         geometry = doc.geometries[body.id]
+        geometry._step_digest = identity[-1].hex()
         progress('[22] 核对表面、测量尺寸和识别结构')
         tick = time.perf_counter()
         body.area_mm2 = area(geometry.shape)
@@ -109,7 +126,10 @@ def prepare_parallel(preview, cancel, progress):
                     if not process.is_alive():
                         raise RuntimeError('检查进程异常退出')
                     continue
-                key, value, read, elapsed, compute = pipe.recv()
+                try:
+                    key, value, read, elapsed, compute = pipe.recv()
+                except (TypeError, ValueError) as exc:
+                    raise RuntimeError('并行检查结果格式异常') from exc
                 if key != identity:
                     raise RuntimeError('原始几何不一致')
                 results[job] = value
@@ -138,9 +158,15 @@ def prepare_parallel(preview, cancel, progress):
         doc.timings['parallel_s'] = time.perf_counter()-started
         return doc
     finally:
+        if group:
+            owner.close(group)
         for pipe, process in pending.values():
             pipe.close()
-            if process.is_alive():
+            if not group and process.is_alive():
                 process.terminate()
-            process.join()
-            process.close()
+            process.join(timeout=2)
+            if process.is_alive():
+                process.kill()
+                process.join(timeout=2)
+            if not process.is_alive():
+                process.close()

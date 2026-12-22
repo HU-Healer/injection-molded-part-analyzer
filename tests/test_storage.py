@@ -64,6 +64,15 @@ def test_malformed_load_direction_is_rejected_on_restore(saved_project, tmp_path
         load_project(archive, tmp_path / "cache")
 
 
+def test_versioned_filename_preserves_previous_project(saved_project, tmp_path):
+    from ima.storage.project import save_project
+    prior = tmp_path / '外壳_v1.ima-project'
+    prior.write_bytes(b'previous')
+    assert save_project(saved_project, tmp_path/'外壳_v1.2').name == '外壳_v1.2.ima-project'
+    assert prior.read_bytes() == b'previous'
+    assert save_project(saved_project, tmp_path/'外壳.IMA-PROJECT').name == '外壳.IMA-PROJECT'
+
+
 def test_round_trip_embeds_original_and_keeps_all_per_instance_data(saved_project, tmp_path):
     from ima.storage.project import load_project, save_project
     before = saved_project.to_dict()

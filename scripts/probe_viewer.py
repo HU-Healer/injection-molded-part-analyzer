@@ -39,6 +39,8 @@ view.Redraw()
 def finish():
     output = Path("artifacts/probe.png")
     print("DUMP", view.Dump(str(output)), flush=True)
+    context.RemoveAll(False)
+    view.Remove()
     app.quit()
 
 QTimer.singleShot(1200, finish)

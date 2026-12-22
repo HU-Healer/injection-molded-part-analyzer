@@ -95,7 +95,7 @@ def boss_caps(geometry, feature):
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.GeomAbs import GeomAbs_Plane, GeomAbs_Cylinder
     from OCP.TopAbs import TopAbs_EDGE
-    from ima.cad.topology import explore, area
+    from ima.cad.topology import EdgeKey, explore, area
     outer = feature.dimensions.get('outer_diameter_mm')
     inner = feature.dimensions.get('inner_diameter_mm')
     if not outer or not inner or outer <= inner:
@@ -106,10 +106,10 @@ def boss_caps(geometry, feature):
         surface = BRepAdaptor_Surface(face)
         if surface.GetType() == GeomAbs_Cylinder:
             large = surface.Cylinder().Radius() > (outer+inner)/4
-            edges[large].update(hash(e) for e in explore(face, TopAbs_EDGE))
+            edges[large].update(EdgeKey(e) for e in explore(face, TopAbs_EDGE))
     for i, face in enumerate(geometry.faces, 1):
         if BRepAdaptor_Surface(face).GetType() != GeomAbs_Plane:
             continue
-        boundary = {hash(e) for e in explore(face, TopAbs_EDGE)}
+        boundary = {EdgeKey(e) for e in explore(face, TopAbs_EDGE)}
         if all(group & boundary for group in edges) and area(face) <= pi*(outer**2-inner**2)*.26:
             yield i

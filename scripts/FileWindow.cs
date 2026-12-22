@@ -35,6 +35,18 @@ sealed class RoundButton : Button {
 
 // The file picker is interactive before Python, Qt or OCCT is loaded.
 sealed class FileWindow : Form {
+    readonly System.Collections.Generic.List<IDisposable> resources = new System.Collections.Generic.List<IDisposable>();
+    T Own<T>(T value) where T : IDisposable {
+        resources.Add(value);
+        return value;
+    }
+    protected override void Dispose(bool disposing) {
+        base.Dispose(disposing);
+        if (disposing) {
+            foreach (var item in resources) item.Dispose();
+            resources.Clear();
+        }
+    }
     static readonly string Core = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "workbench", "注塑零件分析工具.exe");
     readonly Label hint = new Label();
     readonly Button open = new RoundButton();
@@ -44,7 +56,15 @@ sealed class FileWindow : Form {
         return Process.Start(new ProcessStartInfo(Core, args) { UseShellExecute = false });
     }
     static string Quote(string value) {
-        return "\"" + value + new string('\\', value.Length - value.TrimEnd('\\').Length) + "\"";
+        var text = new System.Text.StringBuilder("\"");
+        int slashes = 0;
+        foreach (char c in value) {
+            if (c == '\\') { slashes++; continue; }
+            text.Append('\\', c == '"' ? 2 * slashes + 1 : slashes);
+            text.Append(c);
+            slashes = 0;
+        }
+        return text.Append('\\', 2 * slashes).Append('"').ToString();
     }
     [STAThread] static int Main(string[] args) {
         Application.EnableVisualStyles();
@@ -75,9 +95,9 @@ sealed class FileWindow : Form {
     }
     Rectangle BoundsWithOrigin() { return new Rectangle(Point.Empty, Size); }
     FileWindow() {
-        Text = "注塑零件分析工具 0.3.12 预览版";
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Font = new Font("Microsoft YaHei UI", 10);
+        Text = "注塑零件分析工具 0.3.13 预览版";
+        Icon = Own(Icon.ExtractAssociatedIcon(Application.ExecutablePath));
+        Font = Own(new Font("Microsoft YaHei UI", 10));
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(244,247,250);
         ForeColor = Color.FromArgb(24,52,77);
@@ -85,9 +105,9 @@ sealed class FileWindow : Form {
         Size = new Size(Math.Min(1480,area.Width-16),Math.Min(940,area.Height-48)); MinimumSize = new Size(600,400);
         card.BackColor = BackColor; card.SetBounds((ClientSize.Width-540)/2,(ClientSize.Height-240)/2,540,240);
         card.Anchor = AnchorStyles.None; Controls.Add(card);
-        var symbol = new PictureBox { Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom };
+        var symbol = new PictureBox { Image = Own(Icon.ToBitmap()), SizeMode = PictureBoxSizeMode.Zoom };
         symbol.SetBounds(250,12,40,40); card.Controls.Add(symbol);
-        var title = new Label { Text = "拖入 STEP，开始看图", Font = new Font(Font.FontFamily,22,FontStyle.Bold,GraphicsUnit.Pixel), TextAlign = ContentAlignment.MiddleCenter };
+        var title = new Label { Text = "拖入 STEP，开始看图", Font = Own(new Font(Font.FontFamily,22,FontStyle.Bold,GraphicsUnit.Pixel)), TextAlign = ContentAlignment.MiddleCenter };
         title.SetBounds(0,62,540,36); card.Controls.Add(title);
         hint.Text = "查看尺寸    ·    检查筋位和柱位    ·    核对拔模方向";
         hint.ForeColor = Color.SlateGray; hint.TextAlign = ContentAlignment.MiddleCenter;
@@ -112,7 +132,7 @@ sealed class FileWindow : Form {
     }
     void AddButton(Button b,string text,int x,int y,bool primary,EventHandler handler) {
         var blue = Color.FromArgb(0,103,192);
-        b.Text=text; b.SetBounds(x,y,y>190 ? 144 : primary ? 108 : 98,44); b.Font=new Font(Font.FontFamily,13,FontStyle.Bold,GraphicsUnit.Pixel); b.FlatStyle=FlatStyle.Flat;
+        b.Text=text; b.SetBounds(x,y,y>190 ? 144 : primary ? 108 : 98,44); b.Font=Own(new Font(Font.FontFamily,13,FontStyle.Bold,GraphicsUnit.Pixel)); b.FlatStyle=FlatStyle.Flat;
         b.ForeColor=primary ? Color.White : blue; b.BackColor=primary ? blue : Color.White;
         b.FlatAppearance.BorderColor=primary ? blue : Color.LightSteelBlue;
         b.Cursor=Cursors.Hand; b.Click+=handler; card.Controls.Add(b);
@@ -126,15 +146,21 @@ sealed class FileWindow : Form {
         opening=true; card.Enabled=false; UseWaitCursor=true;
         hint.Text="正在打开三维工作台…"; Refresh();
         try {
-            var args = path == null ? "--demo" : Quote(Path.GetFullPath(path));
-            if (verify!=null) args=args + " --verify-review " + args + " --verify-output " + Quote(verify);
+            var args = verify != null
+                ? "--verify-review " + Quote(Path.GetFullPath(path)) + " --verify-output " + Quote(verify)
+                : path == null ? "--demo" : Quote(Path.GetFullPath(path));
             var child=Launch(args);
             var timer=new Timer { Interval=60 };
             timer.Tick += delegate {
                 child.Refresh();
                 if (!child.HasExited && child.MainWindowHandle==IntPtr.Zero) return;
-                timer.Stop(); timer.Dispose(); Hide();
-                if (verify!=null) { child.WaitForExit(); Environment.ExitCode=child.ExitCode; }
+                timer.Stop(); timer.Dispose();
+                if (verify!=null) { Hide(); child.WaitForExit(); }
+                if (child.HasExited) {
+                    Environment.ExitCode=child.ExitCode;
+                    if (verify==null && child.ExitCode!=0)
+                        MessageBox.Show(this, "三维工作台启动失败，退出码 " + child.ExitCode, "打开失败");
+                }
                 child.Dispose(); Close();
             };
             timer.Start();

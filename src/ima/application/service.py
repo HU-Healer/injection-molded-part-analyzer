@@ -1,6 +1,8 @@
 from pathlib import Path
 import time
 import hashlib
+from copy import deepcopy
+from pickle import UnpicklingError
 
 from ima.cad.step_reader import read_step, CadDocument
 from ima.domain.models import Project, Finding
@@ -19,7 +21,7 @@ class ApplicationService:
             raise ValueError("STEP 源文件或对象已变化，请重新打开后再分析")
         for old, body in zip(before.bodies, after.bodies):
             body.visible, body.included = old.visible, old.included
-            body.settings, body.stale = old.settings, old.stale
+            body.settings, body.stale = deepcopy(old.settings), old.stale
 
     def import_step(self, path, unit_override=None, *, cancel=lambda: False, progress=None):
         return read_step(path, unit_override, cancel=cancel, progress=progress)
@@ -29,7 +31,9 @@ class ApplicationService:
         if eligible(preview, body_ids):
             try:
                 exact = prepare_parallel(preview, cancel, progress)
-            except (RuntimeError, OSError, EOFError):
+            except (RuntimeError, OSError, EOFError, UnpicklingError):
+                if cancel():
+                    raise AnalysisCancelled('检查已取消')
                 progress('[1] 并行校验未完成，重新按顺序检查')
             else:
                 progress('[97] 汇总检查建议')

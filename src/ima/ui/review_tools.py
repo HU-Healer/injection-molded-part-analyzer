@@ -154,8 +154,8 @@ class ReviewTools(QWidget):
         w.end_pick()
         w.view_tools.before_engineering_pick()
         if mode == 'review' and not b.features:
-            doc = w.document
-            w.runner.start(lambda cancel, progress: ('review', b.id, w.service.recognize_only(doc, b.id, cancel, progress)))
+            from ima.ui.analysis_jobs import start_analysis
+            start_analysis(w, [b.id], review=True)
             return
         self.open_mode(mode)
 
@@ -359,7 +359,11 @@ class ReviewTools(QWidget):
 
     def check(self):
         b = self.w.current_body
-        g = self.w.document.geometries[b.id]
+        try:
+            g = self.w.document.geometries[b.id].detached()
+        except Exception as exc:
+            self.w.show_error(f'无法准备拔模检查：{exc}')
+            return
         direction, limit = self.axis.currentData(), self.limit.value()
         self.w.runner.start(lambda cancel, progress: check_draft(b, g, direction, limit, cancel, progress))
 

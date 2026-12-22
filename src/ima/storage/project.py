@@ -255,12 +255,17 @@ def _same_file(first: Path, second: Path) -> bool:
     return first.exists() and second.exists() and os.path.samefile(first, second)
 
 
+def project_target(path):
+    requested = Path(path)
+    return requested if requested.suffix.lower() == ".ima-project" else Path(str(requested) + ".ima-project")
+
+
 def save_project(project: Project, path: str | os.PathLike) -> Path:
     """Save a portable package atomically; reject a source changed since import."""
     temporary = None
     try:
         requested = Path(path)
-        target = requested.with_suffix(".ima-project")
+        target = project_target(requested)
         source = Path(project.source_path)
         if not project.source_path or not source.is_file():
             raise ValueError("源 STEP 文件不存在，无法保存项目")

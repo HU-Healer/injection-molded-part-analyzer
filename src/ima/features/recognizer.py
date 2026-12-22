@@ -32,7 +32,7 @@ from OCP.TopAbs import TopAbs_EDGE, TopAbs_IN, TopAbs_SOLID, TopAbs_VERTEX, TopA
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pnt
 
-from ima.cad.topology import BodyGeometry, area, explore
+from ima.cad.topology import BodyGeometry, EdgeKey, area, explore
 from ima.domain.models import Body, Feature
 
 TOL = 1e-6
@@ -346,10 +346,11 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
     adjacent = {i: set() for i in range(1, len(geometry.faces) + 1)}
     for i, face in enumerate(geometry.faces, 1):
         for edge in explore(face, TopAbs_EDGE):
-            other = edges.setdefault(hash(edge), i)
-            if i != other:
+            owners = edges.setdefault(EdgeKey(edge), set())
+            for other in owners - {i}:
                 adjacent[i].add(other)
                 adjacent[other].add(i)
+            owners.add(i)
     draft = body.settings.draft_axis if body.settings.draft_confirmed else None
     vertices = [p for plane in planes for p in plane.points]
     extremes = {}
