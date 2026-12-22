@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.13 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.13-preview/InjectionPartAnalyzer-0.3.13-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.14 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.14-preview/InjectionPartAnalyzer-0.3.14-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
@@ -43,6 +43,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.14](第三方许可说明.md) | 启动页随屏幕缩放，减少结构检查重复计算和视口重绘。商用分发仍需核对库源码和授权。 |
 | [0.3.13](src/ima/ui/analysis_jobs.py) | 隔离后台分析，改进剖切和测量，保存时保留版本号。分析后首次精确测量请保留原 STEP。 |
 | [0.3.12](src/ima/ui/snap_meter.py) | 调整卡扣剖切范围，点截面轮廓量厚度、边长和夹角。 |
 | [0.3.11](src/ima/ui/snap_section.py) | 原三维视口放大剖切，旋转看公母扣，点空白返回。 |

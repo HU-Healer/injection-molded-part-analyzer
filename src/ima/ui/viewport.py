@@ -558,14 +558,18 @@ class CadViewport(QWidget):
                 if self.snap_meter:
                     self.snap_meter.hover(x,y)
                 return
-            self.context.MoveTo(x, y, self.view, True)
+            # A single frame for OCCT hover and the custom vertex/edge highlight.
+            self.context.MoveTo(x, y, self.view, False)
+            redrawn = False
             if self.selection_mode in ('edge', 'vertex', 'auto', 'point'):
                 owner = self.context.DetectedOwner() if self.context.HasDetected() else None
                 shape = owner.Shape() if isinstance(owner, StdSelect_BRepOwner) else None
                 if shape and shape.ShapeType() == TopAbs_FACE and self.selection_mode == 'point':
                     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
                     shape = BRepBuilderAPI_MakeVertex(gp_Pnt(*self.view.ConvertWithProj(x,y)[:3])).Vertex()
-                self._edge_preview(shape if shape and shape.ShapeType() in (TopAbs_EDGE,TopAbs_VERTEX) else None)
+                redrawn = self._edge_preview(shape if shape and shape.ShapeType() in (TopAbs_EDGE,TopAbs_VERTEX) else None)
+            if not redrawn:
+                self.view.RedrawImmediate()
 
     def leaveEvent(self, event):
         self._edge_preview(None)
@@ -591,6 +595,7 @@ class CadViewport(QWidget):
             self.context.Display(actor, 0, -1, False)
             self.hover_edge = actor
         self.view.Redraw()
+        return True
 
     def mouseReleaseEvent(self, event):
         if self._navigation_press:

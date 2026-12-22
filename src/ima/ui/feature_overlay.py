@@ -107,9 +107,16 @@ def boss_caps(geometry, feature):
         if surface.GetType() == GeomAbs_Cylinder:
             large = surface.Cylinder().Radius() > (outer+inner)/4
             edges[large].update(EdgeKey(e) for e in explore(face, TopAbs_EDGE))
-    for i, face in enumerate(geometry.faces, 1):
-        if BRepAdaptor_Surface(face).GetType() != GeomAbs_Plane:
-            continue
-        boundary = {EdgeKey(e) for e in explore(face, TopAbs_EDGE)}
-        if all(group & boundary for group in edges) and area(face) <= pi*(outer**2-inner**2)*.26:
+    cache = geometry._values_for(geometry.shape)
+    if 'planar_edges' not in cache:
+        adjacent = {}
+        for i, face in enumerate(geometry.faces, 1):
+            if BRepAdaptor_Surface(face).GetType() == GeomAbs_Plane:
+                for edge in explore(face, TopAbs_EDGE):
+                    adjacent.setdefault(EdgeKey(edge), set()).add(i)
+        cache['planar_edges'] = adjacent
+    adjacent = cache['planar_edges']
+    inner_faces, outer_faces = ({i for e in group for i in adjacent.get(e, ())} for group in edges)
+    for i in sorted(inner_faces & outer_faces):
+        if area(geometry.face(i)) <= pi*(outer**2-inner**2)*.26:
             yield i
