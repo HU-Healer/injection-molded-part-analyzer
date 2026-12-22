@@ -41,6 +41,7 @@ class Callout(QLabel):
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.press = event.globalPosition().toPoint()-self.pos()
+            self.origin = event.globalPosition().toPoint()
 
     def mouseMoveEvent(self, event):
         if self.press is not None:
@@ -48,8 +49,11 @@ class Callout(QLabel):
             self.sync()
 
     def mouseReleaseEvent(self, event):
+        click = self.press is not None and (event.globalPosition().toPoint()-self.origin).manhattanLength() < 5
         self.mouseMoveEvent(event)
         self.press = None
+        if click and getattr(self,'on_click',None):
+            self.on_click()
 
     def follow_camera(self):
         self.sync(redraw=False)

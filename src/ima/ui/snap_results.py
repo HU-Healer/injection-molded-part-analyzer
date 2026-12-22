@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QComboBox, QHBoxLayo
 from ima.features.assembly_snaps import inspect_snaps
 from ima.ui.snap_trial import SnapTrial
 from ima.ui.view_tools.callout import Callout
+from ima.ui.snap_section import SnapSection
 from PySide6.QtCore import QTimer
 
 
@@ -36,6 +37,9 @@ class SnapResults(QWidget):
         self.choice.setMinimumWidth(160)
         self.choice.currentIndexChanged.connect(self.focus_pair)
         line.addWidget(self.choice)
+        self.cut = QPushButton('查看剖面')
+        self.cut.clicked.connect(lambda: self.section(self.choice.currentIndex()))
+        line.addWidget(self.cut)
         self.values = []
         for bg, fg in [('dbeefe','115da2'), ('d6f6eb','036551'), ('fff0d6','874900')]:
             value = QLabel()
@@ -67,7 +71,7 @@ class SnapResults(QWidget):
             self.choice.addItem(f'扣合候选 {i} / {len(pairs)} · {p.kind}')
             self.choice.setItemData(i-1, f'{p.hook} ↔ {p.seat}', 3)
         self.choice.blockSignals(False)
-        for item in [self.choice, *self.values]:
+        for item in [self.choice, self.cut, *self.values]:
             item.setVisible(bool(pairs))
         if pairs:
             self.focus_pair(0)
@@ -76,8 +80,8 @@ class SnapResults(QWidget):
                 for i,p in enumerate(pairs):
                     label = Callout(v,p.anchor,[],0)
                     label.setText(f'{i+1:02}   {p.kind}    ·    mm\n扣合量  {p.depth:.4f}     宽度  {p.width:.4f}')
-                    label.setToolTip('双击选择此扣位，拖动调整标注位置')
-                    label.mouseDoubleClickEvent = lambda event,j=i: self.choice.setCurrentIndex(j)
+                    label.setToolTip('单击查看剖面，拖动调整位置')
+                    label.on_click = lambda j=i: self.section(j)
                     self.labels.append(label)
                 v.camera_moved.connect(self.schedule)
                 v.installEventFilter(self)
@@ -85,6 +89,13 @@ class SnapResults(QWidget):
                 self.schedule()
         else:
             self.hint.setText('未找到匹配的直边卡扣。请核对两件是否已扣合；圆角过渡、曲面扣或间隙较大的结构请剖切复核。')
+
+    def section(self,index):
+        if index >= 0 and self.review.mode == 'snaps':
+            self.choice.setCurrentIndex(index)
+            dlg = SnapSection(self,self.review.w.document.geometries,self.pairs[index],index)
+            dlg.exec()
+            dlg.deleteLater()
 
     def schedule(self):
         self.layout_timer.start()

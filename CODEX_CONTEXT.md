@@ -2,7 +2,11 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 当前交付 · 0.3.9-preview
+## 当前交付 · 0.3.10-preview
+
+用户反馈外壳挡住扣位，需要点标注后直接放大看公母扣、扣合量和间隙。保留识别时的局部退让方向和挡面法向，cad/snap_section.py 以扣宽中点作局部平面与两实体求交，ui/snap_section.py 绘制双色轮廓及尺寸。保留拖动和返回原视角。实测十处闭合剖面，桌面原装配工作台点击斜扣第 10 号通过，本地截图 artifacts/cut310.png。仅展示局部静态剖面，尺寸沿用配对值。后续复核复杂斜挡面和更多装配体。
+
+## 历史交付 · 0.3.9-preview
 
 用户要求把临时测量集成进卡扣检查，并纠正角落漏检。旧版整体有效性过滤导致装配体无法配对，临时人工选面漏掉斜向反装扣。现仅卡扣初筛允许整体异常时核验局部面，保留警告。snap_windows.py 双向找平头、分段斜面和相邻圆柱过渡，做挡面求交和中截面测量。snap_results.py 复用测量引线。真实双壳 STEP 通过工作台导入并点击按钮，原 9 处和漏掉的角落均出现，10 处均提示疑似死扣。截图只在本机 artifacts/assembly39-0.png 和 assembly39-1.png。124 项通过，独立查看器 1 项默认跳过。下一步验证不同装配轴、真实活扣、复杂曲面和误报，当前不能推断实际拆卸力。
 
