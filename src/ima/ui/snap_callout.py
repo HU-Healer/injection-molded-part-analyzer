@@ -39,7 +39,8 @@ class Leaders(QWidget):
                 region -= QRegion(label.geometry())
         painter.setClipRegion(region)
         targets = {l: QPointF(*self.v.view.Convert(*l.anchor)) / self.v.devicePixelRatioF()
-                   for l in self.labels if l.isVisible() and self.v.view}
+                   for l in self.labels if l.isVisible() and self.v.view
+                   and (getattr(l, 'pinned', True) or l.underMouse())}
         # Bend in a shared column, then run horizontally to each attachment.
         limits = {}
         for label, dest in targets.items():
@@ -76,6 +77,14 @@ class Callout(BaseCallout):
             v.snap_leaders = Leaders(v)
         self.layer = v.snap_leaders
         self.layer.labels.append(self)
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self.layer.update()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.layer.update()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

@@ -484,7 +484,7 @@ class ViewerToolsOverlay(QObject):
         self._hidden_toolbar_tools = [name for name in self.buttons if name not in shown]
         for name, button in self.buttons.items():
             button.setVisible(name in shown)
-        self.toolbar_overflow_button.setVisible(bool(self._hidden_toolbar_tools))
+        self.toolbar_overflow_button.setVisible(True)
         self._populate_toolbar_menu()
 
     def _populate_toolbar_menu(self):
@@ -497,6 +497,11 @@ class ViewerToolsOverlay(QObject):
             action.setCheckable(button.isCheckable())
             action.setChecked(button.isChecked())
             action.triggered.connect(lambda checked=False, target=button: target.click())
+
+        shortcuts = getattr(self.viewport.window(), 'visibility_keys', None)
+        if shortcuts:
+            self.toolbar_overflow_menu.addSeparator()
+            self.toolbar_overflow_menu.addAction('实体显隐快捷键…', shortcuts.configure)
 
     def _bbox_page(self):
         layout = self._page('bbox')
