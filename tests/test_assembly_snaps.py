@@ -170,3 +170,15 @@ def test_latch_long_side_faces(angle):
     focus = SimpleNamespace(v=SimpleNamespace(document=doc), adjacency={})
     assert len(SnapFocus.local_faces(focus, 'seat', [1], pair_info)) == 6
     assert SnapFocus.local_faces(focus, 'wall', [1], pair_info) == {1}
+
+@pytest.mark.parametrize('slope, clearance', [(0, .1), (.5, .1), (0, 0)])
+def test_dimension_endpoints(slope, clearance):
+    import numpy as np
+    from ima.ui.snap_dimensions import endpoints
+    parts = pair(slope, clearance)
+    snap, = inspect_snaps(parts)
+    (tip, lip), (hook, seat) = endpoints(snap, parts)
+    assert (tip-lip) @ snap.depth_axis == pytest.approx(snap.depth)
+    assert np.linalg.norm(seat-hook) == pytest.approx(snap.gap)
+    assert (tip-hook) @ snap.normal == pytest.approx(0)
+    assert (lip-seat) @ snap.normal == pytest.approx(0)

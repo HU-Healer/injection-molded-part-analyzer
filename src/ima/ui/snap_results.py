@@ -3,6 +3,7 @@ from ima.features.assembly_snaps import inspect_snaps
 from ima.ui.snap_trial import SnapTrial
 from ima.ui.snap_callout import Callout
 from ima.ui.snap_section import SnapSection
+from ima.ui.snap_dimensions import SnapDimensions, Dimension
 from PySide6.QtCore import QTimer, Qt
 
 
@@ -35,6 +36,7 @@ class SnapResults(QWidget):
         self.section_parent = False
         self.detail = None
         self.focus = None
+        self.dimensions = None
         self.request_id = 0
         self.layout_timer = QTimer(self,interval=180,singleShot=True)
         self.layout_timer.timeout.connect(self.arrange)
@@ -187,13 +189,9 @@ class SnapResults(QWidget):
         self.width_info.setText(f'中截面   扣头 {hook:.4f} mm   /   窗口挡面 {seat:.4f} mm')
         self.width_info.setToolTip('沿扣合量中点截取两挡面。左右按初始观察方向，侧余量不是全程最小间隙。')
         for i, (gap, pos) in enumerate(sides):
-            label = Callout(w.viewport, tuple(pos), [], 0)
-            label.accent = '#087e71'
-            label.setStyleSheet(label.styleSheet().replace('#0672bf', label.accent))
             title = ('左', '右')[i] + ('侧间隙' if gap >= 0 else '侧超出')
-            label.setText(f'{title}  {abs(gap):.4f} mm')
+            label = Dimension(w.viewport, pos, title, abs(gap), '#087e71', ('扣头侧边', '窗口内边'))
             label.setToolTip(self.width_info.toolTip())
-            label.adjustSize()
             self.sides.append(label)
 
     def show_hook(self):
@@ -230,6 +228,9 @@ class SnapResults(QWidget):
                 # An invalid imported surface must not block review.
                 self.patches[key] = []
         self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
+        if self.dimensions:
+            self.dimensions.dispose()
+        self.dimensions = SnapDimensions(w.viewport, p, w.document.geometries)
         self.focus_pair(index)
         self.update_hint(p)
 
@@ -282,6 +283,9 @@ class SnapResults(QWidget):
     def back(self,refresh=True):
         self.request_id += 1
         if self.focus:
+            if self.dimensions:
+                self.dimensions.dispose()
+                self.dimensions = None
             self.clear_sides()
             self.hook_only.setChecked(False)
             self.ghost.hide()
@@ -347,17 +351,18 @@ class SnapResults(QWidget):
                 self.detail.meter.label.place(False, 98)
             return
         if self.focus:
-            # The toolbar already shows the active latch dimensions.
             for label in self.labels:
                 label.hide()
             pair = self.pairs[self.choice.currentIndex()]
-            if self.hook_only.isChecked() or not all(self.names[k].visible for k in (pair.hook, pair.seat)):
+            visible = all(self.names[k].visible for k in (pair.hook, pair.seat))
+            self.dimensions.arrange(visible)
+            if self.hook_only.isChecked() or not visible:
                 for label in self.sides:
                     label.hide()
             elif self.sides:
                 positions = [v.view.Convert(*l.anchor) for l in self.sides]
                 for i, label in enumerate(self.sides):
-                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 52, .09)
+                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 96, .12)
             v.snap_leaders.update()
             return
         points = [v.view.Convert(*l.anchor) for l in self.labels]
