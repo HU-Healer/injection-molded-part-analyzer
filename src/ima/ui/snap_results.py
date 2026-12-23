@@ -230,7 +230,7 @@ class SnapResults(QWidget):
         self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
         if self.dimensions:
             self.dimensions.dispose()
-        self.dimensions = SnapDimensions(w.viewport, p, w.document.geometries)
+        self.dimensions = SnapDimensions(w.viewport, p, w.document.geometries, self.sides)
         self.focus_pair(index)
         self.update_hint(p)
 
@@ -362,7 +362,7 @@ class SnapResults(QWidget):
             elif self.sides:
                 positions = [v.view.Convert(*l.anchor) for l in self.sides]
                 for i, label in enumerate(self.sides):
-                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 96, .12)
+                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 128, .14)
             v.snap_leaders.update()
             return
         points = [v.view.Convert(*l.anchor) for l in self.labels]

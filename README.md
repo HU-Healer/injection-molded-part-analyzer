@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.21 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.21-preview/InjectionPartAnalyzer-0.3.21-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.22 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.22-preview/InjectionPartAnalyzer-0.3.22-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
@@ -43,6 +43,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.22](src/ima/ui/snap_dimensions.py) | 卡扣近景使用双向箭头和尺寸界线，放大图按真实纵横截面绘制，随视角转动。 |
 | [0.3.21](src/ima/ui/snap_dimensions.py) | 单扣近景显示扣合量和间隙的双端尺寸线，安装时可创建桌面快捷方式。 |
 | [0.3.20](src/ima/ui/snap_patches.py) | 卡扣高亮沿曲边衔接，保留窗口和立柱间的开口，减少背面露空与壳壁误染。 |
 | [0.3.19](src/ima/ui/snap_patches.py) | 修正卡扣高亮与根部遮挡，悬停定位、Esc 分层返回。[实体显隐快捷键](src/ima/ui/visibility_keys.py)可在「更多」修改。 |

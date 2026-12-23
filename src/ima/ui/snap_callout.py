@@ -52,7 +52,10 @@ class Leaders(QWidget):
             sign = 1 if dest.x() >= rect.center().x() else -1
             start = QPointF(rect.right() if sign > 0 else rect.left(), rect.center().y())
             end = QPointF(limits[sign > 0], dest.y())
-            if hasattr(label, 'ends') or sign*(end.x()-start.x()) < 32:
+            if hasattr(label, 'draw_dimension'):
+                label.draw_dimension(painter, start)
+                continue
+            if sign*(end.x()-start.x()) < 32:
                 end = dest
             reach = QPointF((end.x()-start.x())*.42, 0)
             path = QPainterPath(start)
@@ -62,19 +65,6 @@ class Leaders(QWidget):
             width = 2.1 if label.underMouse() else 1.45
             painter.strokePath(path, QPen(QColor(255,255,255,180), width+2))
             painter.strokePath(path, QPen(ink, width))
-            if hasattr(label, 'ends'):
-                a, b = (QPointF(*self.v.view.Convert(*pt)) / self.v.devicePixelRatioF()
-                        for pt in label.ends)
-                painter.setPen(QPen(Qt.white, 5))
-                painter.drawLine(a, b)
-                painter.setPen(QPen(ink, 2.5))
-                painter.drawLine(a, b)
-                radius = min(3.5, max(1.4, (a-b).manhattanLength()/4))
-                for pt, color in ((a, '#1977ca'), (b, '#078264')):
-                    painter.setPen(QPen(Qt.white, 1.2))
-                    painter.setBrush(QColor(color))
-                    painter.drawEllipse(pt, radius, radius)
-                continue
             painter.setBrush(ink)
             painter.setPen(QPen(Qt.white, 1.6))
             painter.drawEllipse(dest, 4., 4.)
