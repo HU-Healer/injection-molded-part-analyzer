@@ -69,6 +69,8 @@ class MainWindow(QMainWindow):
         from ima.ui.import_view_fit import ImportViewFit
         self.import_view_fit = ImportViewFit(self)
         from ima.ui.view_tools.controller import ViewToolsController
+        from .visibility_keys import VisibilityKeys
+        self.visibility_keys = VisibilityKeys(self)
         self.view_tools = ViewToolsController(self)
         if hasattr(self.view_tools.overlay, 'mount'):
             self.view_tools.overlay.mount(self.viewer_toolbar_host, self.viewer_context_host)
@@ -351,6 +353,7 @@ class MainWindow(QMainWindow):
             return next((b for b in self.document.project.bodies if b.id == self.current_body_id), None)
 
     def set_document(self, document, prepared=False):
+        self.visibility_keys.history.clear()
         bind_measurements(document)
         self.review.reset(False)
         self.feature_overlay.elapsed.clear()
@@ -448,13 +451,22 @@ class MainWindow(QMainWindow):
             self.feature_overlay.display("all", feature)
 
     def _visible(self, body_id, visible):
-        self.review.reset()
+        snaps = self.review.snaps if self.review.mode == 'snaps' else None
+        if not snaps or snaps.detail:
+            self.review.reset()
+            snaps = None
         body = next(b for b in self.document.project.bodies if b.id == body_id)
         if body.visible == visible:
             return
         body.visible = visible
         self.viewport.set_visible(body_id, visible)
-        self.feature_overlay.bind(self.document)
+        if snaps and snaps.pairs:
+            if snaps.focus and visible:
+                snaps.focus.ghost(self.viewport.actors[body_id], snaps.opacity.value())
+            snaps.paint_pair(snaps.pairs[snaps.choice.currentIndex()])
+            snaps.arrange()
+        else:
+            self.feature_overlay.bind(self.document)
         self.dirty = True
 
     def _included(self, body_id, included):
@@ -585,6 +597,8 @@ class MainWindow(QMainWindow):
             self.viewport.set_selection_mode(self.selection_combo.currentData())
 
     def _escape_tools(self):
+        if self.review.mode == 'snaps' and self.review.snaps.escape():
+            return
         self.review.reset()
         self.view_tools.escape()
 

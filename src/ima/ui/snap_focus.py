@@ -38,11 +38,14 @@ class SnapFocus:
         v.context.ClearSelected(False)
         for actor in v.actors.values():
             if v.context.IsDisplayed(actor):
-                drawer = actor.Attributes()
-                self.original[actor] = actor.Transparency(), drawer.FaceBoundaryDraw()
-                drawer.SetFaceBoundaryDraw(False)
-                v.context.SetTransparency(actor, percent/100, False)
-                v.context.Redisplay(actor, False)
+                self.ghost(actor, percent)
+
+    def ghost(self, actor, percent):
+        drawer = actor.Attributes()
+        self.original.setdefault(actor, (actor.Transparency(), drawer.FaceBoundaryDraw()))
+        drawer.SetFaceBoundaryDraw(False)
+        self.v.context.SetTransparency(actor, percent/100, False)
+        self.v.context.Redisplay(actor, False)
 
     def transparency(self, percent):
         for actor in self.original:
@@ -80,6 +83,12 @@ class SnapFocus:
                     frontier.add(i)
             seen.update(neighbors)
             result.update(frontier)
+        if body == pair.seat:
+            from .snap_patches import shell_panel
+            for i in result.difference(seeds):
+                local = BRepBuilderAPI_Transform(geometry.face(i), transform, False).Shape()
+                if shell_panel(np.array(bounds(local)).reshape(2, 3), pair.width):
+                    result.remove(i)
         return result
 
     def aim(self, pair, groups, hook_only):

@@ -32,6 +32,7 @@ class SnapResults(QWidget):
         super().__init__()
         self.review = review
         self.labels = []
+        self.section_parent = False
         self.detail = None
         self.focus = None
         self.request_id = 0
@@ -149,7 +150,8 @@ class SnapResults(QWidget):
                 for i,p in enumerate(pairs):
                     label = Callout(v,p.anchor,[],0)
                     label.setText(f'{i+1:02}   {p.kind}    ·    mm\n扣合量  {p.depth:.4f}     宽度  {p.width:.4f}')
-                    label.setToolTip('单击高亮公母扣，周围半透明，拖动调整位置')
+                    label.setToolTip('悬停定位 · 单击放大公母扣 · Esc 返回总览')
+                    label.pinned = False
                     label.on_click = lambda j=i: self.activate(j)
                     self.labels.append(label)
                 v.camera_moved.connect(self.schedule)
@@ -212,12 +214,21 @@ class SnapResults(QWidget):
         self.choice.setCurrentIndex(index)
         if not self.focus:
             self.focus = SnapFocus(w.viewport, self.opacity.value())
+        w.viewport.setFocus(Qt.OtherFocusReason)
         self.overview.show()
         self.ghost.show()
         self.widths(self.pairs[index])
         p = self.pairs[index]
         self.focus_groups = {(p.hook, 'hook'): self.focus.local_faces(p.hook, p.hook_faces, p),
                              (p.seat, 'seat'): self.focus.local_faces(p.seat, [p.seat_face], p)}
+        from .snap_patches import patches
+        self.patches = {}
+        for key, ids in self.focus_groups.items():
+            try:
+                self.patches[key] = patches(self.focus, *key, ids, p)
+            except RuntimeError:
+                # An invalid imported surface must not block review.
+                self.patches[key] = []
         self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
         self.focus_pair(index)
         self.update_hint(p)
@@ -253,6 +264,8 @@ class SnapResults(QWidget):
             return
         if self.review.mode != 'snaps' or self.pairs[self.choice.currentIndex()] is not pair:
             return
+        if not self.detail:
+            self.section_parent = bool(self.focus)
         if self.focus:
             self.back(False)
         for label in self.labels:
@@ -263,7 +276,7 @@ class SnapResults(QWidget):
         self.detail = SnapSection(self.review.w.viewport,pair,result,self.hint,self.detail)
         self.measure('清除')
         self.schedule()
-        self.cut.setText('返回装配体')
+        self.cut.setText('返回卡扣' if self.section_parent else '返回总览')
         self.cut.setToolTip('单击视口空白处也可返回原视角')
 
     def back(self,refresh=True):
@@ -274,6 +287,7 @@ class SnapResults(QWidget):
             self.ghost.hide()
             self.focus.restore()
             self.focus = None
+            self.patches = {}
             self.overview.hide()
             if refresh:
                 self.focus_pair(self.choice.currentIndex())
@@ -284,7 +298,19 @@ class SnapResults(QWidget):
             self.cut.setText('查看剖面')
             self.cut.setToolTip('')
             if refresh:
-                self.focus_pair(self.choice.currentIndex())
+                if self.section_parent:
+                    self.activate(self.choice.currentIndex())
+                else:
+                    self.focus_pair(self.choice.currentIndex())
+
+    def escape(self):
+        if self.detail and self.detail.meter.mode not in (None, '清除'):
+            self.measure('清除')
+        elif self.detail or self.focus:
+            self.back()
+        else:
+            return False
+        return True
 
     def schedule(self):
         if self.review.w.viewport.snap_detail:
@@ -321,19 +347,17 @@ class SnapResults(QWidget):
                 self.detail.meter.label.place(False, 98)
             return
         if self.focus:
-            for i, label in enumerate(self.labels):
-                if i != self.choice.currentIndex():
-                    label.hide()
-                else:
-                    label.accent = '#0766bf'
-                    label.place(False, -140, .26)
-            if self.hook_only.isChecked():
+            # The toolbar already shows the active latch dimensions.
+            for label in self.labels:
+                label.hide()
+            pair = self.pairs[self.choice.currentIndex()]
+            if self.hook_only.isChecked() or not all(self.names[k].visible for k in (pair.hook, pair.seat)):
                 for label in self.sides:
                     label.hide()
             elif self.sides:
                 positions = [v.view.Convert(*l.anchor) for l in self.sides]
                 for i, label in enumerate(self.sides):
-                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 68, .16)
+                    label.place((positions[i][0], i) > (positions[1-i][0], 1-i), 52, .09)
             v.snap_leaders.update()
             return
         points = [v.view.Convert(*l.anchor) for l in self.labels]
@@ -353,6 +377,7 @@ class SnapResults(QWidget):
                     l.remove_line()
                     continue
                 color = '#0766bf' if i==active else '#11746e'
+                l.pinned = i == active
                 l.accent = color
                 l.setCursor(Qt.PointingHandCursor)
                 l.setStyleSheet(f'background:white;color:{color};border:2px solid {color};border-radius:6px;padding:6px;font:bold 13px "Microsoft YaHei UI";')
@@ -386,4 +411,5 @@ class SnapResults(QWidget):
             if self.hook_only.isChecked():
                 groups = {k: v for k,v in groups.items() if k[1] == 'hook'}
         w.feature_overlay.paint({k:v for k,v in groups.items() if self.names[k[0]].visible},
-                                {'hook':(.03,.51,.98), 'seat':(.04,.78,.46)})
+                                {'hook':(.03,.51,.98), 'seat':(.04,.78,.46)},
+                                self.patches if self.focus else None)

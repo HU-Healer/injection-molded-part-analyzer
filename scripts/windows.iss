@@ -1,4 +1,4 @@
-﻿#define Ver "0.3.18-preview"
+﻿#define Ver "0.3.19-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
 [Setup]
@@ -9,7 +9,7 @@ DefaultDirName={localappdata}\Programs\{#Product}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 ShowLanguageDialog=no
-AppVerName={#Product} 0.3.18 预览版
+AppVerName={#Product} 0.3.19 预览版
 PrivilegesRequired=lowest
 CloseApplications=yes
 ArchitecturesAllowed=x64compatible

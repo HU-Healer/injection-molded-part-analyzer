@@ -64,7 +64,7 @@ class FeatureOverlay(QWidget):
                     ids.update(boss_caps(view.document.geometries[f.body_id], f))
         self.paint(groups, COLORS)
 
-    def paint(self, groups, palette):
+    def paint(self, groups, palette, patches=None):
         view = self.viewport
         if not view.context:
             return
@@ -75,23 +75,34 @@ class FeatureOverlay(QWidget):
             geometry = view.document.geometries[body_id]
             for face_id in sorted(ids):
                 builder.Add(shape, geometry.face(face_id))
-            actor = AIS_Shape(shape)
-            actor.SetColor(Quantity_Color(*palette[kind], Quantity_TOC_RGB))
-            if kind in ('hook', 'seat'):
-                from OCP.Graphic3d import Graphic3d_TypeOfBackfacingModel_DoubleSided
-                actor.Attributes().ShadingAspect().Aspect().SetFaceCulling(
-                    Graphic3d_TypeOfBackfacingModel_DoubleSided)
-            actor.Attributes().SetFaceBoundaryDraw(True)
-            actor.Attributes().SetFaceBoundaryAspect(Prs3d_LineAspect(
-                Quantity_Color(*(v * .38 for v in palette[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
-            actor.SetZLayer(Graphic3d_ZLayerId_Top)
-            # Slope bias can push grazing cylinder triangles through the housing.
-            actor.SetPolygonOffsets(int(Aspect_POM_Fill), 0., -4.)
-            view.context.Display(actor, 1, -1, False)
-            view.context.Deactivate(actor)
-            view._register_overlay(actor, body_id)
+            self._draw(shape, body_id, kind, palette, True)
+            extra = (patches or {}).get((body_id, kind), ())
+            if extra:
+                cover = TopoDS_Compound()
+                builder.MakeCompound(cover)
+                for patch in extra:
+                    builder.Add(cover, patch)
+                self._draw(cover, body_id, kind, palette, False)
         if not getattr(view, "batching", False):
             view.view.Redraw()
+
+    def _draw(self, shape, body_id, kind, palette, edges):
+        view = self.viewport
+        actor = AIS_Shape(shape)
+        actor.SetColor(Quantity_Color(*palette[kind], Quantity_TOC_RGB))
+        if kind in ('hook', 'seat'):
+            from OCP.Graphic3d import Graphic3d_TypeOfBackfacingModel_DoubleSided
+            actor.Attributes().ShadingAspect().Aspect().SetFaceCulling(
+                Graphic3d_TypeOfBackfacingModel_DoubleSided)
+        actor.Attributes().SetFaceBoundaryDraw(edges)
+        actor.Attributes().SetFaceBoundaryAspect(Prs3d_LineAspect(
+            Quantity_Color(*(v * .38 for v in palette[kind]), Quantity_TOC_RGB), Aspect_TOL_SOLID, 1.))
+        actor.SetZLayer(Graphic3d_ZLayerId_Top)
+        # Slope bias can push grazing cylinder triangles through the housing.
+        actor.SetPolygonOffsets(int(Aspect_POM_Fill), 0., -4.)
+        view.context.Display(actor, 1, -1, False)
+        view.context.Deactivate(actor)
+        view._register_overlay(actor, body_id)
 
 
 def boss_caps(geometry, feature):
