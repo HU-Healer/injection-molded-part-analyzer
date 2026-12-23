@@ -1,7 +1,13 @@
 import numpy as np
 import pytest
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeFace
+from OCP.GeomAbs import GeomAbs_Cylinder
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.gp import gp_Ax3, gp_Cylinder, gp_Pnt, gp_Trsf
+from OCP.TopAbs import TopAbs_EDGE
 
-from ima.ui.snap_patches import shell_panel, triangulate
+from ima.cad.topology import area, explore
+from ima.ui.snap_patches import shell_panel, root_cover
 
 
 def test_panel_excludes_upper_wall_but_keeps_upright_and_lip():
@@ -10,14 +16,32 @@ def test_panel_excludes_upper_wall_but_keeps_upright_and_lip():
     assert not shell_panel(np.array([[-.4,-3,-3],[.8,1,3]]), 4.)
 
 
-def test_concave_attachment_keeps_notch_and_uses_only_boundary_vertices():
-    points = np.array([(0,0,0),(4,0,0),(4,4,0),(3,4,.01),
-                       (3,1,0),(1,1,0),(1,4,0),(0,4,0)], float)
+def polygon(points):
+    poly = BRepBuilderAPI_MakePolygon()
+    for x, y in points:
+        poly.Add(gp_Pnt(x, y, 0))
+    poly.Close()
+    return explore(poly.Wire(), TopAbs_EDGE)
+
+
+def test_concave_attachment_keeps_notch():
+    points = [(0,0),(4,0),(4,4),(3,4),(3,1),(1,1),(1,4),(0,4)]
     for loop in (points, points[::-1]):
-        triangles = triangulate(loop)
-        assert len(triangles) == 6
-        area = 0.
-        for indices in triangles:
-            a,b,c = loop[list(indices),:2]
-            area += abs(np.linalg.det([b-a,c-a])) / 2
-        assert area == pytest.approx(10.)
+        face, = root_cover(polygon(loop), None, gp_Trsf())
+        assert area(face) == pytest.approx(10.)
+
+
+def test_open_and_nested_boundaries_are_not_filled():
+    outer = polygon([(0,0),(4,0),(4,4),(0,4)])
+    inner = polygon([(1,1),(2,1),(2,2),(1,2)])
+    for edges in (outer[:-1], outer+inner, outer+inner[:1]):
+        assert not root_cover(edges, None, gp_Trsf())
+
+
+def test_curved_root_follows_arc_with_and_without_support():
+    support = BRepBuilderAPI_MakeFace(gp_Cylinder(gp_Ax3(), 5.), 0., 1., 0., 4.).Face()
+    edges = explore(support, TopAbs_EDGE)
+    face, = root_cover(edges, support, gp_Trsf())
+    assert BRepAdaptor_Surface(face).GetType() == GeomAbs_Cylinder
+    strips = root_cover(edges, None, gp_Trsf())
+    assert sum(area(s) for s in strips) == pytest.approx(20., abs=.001)
