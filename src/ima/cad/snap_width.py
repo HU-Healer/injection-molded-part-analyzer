@@ -2,7 +2,7 @@
 import numpy as np
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
 from OCP.BRepAdaptor import BRepAdaptor_Curve
-from OCP.GeomAbs import GeomAbs_Line
+from OCP.GeomAbs import GeomAbs_Line, GeomAbs_BSplineCurve
 from OCP.TopAbs import TopAbs_EDGE
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
@@ -25,15 +25,29 @@ def width_section(parts, pair):
         segments = []
         for raw in explore(section.Shape(), TopAbs_EDGE):
             curve = BRepAdaptor_Curve(TopoDS.Edge_s(raw))
-            if curve.GetType() != GeomAbs_Line:
-                continue
-            a, b = sorted((np.array(curve.Value(t).Coord())-origin)@z
-                          for t in (curve.FirstParameter(), curve.LastParameter()))
+            first, last = curve.FirstParameter(), curve.LastParameter()
+            points = sorted((np.array(curve.Value(t).Coord()) for t in (first, last)),
+                            key=lambda pt: pt@z)
+            if curve.GetType() == GeomAbs_BSplineCurve:
+                # Imported planes may intersect in a straight spline. Accept only
+                # collinear, monotonically ordered control points within the trim.
+                spline = curve.BSpline().Copy()
+                spline.Segment(first, last)
+                poles = np.array([spline.Pole(i+1).Coord() for i in range(spline.NbPoles())])
+                offsets = poles - points[0]
+                if np.max(np.linalg.norm(np.cross(offsets, z), axis=1)) > 1e-5:
+                    return
+                steps = np.diff(offsets @ z)
+                if steps.min() < -1e-6 and steps.max() > 1e-6:
+                    return
+            elif curve.GetType() != GeomAbs_Line:
+                return
+            a, b = ((pt-origin)@z for pt in points)
             if a < 0 < b:
-                segments.append((a, b))
+                segments.append(((a, b), points))
         if len(segments) != 1:
             return
         limits.append(segments[0])
-    (a, b), (left, right) = limits
-    return b-a, right-left, ((a-left, origin+z*(a+left)/2),
-                             (right-b, origin+z*(right+b)/2))
+    ((a, b), hook), ((left, right), seat) = limits
+    return b-a, right-left, ((a-left, (hook[0], seat[0])),
+                             (right-b, (hook[1], seat[1])))

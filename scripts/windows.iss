@@ -1,4 +1,4 @@
-﻿#define Ver "0.3.20-preview"
+﻿#define Ver "0.3.21-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
 [Setup]
@@ -9,7 +9,7 @@ DefaultDirName={localappdata}\Programs\{#Product}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 ShowLanguageDialog=no
-AppVerName={#Product} 0.3.20 预览版
+AppVerName={#Product} 0.3.21 预览版
 PrivilegesRequired=lowest
 CloseApplications=yes
 ArchitecturesAllowed=x64compatible
@@ -41,7 +41,10 @@ Source: "{#Package}\第三方许可说明.md"; DestDir: "{app}"
 Source: "{#Package}\build.json"; DestDir: "{app}"
 Source: "{#Package}\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs
 Source: "{#Package}\workbench\*"; DestDir: "{app}\workbench"; Flags: recursesubdirs createallsubdirs
+[Tasks]
+Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescription: "附加选项："
 [Icons]
+Name: "{userdesktop}\{#Product}"; Filename: "{app}\{#Product}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userprograms}\{#Product}"; Filename: "{app}\{#Product}.exe"; WorkingDir: "{app}"
 [Run]
 Filename: "{app}\{#Product}.exe"; Description: "启动{#Product}"; Flags: postinstall nowait skipifsilent
