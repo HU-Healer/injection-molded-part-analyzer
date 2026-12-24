@@ -2,6 +2,14 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
+## 0.3.27-preview · 2026-12-25 · 剖切显示专项待测
+
+[0.3.26 云端报告](docs/qa/0.3.26-test-report.md) 和工作流通过 PR #53 合入。61 项专项、合成样件与静默安装流程通过。忙碌升级、压缩占用和真实装配显示仍未独立验收。
+
+用户要求修复异常上壳截面和第 10 号卡扣剖面残线，仅在 GitHub 开发，由 Dot 云端测试。异常实体在独立副本上求真实截线，按嵌套关系构造临时填充面，保留孔洞、有效性标志和测量限制。开口或分叉不强填。局部剖切清理悬停、选择和外部显示，仅显示独立复制的求交实体，恢复时遵循实体显隐。
+
+已核对版本与本轮差异，新增缺顶盒、圆管和独立线框回归。按[待测清单](docs/qa/0.3.27-test-request.md)由 Dot 复测。当前只交付源码，安装包未发布，原装配体验收未完成。后续按报告回传结果处理。
+
 ## 0.3.26-preview · 2026-12-25 · Dot 云端交接
 
 用户要求后续按版本提供独立 Markdown，聊天仅回传固定链接和提交 SHA。[首次 Windows 待测清单](docs/qa/0.3.26-test-request.md) 已对照发行源码核对专项文件与合成夹具。后续每轮沿用 `docs/qa/<版本号>-test-request.md`，注明源码、安装包与未覆盖范围。独立测试由 Dot 在云端执行，待回传 Windows 结果。此次只更新文档，不改应用或工作流，不启动本机测试。
