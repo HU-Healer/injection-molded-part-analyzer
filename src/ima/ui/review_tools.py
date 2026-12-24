@@ -1,5 +1,5 @@
 """Single-body, explicit classification and straight-pull review tools."""
-from PySide6.QtCore import QEvent
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (QWidget, QHBoxLayout, QVBoxLayout, QPushButton,
                                QComboBox, QLabel, QDoubleSpinBox)
 from ima.ui.feature_overlay import NAMES
@@ -61,6 +61,7 @@ class ReviewTools(QWidget):
         self.next = button(line, '跳过 · 下一处', self.advance)
         self.manual = button(line, '手动选面', lambda: self.items.setCurrentIndex(0))
         self.hint = QLabel()
+        self.hint.setTextFormat(Qt.PlainText)
         line.addWidget(self.hint, 1)
         button(line, '完成识别', lambda: self.reset())
         line = row(box)
@@ -97,6 +98,7 @@ class ReviewTools(QWidget):
         self.run = button(line, '开始检查', self.check)
         self.run.setObjectName('primary')
         self.info = QLabel()
+        self.info.setTextFormat(Qt.PlainText)
         self.info.setWordWrap(True)
         line.addWidget(self.info, 1)
         button(line, '关闭', lambda: self.reset())
@@ -112,6 +114,7 @@ class ReviewTools(QWidget):
         self.all_faces.setToolTip('恢复显示所有类别的颜色')
         line.addStretch()
         self.details = QLabel()
+        self.details.setTextFormat(Qt.PlainText)
         self.details.setWordWrap(True)
         box.addWidget(self.details)
         self.axis.currentIndexChanged.connect(self.axis_changed)

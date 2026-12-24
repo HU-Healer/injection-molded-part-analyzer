@@ -1,5 +1,7 @@
 """Independent original STEP roots for expensive single-solid checks."""
 import hashlib
+import logging
+import math
 import io
 import multiprocessing
 import os
@@ -76,6 +78,19 @@ def _restore(value, identity):
     geometry._step_digest = identity[-1].hex()
     geometry.seed_exact_properties(area_mm2=body.area_mm2, volume_mm3=body.volume_mm3)
     return CadDocument(project, {body.id: geometry}, timings=timings, draft_candidates={body.id: draft})
+
+
+def _same_bounds(sent, solid):
+    return len(sent) == len(solid) == 6 and all(
+        math.isfinite(a) and math.isfinite(b) and abs(a-b) <= 1e-5
+        for a, b in zip(sent, solid))
+
+
+def _assign(owner, group, process):
+    try:
+        owner.assign_worker(group, process.sentinel)
+    except OSError as exc:
+        logging.getLogger(__name__).warning('无法绑定检查进程，将显式回收进程: %s', exc)
 
 
 def _worker(pipe, source, units, job, settings, slot):
@@ -169,7 +184,10 @@ def prepare_parallel(preview, cancel, progress):
         if os.name == 'nt':
             from ima.cad.bounds_process import _Win32
             owner = _Win32()
-            group = owner.create_job()
+            try:
+                group = owner.create_job()
+            except OSError as exc:
+                logging.getLogger(__name__).warning('无法创建检查进程组: %s', exc)
         for job in jobs:
             if cancel():
                 raise TaskCancelled('检查已取消')
@@ -184,7 +202,7 @@ def prepare_parallel(preview, cancel, progress):
                 child.close()
             pending[job] = pipe, process
             if group:
-                owner.assign_worker(group, process.sentinel)
+                _assign(owner, group, process)
             pipe.send('start')
 
         identity = None
@@ -244,7 +262,7 @@ def prepare_parallel(preview, cancel, progress):
                 timings[name+'_s'] = compute
                 timings[name+'_total_s'] = elapsed
                 timings[name+'_read_s'] = read
-                if job == 'bounds' and sent is not None and sent != value:
+                if job == 'bounds' and sent is not None and not _same_bounds(sent, value):
                     raise RuntimeError('分区边界不一致，丢弃本次采样')
                 if job == 'bounds' and sent is None:
                     sent = value
@@ -278,8 +296,8 @@ def prepare_parallel(preview, cancel, progress):
             owner.close(group)
         for pipe, process in pending.values():
             pipe.close()
-            if not group and process.is_alive():
-                process.terminate()
+            if process.is_alive():
+                process.kill()
             process.join(timeout=2)
             if process.is_alive():
                 process.kill()

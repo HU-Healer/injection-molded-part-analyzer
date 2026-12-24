@@ -857,7 +857,10 @@ class MainWindow(QMainWindow):
         self.pending_action = self.pending_path = None
         self.statusBar().showMessage(text)
         if not self.automated:
-            QMessageBox.warning(self, "操作未完成", safe_hint(text))
+            box = QMessageBox(QMessageBox.Warning, "操作未完成", "", QMessageBox.Ok, self)
+            box.setTextFormat(Qt.PlainText)
+            box.setText(text)
+            box.exec()
 
     def closeEvent(self, event):
         if self.runner.busy or self.importer.busy:
@@ -871,6 +874,14 @@ class MainWindow(QMainWindow):
             if response != QMessageBox.Yes:
                 event.ignore()
                 return
-        self.view_tools.shutdown()
-        self.viewport.shutdown()
+        self.shutdown()
         event.accept()
+
+    def shutdown(self):
+        if getattr(self, '_shutdown_started', False):
+            return
+        self._shutdown_started = True
+        self.review.reset()
+        self.view_tools.shutdown()
+        self.importer.shutdown()
+        self.viewport.shutdown()

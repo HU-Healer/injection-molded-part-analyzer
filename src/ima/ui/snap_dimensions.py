@@ -3,16 +3,16 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import numpy as np
-from PySide6.QtCore import QTimer, QLineF
-from PySide6.QtGui import QPainterPath, QPolygonF, QTransform
-from PySide6.QtCore import Qt, QRectF, QPointF
-from PySide6.QtGui import QColor, QPainter, QPen
+from ima.cad.snap_frame import latch_axes
+from PySide6.QtCore import QTimer, QLineF, Qt, QRectF, QPointF
+from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath, QPolygonF, QTransform
 from .snap_callout import Callout
 
 
 def endpoints(pair, geometries=None):
     # Project opposing limits onto the two locking planes as in SnapSection.
-    c, x, n = map(np.array, (pair.anchor, pair.depth_axis, pair.normal))
+    c = np.array(pair.anchor, dtype=float)
+    x, _, _, n, tangent = latch_axes(pair)
     if geometries:
         from OCP.BRepAdaptor import BRepAdaptor_Curve
         from OCP.GeomAbs import GeomAbs_Line
@@ -37,8 +37,6 @@ def endpoints(pair, geometries=None):
             lower, upper = max(h.min(), s.min()), min(h.max(), s.max())
             if upper > lower and abs((upper-lower)-pair.depth) <= 1e-4:
                 c += x*((lower+upper)/2-c@x)
-    tangent = x - n*(n@x)
-    tangent = tangent/(tangent@x)
     half = n*pair.gap/2
     offset = tangent*(pair.depth/2 + half@x)
     return (c-half+offset, c+half-offset), (c-half, c+half)
@@ -185,7 +183,8 @@ def arrows(p, a, b, first, last, color, projected):
             p.drawPolygon(QPolygonF([tip, base+across*2.3, base-across*2.3]))
 
 
-_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='snap-inset')
+def detached_pair(geometries, pair):
+    return {key: geometries[key].detached() for key in (pair.hook, pair.seat)}
 
 
 def outlines(sections):
@@ -203,20 +202,24 @@ class SnapDimensions:
     def __init__(self, viewport, pair, geometries=None, sides=()):
         from ima.cad.snap_section import profiles
         depth, gap = endpoints(pair, geometries)
+        if geometries:
+            try:
+                parts = detached_pair(geometries, pair)
+            except Exception as exc:
+                raise ValueError('无法创建独立的卡扣截面副本') from exc
+            if viewport.snap_workers is None:
+                viewport.snap_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='snap-inset')
         self.labels = [Dimension(viewport, depth, '扣合量', pair.depth, '#0759b3', ('公扣边界', '母扣边界')),
                        Dimension(viewport, gap, '挡面间隙', pair.gap, '#bc4909', ('公扣挡面', '母扣挡面'))]
         self.pending = []
         self.timer = QTimer(self.labels[0])
         self.timer.timeout.connect(self.collect)
-        x, n = map(np.array, (pair.depth_axis, pair.normal))
-        z = np.cross(x, n)
-        z /= np.linalg.norm(z)
+        x, _, z, n, _ = latch_axes(pair)
         for group, axis in ((self.labels, x), (tuple(sides), z)):
             if not group:
                 continue
-            cross = np.cross(axis, n)
-            cross /= np.linalg.norm(cross)
-            frame = np.column_stack((axis, np.cross(cross, axis)))
+            cut = replace(pair, depth_axis=tuple(axis))
+            frame = np.column_stack(latch_axes(cut)[:2])
             for i, label in enumerate(group):
                 label.origin = np.array(pair.anchor)
                 label.frame = frame
@@ -224,8 +227,7 @@ class SnapDimensions:
                 label.span = float(np.subtract(label.ends[1], label.ends[0])@label.axis)
                 label.offset = (65, 108)[i] if group is self.labels else 48
             if geometries:
-                cut = replace(pair, depth_axis=tuple(axis))
-                self.pending.append((_workers.submit(profiles, geometries, cut), group))
+                self.pending.append((viewport.snap_workers.submit(profiles, parts, cut), group))
         if self.pending:
             self.timer.start(50)
 

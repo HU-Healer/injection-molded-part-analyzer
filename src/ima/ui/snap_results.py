@@ -181,7 +181,7 @@ class SnapResults(QWidget):
         self.width_info.setText('中截面宽度待复核')
         try:
             result = width_section(w.document.geometries, pair)
-        except RuntimeError:
+        except (ValueError, RuntimeError):
             return
         if result is None:
             return
@@ -215,8 +215,15 @@ class SnapResults(QWidget):
         w.viewport.setFocus(Qt.OtherFocusReason)
         self.overview.show()
         self.ghost.show()
-        self.widths(self.pairs[index])
         p = self.pairs[index]
+        from ima.cad.snap_frame import latch_axes
+        try:
+            latch_axes(p)
+        except ValueError as exc:
+            self.back()
+            w.show_error(str(exc))
+            return
+        self.widths(p)
         self.focus_groups = {(p.hook, 'hook'): self.focus.local_faces(p.hook, p.hook_faces, p),
                              (p.seat, 'seat'): self.focus.local_faces(p.seat, [p.seat_face], p)}
         from .snap_patches import patches
@@ -230,7 +237,13 @@ class SnapResults(QWidget):
         self.focus.aim(p, self.focus_groups, self.hook_only.isChecked())
         if self.dimensions:
             self.dimensions.dispose()
-        self.dimensions = SnapDimensions(w.viewport, p, w.document.geometries, self.sides)
+        self.dimensions = None
+        try:
+            self.dimensions = SnapDimensions(w.viewport, p, w.document.geometries, self.sides)
+        except (ValueError, RuntimeError) as exc:
+            self.back()
+            w.show_error(str(exc))
+            return
         self.focus_pair(index)
         self.update_hint(p)
 
