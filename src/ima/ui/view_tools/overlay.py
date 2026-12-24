@@ -378,6 +378,7 @@ class ViewerToolsOverlay(QObject):
         layout.addWidget(self.section_axis)
         self.normal_spins = []
         normal_row = QHBoxLayout()
+        normal_row.setSpacing(4)
         for name, value in zip('XYZ', (0, 0, 1)):
             spin = QDoubleSpinBox()
             spin.setRange(-1e6, 1e6)
@@ -387,7 +388,7 @@ class ViewerToolsOverlay(QObject):
             spin.setMinimumWidth(45)
             spin.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             normal_row.addWidget(QLabel(name))
-            normal_row.addWidget(spin)
+            normal_row.addWidget(spin, 1)
             self.normal_spins.append(spin)
         layout.addLayout(normal_row)
         self.apply_normal = QPushButton('应用方向')
