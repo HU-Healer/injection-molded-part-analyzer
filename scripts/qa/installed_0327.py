@@ -102,29 +102,60 @@ def inspect(hwnd):
     print('Controls', [(x.element_info.control_type, x.window_text()[:40]) for x in all_controls(hwnd) if x.is_visible() and x.window_text()][:65])
 
 
+def rest():
+    mouse.move(coords=(10, 15))
+    time.sleep(.85)
+
+
+def snap(hwnd,number):
+    key=f'{number:02d}   '
+    label=wait_until(lambda: next((c for c in all_controls(hwnd) if c.is_visible() and c.window_text().startswith(key)),None))
+    point=label.rectangle().mid_point()
+    mouse.click(coords=(point.x,point.y))
+    wait_until(lambda:control(hwnd,'返回总览'))
+    rest()
+    capture(hwnd, f'focus{number}')
+    hit(hwnd,'查看剖面')
+    wait_until(lambda:control(hwnd,'返回卡扣'))
+    rest()
+    capture(hwnd, f'clip{number}')
+    w,h = win32api.GetSystemMetrics(0), win32api.GetSystemMetrics(1)
+    x,y=w//2,h*3//5
+    mouse.press(coords=(x,y))
+    for i in range(12):
+        mouse.move(coords=(x+11*i,y+6*i))
+        time.sleep(.035)
+    mouse.release(coords=(x+121,y+66))
+    rest()
+    capture(hwnd,f'turn{number}')
+    hit(hwnd,'返回卡扣')
+    hit(hwnd,'返回总览')
+
+
 def main():
     print('Virtual screen',win32api.GetSystemMetrics(0),win32api.GetSystemMetrics(1))
-    hwnd = launch()
-    capture(hwnd, 'home')
-    close(hwnd)
-    hwnd = launch(Path('artifacts/fixtures/shell.step'))
-    inspect(hwnd)
-    capture(hwnd,'assembly')
-    hit(hwnd,'剖切')
-    inspect(hwnd)
-    time.sleep(2)
-    capture(hwnd,'section')
-    hit(hwnd, '反向剖切')
-    hit(hwnd, '显示移动 / 旋转操纵器')
-    hit(hwnd, '显示剖切平面')
-    time.sleep(2)
-    capture(hwnd,'reverse')
-    close(hwnd)
+    for name in ('shell','faulted'):
+        path=Path('artifacts/fixtures/'+name+'.step')
+        if not path.exists():
+            continue
+        hwnd=launch(path)
+        hit(hwnd,'剖切')
+        hit(hwnd,'反向剖切')
+        hit(hwnd,'显示移动 / 旋转操纵器')
+        hit(hwnd,'显示剖切平面')
+        rest()
+        capture(hwnd, name+'panel')
+        hit(hwnd, '×')
+        rest()
+        capture(hwnd, name+'cut')
+        close(hwnd)
     hwnd = launch(Path('artifacts/fixtures/ring.step'))
     hit(hwnd,'卡扣检查')
-    time.sleep(3)
-    inspect(hwnd)
+    wait_until(lambda:control(hwnd,'查看剖面'))
+    rest()
     capture(hwnd,'snaps')
+    for i in (8,10):
+        snap(hwnd,i)
     close(hwnd)
 
 
