@@ -11,12 +11,31 @@ from OCP.TopoDS import TopoDS
 from .topology import explore
 
 
+def _solid_components(shape):
+    """Keep all solid islands. Drop loose wires, faces and inherited mesh data."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
+    from OCP.TopAbs import TopAbs_SOLID
+    from OCP.TopoDS import TopoDS_Compound
+
+    solids = explore(shape, TopAbs_SOLID)
+    if not solids:
+        raise ValueError('无法取得局部实体，请核对扣位')
+    group = TopoDS_Compound()
+    builder = BRep_Builder()
+    builder.MakeCompound(group)
+    for solid in solids:
+        builder.Add(group, solid)
+    # Copy only the small intersection. Never clean the source or share its
+    # polygon-on-triangulation caches with the temporary AIS presentation.
+    return BRepBuilderAPI_Copy(group, True, False).Shape()
+
+
 def local_solids(parts, pair, scale=1.):
     """Keep a short length behind the mid-plane so the rest cannot occlude it."""
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Ax2
     from OCP.TopTools import TopTools_ListOfShape
-    from OCP.TopAbs import TopAbs_SOLID
     x, y, z, _, _ = latch_axes(pair)
     r, sizes = cut_size(pair, scale)
     corner = np.array(pair.anchor)-r*(x+y)
@@ -36,9 +55,9 @@ def local_solids(parts, pair, scale=1.):
         op.SetTools(tools)
         op.SetNonDestructive(True)
         op.Build()
-        if not op.IsDone() or not explore(op.Shape(),TopAbs_SOLID):
+        if not op.IsDone():
             raise ValueError('无法取得两个局部实体，请核对扣位')
-        shapes.append(op.Shape())
+        shapes.append(_solid_components(op.Shape()))
     return shapes,x,y,z,r
 
 

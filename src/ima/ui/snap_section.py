@@ -10,6 +10,20 @@ from .render_style import make_actor
 from .snap_callout import Callout
 
 
+def _isolate_section(v):
+    """Retire transient presentations before showing the two cut solids."""
+    v._edge_preview(None)
+    v.clear_overlays()
+    context = v.context
+    context.ClearDetected(False)
+    context.ClearSelected(False)
+    # A selected subshape or an auxiliary wire can be drawn independently
+    # of the shaded actor stored in v.actors.
+    context.MainPrsMgr().ClearImmediateDraw()
+    context.EraseAll(False)
+    v.cube.ensure_visible()
+
+
 class SnapSection:
     def __init__(self, v, pair, result, hint, previous=None):
         self.v = v
@@ -32,10 +46,7 @@ class SnapSection:
         v = self.v
         v.snap_detail = True
         v.snap_pivot = pair.anchor
-        v.clear_overlays()
-        v.context.ClearDetected(False)
-        for actor in self.visible:
-            v.context.Erase(actor,False)
+        _isolate_section(v)
         for shape,color in zip(shapes,[(.085,.46,.96),(.07,.72,.42)]):
             actor = make_actor(shape,color,'solid','source')
             self.actors.append(actor)
@@ -97,9 +108,11 @@ class SnapSection:
             v.context.Remove(actor,False)
         if not refresh:
             return
-        for actor in self.visible:
-            if actor in v.actors.values():
-                v.context.Display(actor,1,v._selection_number(),False)
+        visible = {body.id for body in v.document.project.bodies if body.visible}
+        for key, actor in v.actors.items():
+            if key in visible and actor in self.visible:
+                v.context.Display(actor, 1, v._selection_number(), False)
+        v.set_selection_mode(v.selection_mode, force=True)
         v.view.SetCamera(self.camera)
         v.camera_moved.emit()
         v.view.Redraw()

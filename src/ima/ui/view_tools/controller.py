@@ -316,7 +316,12 @@ class ViewToolsController(QObject):
         panel.explode_slider.setValue(round(scene.explosion_percent))
         panel.explode_value.setText(f'{scene.explosion_percent:.0f}% · ' + ('原装配位置' if not scene.explosion_percent else '仅改变显示'))
         panel.section_slider.setValue(round(scene.section.fraction * 100))
-        panel.section_position.setText(f'位置 {scene.section.fraction * 100:.1f}%')
+        position = f'位置 {scene.section.fraction * 100:.1f}%'
+        if scene.section.enabled and self.viewport.document and any(
+                b.visible and b.kind == 'solid' and not b.valid
+                for b in self.viewport.document.project.bodies):
+            position += '  ·  异常实体仅预览闭合截面'
+        panel.section_position.setText(position)
         panel.reverse.setChecked(scene.section.reversed)
         panel.show_plane.setChecked(scene.section.show_plane)
         panel.show_gizmo.setChecked(scene.section.show_gizmo)

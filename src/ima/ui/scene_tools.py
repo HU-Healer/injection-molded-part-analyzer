@@ -2,7 +2,8 @@
 
 Source B-reps, face identities and project settings never enter a transform.
 All coordinates accepted by the clipping plane are displayed world coordinates.
-Only valid solids receive display caps. Open surfaces and overlays use a plain clip.
+Only valid solids use native stencil caps. Failed solids may have a separate
+closed section preview. Surfaces and overlays use a plain clip.
 """
 from __future__ import annotations
 
