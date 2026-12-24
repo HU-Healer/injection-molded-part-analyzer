@@ -4,7 +4,7 @@
 
 **[下载 Windows x64 安装程序 · 0.3.25 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.25-preview/InjectionPartAnalyzer-0.3.25-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
-下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
+下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
 
 适用 Intel / AMD 64 位 Windows 10、11。32 位 Windows 不支持。Windows 11 ARM64 的 x64 模拟运行尚未验证。
 
