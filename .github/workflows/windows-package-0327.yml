@@ -51,23 +51,7 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path artifacts/windows) {
-            Get-ChildItem artifacts/windows/*.png | Where-Object { $_.BaseName -match '^(?:home|snaps|tools|focus8|focus10|clip8|clip10|turn8|turn10|turn10-repeat|shellpanel|shellcut|faultedpanel|faultedcut|old-faultedcut)
-              $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-              Write-Host "::group::Synthetic view $($_.Name)"
-              for ($i=0; $i -lt $image.Length; $i+=5000) {
-                Write-Host "FRAME $($_.BaseName) $($image.Substring($i,[math]::Min(5000,$image.Length-$i)))"
-              }
-              Write-Host "::endgroup::"
-            }
-          }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: Synthetic-Windows-views
-          path: artifacts/windows/*.png
-          if-no-files-found: warn
-          retention-days: 4
- } | ForEach-Object {
+            Get-ChildItem artifacts/windows/*.png | Where-Object { $_.BaseName -match '^(?:home|snaps|tools|focus8|focus10|clip8|clip10|turn8|turn10|turn10-repeat|shellpanel|shellcut|faultedpanel|faultedcut|old-faultedcut)$' } | ForEach-Object {
               $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
               Write-Host "::group::Synthetic view $($_.Name)"
               for ($i=0; $i -lt $image.Length; $i+=5000) {
