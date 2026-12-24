@@ -1,0 +1,357 @@
+name: Independent Windows QA
+on:
+  workflow_dispatch:
+    inputs:
+      test_files:
+        description: "Optional space-separated tests/test_*.py for focused source verification"
+        required: false
+        type: string
+  push:
+    branches: [main, codex/dot-windows-qa]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'pyproject.toml'
+      - 'requirements-lock.txt'
+      - 'docs/qa/*-test-request.md'
+      - '.github/workflows/windows-qa.yml'
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: dot-qa-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: '1'
+  PYTHONFAULTHANDLER: '1'
+  QT_QPA_PLATFORM: windows
+  IMA_NATIVE_GUI_TESTS: '1'
+  IMA_VIEWER_VERIFICATION_TESTS: '1'
+jobs:
+  source:
+    # Free only: no execution if repository changes back to private.
+    if: github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install locked dependencies and identify environment
+        id: deps
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git rev-parse HEAD
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion | Format-List
+          Write-Output "Runner image: $env:ImageOS $env:ImageVersion"
+          python -m venv .venv
+          if ($LASTEXITCODE) { throw 'venv creation failed' }
+          $py = '.\.venv\Scripts\python.exe'
+          & $py -m pip install -r requirements-lock.txt
+          if ($LASTEXITCODE) { throw 'locked dependencies failed' }
+          & $py -m pip check
+          if ($LASTEXITCODE) { throw 'dependency check failed' }
+          & $py -c "import OCP.WNT, PySide6, pytest, sys; print(sys.version, PySide6.__version__, pytest.__version__)"
+          if ($LASTEXITCODE) { throw 'Windows dependency import failed' }
+          New-Item -ItemType Directory -Force artifacts/ci | Out-Null
+      - name: P0 focused source tests
+        id: core
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          REQUESTED_TESTS: ${{ inputs.test_files }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $py = '.\.venv\Scripts\python.exe'
+          $env:PYTHONPATH = 'src;.'
+          $tests = @()
+          if ($env:REQUESTED_TESTS) {
+            $tests = @($env:REQUESTED_TESTS -split '\s+' | Where-Object { $_ })
+            foreach ($test in $tests) {
+              if ($test -notmatch '^tests/test_[A-Za-z0-9_]+\.py$' -or !(Test-Path -LiteralPath $test -PathType Leaf)) {
+                throw "Invalid test filename: $test"
+              }
+            }
+          } else {
+            $changed = @(git diff --name-only HEAD^ HEAD -- tests 2>$null | Where-Object { $_ -match '^tests/test_[A-Za-z0-9_]+\.py$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+            $docs = @(git diff --name-only HEAD^ HEAD -- docs/qa 2>$null | Where-Object { $_ -match '^docs/qa/[A-Za-z0-9._-]+-test-request\.md$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+            $fromDocs = @(
+              foreach ($doc in $docs) {
+                Write-Host "Reading scoped QA request: $doc"
+                $requestedMatches = [regex]::Matches((Get-Content -Raw -LiteralPath $doc), 'tests/test_[A-Za-z0-9_]+\.py')
+                foreach ($m in $requestedMatches) {
+                  if (Test-Path -LiteralPath $m.Value -PathType Leaf) { $m.Value }
+                  else { throw "Requested test not found: $($m.Value)" }
+                }
+              }
+            )
+            if ($fromDocs.Count -gt 0) { $tests = @($fromDocs + $changed | Select-Object -Unique) }
+            elseif ($changed.Count -gt 0) { $tests = $changed }
+            else { $tests = @('tests/test_audit_0326.py','tests/test_snap_patches.py','tests/test_assembly_snaps.py','tests/test_worker_fallback.py') }
+          }
+          Write-Output "Selected tests: $($tests -join ', ')"
+          & $py -m pytest -q @tests -p no:cacheprovider --tb=short -ra --junitxml=artifacts/ci/core.xml
+          $code = $LASTEXITCODE
+          if (Test-Path artifacts/ci/core.xml) {
+            [xml]$xml = Get-Content -Raw artifacts/ci/core.xml
+            $xml.testsuites.testsuite | Select-Object tests,failures,errors,skipped,time | Format-List
+          }
+          if ($code -ne 0) { throw "Core test failure or environment limitation: exit $code" }
+      - name: P1 baseline related regressions
+        if: always() && steps.deps.outcome == 'success' && (github.ref_name == 'codex/dot-windows-qa' || github.event_name == 'workflow_dispatch' && inputs.test_files == '')
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = 'src;.'
+          & '.\.venv\Scripts\python.exe' -m pytest -q tests/test_import_controller.py tests/test_preview_workbench.py tests/test_edge_material.py tests/test_measurement_process.py tests/test_launcher_upgrade.py -p no:cacheprovider --tb=short -ra --junitxml=artifacts/ci/regression.xml
+          if ($LASTEXITCODE) { throw "Related regression tests exited $LASTEXITCODE" }
+      - name: P1 native viewport smoke and visibility
+        if: always() && steps.deps.outcome == 'success' && (github.ref_name == 'codex/dot-windows-qa' || github.event_name == 'workflow_dispatch' && inputs.test_files == '')
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = 'src;.'
+          $py = '.\.venv\Scripts\python.exe'
+          & $py -m pytest -q tests/test_scene_visibility_state.py -p no:cacheprovider --tb=short -ra --junitxml=artifacts/ci/viewport.xml
+          $testCode = $LASTEXITCODE
+          & $py -m ima --smoke-dir artifacts/ci/smoke
+          $smokeCode = $LASTEXITCODE
+          if (Test-Path artifacts/ci/smoke/smoke.json) { Get-Content -Raw artifacts/ci/smoke/smoke.json }
+          if ($testCode -ne 0 -or $smokeCode -ne 0) { throw "Native viewport or graphics environment failed: pytest=$testCode smoke=$smokeCode" }
+  installer:
+    if: github.event.repository.private == false && (github.event_name == 'release' || github.event_name == 'workflow_dispatch' || github.ref_name == 'codex/dot-windows-qa')
+    runs-on: windows-2022
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve and hash-check released installers
+        id: release
+        shell: pwsh
+        env:
+          QA_MODE: ${{ matrix.mode }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = [regex]::Match((Get-Content pyproject.toml -Raw), '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
+          if (!$version) { throw 'Missing source version' }
+          $tag = "v$version-preview"
+          $base = "https://api.github.com/repos/$env:GITHUB_REPOSITORY"
+          $headers = @{ 'User-Agent' = 'dot-windows-qa' }
+          function Get-Release($name) {
+            Invoke-RestMethod -Headers $headers -Uri "$base/releases/tags/$name"
+          }
+          function Get-Installer($release, $dest) {
+            $asset = @($release.assets | Where-Object { $_.name -match '^InjectionPartAnalyzer-[0-9.]+-preview-x64-Setup\.exe$' })
+            if ($asset.Count -ne 1 -or !$asset[0].digest -or $asset[0].digest -notmatch '^sha256:[a-f0-9]{64}$') { throw 'Missing unique signed-off asset digest' }
+            Invoke-WebRequest -Uri $asset[0].browser_download_url -OutFile $dest
+            $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+            $bytes = (Get-Item -LiteralPath $dest).Length
+            if ("sha256:$hash" -ne $asset[0].digest -or $bytes -ne $asset[0].size) { throw 'Release asset checksum or size mismatch' }
+            Write-Output "Verified $($release.tag_name): $bytes bytes, sha256:$hash"
+          }
+          try { $new = Get-Release $tag } catch {
+            if ($_.Exception.Response.StatusCode.value__ -eq 404) {
+              "available=false" >> $env:GITHUB_OUTPUT
+              Write-Output "NOT_TESTED: version $tag has not published an installer"
+              exit 0
+            }
+            throw
+          }
+          if ($new.draft) { throw 'Not a published installer' }
+          Get-Installer $new "$env:RUNNER_TEMP\ima-new.exe"
+          if ($version -eq '0.3.26' -and (Get-FileHash "$env:RUNNER_TEMP\ima-new.exe").Hash.ToLowerInvariant() -ne 'c6d10469c5c17e602e75dc20df1aaca9eb60d79880c8d035c7acd4a8632f565e') { throw '0.3.26 baseline digest differs' }
+          if ($env:QA_MODE -eq 'upgrade') {
+            $all = Invoke-RestMethod -Headers $headers -Uri "$base/releases?per_page=100"
+            $old = $all | Where-Object { !$_.draft -and $_.tag_name -match '^v\d+\.\d+\.\d+-preview$' -and ([version]($_.tag_name.TrimStart('v').Replace('-preview',''))) -lt [version]$version } | Sort-Object { [version]($_.tag_name.TrimStart('v').Replace('-preview','')) } -Descending | Select-Object -First 1
+            if (!$old) { throw 'No earlier published version for upgrade' }
+            Get-Installer $old "$env:RUNNER_TEMP\ima-old.exe"
+            "old_version=$($old.tag_name.TrimStart('v').Replace('-preview',''))" >> $env:GITHUB_OUTPUT
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "available=true" >> $env:GITHUB_OUTPUT
+      - name: Install in an isolated directory and verify versions and shortcuts
+        if: steps.release.outputs.available == 'true'
+        id: install
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          QA_MODE: ${{ matrix.mode }}
+          QA_VERSION: ${{ steps.release.outputs.version }}
+          OLD_VERSION: ${{ steps.release.outputs.old_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP '注塑零件分析工具'
+          $program = '注塑零件分析工具.exe'
+          $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HU-Healer.InjectionPartAnalyzer.x64_is1'
+          $shell = New-Object -ComObject WScript.Shell
+          Add-Type @'
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+          public interface IShellLinkW {
+            [PreserveSig] int GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int count, IntPtr findData, uint flags);
+          }
+          public static class IMAPath {
+            public static string ReadShortcut(string shortcut) {
+              object link=Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046")));
+              try {
+                ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Load(shortcut,0);
+                StringBuilder buf=new StringBuilder(32768);
+                int hr=((IShellLinkW)link).GetPath(buf,buf.Capacity,IntPtr.Zero,4);
+                if (hr < 0) Marshal.ThrowExceptionForHR(hr);
+                return buf.ToString();
+              } finally { Marshal.FinalReleaseComObject(link); }
+            }
+            [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern uint GetLongPathNameW(string path, StringBuilder buffer, uint size);
+          }
+          '@
+          function Resolve-LongPath([string]$path) {
+            $expanded = [Environment]::ExpandEnvironmentVariables($path)
+            if (!(Test-Path -LiteralPath $expanded -PathType Leaf)) { throw "Shortcut target does not exist: $expanded" }
+            $buf = New-Object System.Text.StringBuilder 32768
+            $n = [IMAPath]::GetLongPathNameW([IO.Path]::GetFullPath($expanded), $buf, [uint32]$buf.Capacity)
+            if (!$n -or $n -ge $buf.Capacity) { throw "Could not normalize path: $expanded" }
+            return $buf.ToString()
+          }
+          function Install-Release($file, $label, $dirArg) {
+            $log = Join-Path $env:RUNNER_TEMP "ima-$label.log"
+            $args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon /LOG=`"$log`" $dirArg"
+            $proc = Start-Process -FilePath $file -ArgumentList $args -Wait -PassThru
+            Write-Output "Installer $label exit=$($proc.ExitCode)"
+            if ($proc.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "Installer $label failed" }
+            Select-String -LiteralPath $log -Pattern 'compression|compact.exe|XPRESS4K' | Select-Object -Last 10 | ForEach-Object { Write-Output $_.Line }
+          }
+          function Verify-Install($ver) {
+            foreach ($relative in @($program,"workbench\$program")) {
+              $exe = Get-Item -LiteralPath (Join-Path $root $relative)
+              if ($exe.VersionInfo.FileVersionRaw -ne [version]("$ver.0") -or $exe.VersionInfo.ProductVersionRaw -ne [version]("$ver.0")) { throw "Version mismatch in $relative" }
+            }
+            $info = Get-ItemProperty $reg
+            if ($info.InstallLocation.TrimEnd('\') -ne $root.TrimEnd('\')) { throw "Installer did not retain target path" }
+            $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑零件分析工具.lnk'
+            if (!(Test-Path -LiteralPath $shortcut)) { throw 'Missing desktop shortcut' }
+            $target = [IMAPath]::ReadShortcut($shortcut)
+            $expectedPath = Join-Path $root $program
+            Write-Output "Desktop shortcut Unicode IShellLinkW target: [$target], expected: [$expectedPath]"
+            if ((Resolve-LongPath $target) -ne (Resolve-LongPath $expectedPath)) { throw 'Wrong desktop shortcut target' }
+            $menu = Join-Path ([Environment]::GetFolderPath('Programs')) '注塑零件分析工具.lnk'
+            if (!(Test-Path -LiteralPath $menu)) { throw 'Missing start-menu shortcut' }
+            $menuTarget = [IMAPath]::ReadShortcut($menu)
+            Write-Output "Start menu shortcut Unicode IShellLinkW target: [$menuTarget]"
+            if ((Resolve-LongPath $menuTarget) -ne (Resolve-LongPath $expectedPath)) { throw 'Wrong start-menu shortcut target' }
+            $record = Get-Content -LiteralPath (Join-Path $root 'build.json') -Raw | ConvertFrom-Json
+            if ($record.source_dirty -or $record.version -ne "$ver-preview") { throw 'Invalid build metadata' }
+            if ($ver -eq '0.3.26' -and $record.source_commit -ne '8639f0f8c0f4a3932e776ffff8a6b5b840dd4450') { throw 'Unexpected baseline build commit' }
+            Write-Output "PASS $ver : both EXEs, registry, desktop and Start menu links; build commit $($record.source_commit)"
+          }
+          $dir = "/DIR=`"$root`""
+          if ($env:QA_MODE -eq 'upgrade') {
+            Install-Release "$env:RUNNER_TEMP\ima-old.exe" 'old' $dir
+            Verify-Install $env:OLD_VERSION
+            # No /DIR for upgrade: installer must reuse recorded folder.
+            Install-Release "$env:RUNNER_TEMP\ima-new.exe" 'upgrade' ''
+          } else { Install-Release "$env:RUNNER_TEMP\ima-new.exe" 'new' $dir }
+          Verify-Install $env:QA_VERSION
+          Install-Release "$env:RUNNER_TEMP\ima-new.exe" 'repair' ''
+          Verify-Install $env:QA_VERSION
+          $files = @(Get-ChildItem -LiteralPath $root -File -Recurse)
+          $logical = ($files | Measure-Object -Property Length -Sum).Sum
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class IMAFileSize {
+            [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern uint GetCompressedFileSizeW(string path, out uint high);
+          }
+          '@
+          [uint64]$allocated=0; $compressed=0
+          foreach ($f in $files) {
+            [uint32]$high=0
+            $low=[IMAFileSize]::GetCompressedFileSizeW($f.FullName,[ref]$high)
+            if ($low -eq [uint32]::MaxValue -and [Runtime.InteropServices.Marshal]::GetLastWin32Error() -ne 0) { throw "Could not measure $($f.Name)" }
+            [uint64]$size=([uint64]$high * 4294967296) + $low
+            $allocated += $size
+            if ($size -lt $f.Length) { $compressed++ }
+          }
+          Write-Output "Files=$($files.Count) logical_bytes=$logical compressed_file_bytes=$allocated compressed_files=$compressed (not Explorer cluster-rounded total)"
+          "$root" > "$env:RUNNER_TEMP\ima-installed-root.txt"
+      - name: Check actual desktop launcher and demo startup
+        if: always() && steps.install.outcome == 'success'
+        timeout-minutes: 4
+        shell: pwsh
+        env:
+          QA_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $root = Get-Content "$env:RUNNER_TEMP\ima-installed-root.txt"
+          $exe = Join-Path $root '注塑零件分析工具.exe'
+          $lnk=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑零件分析工具.lnk'
+          Start-Process -FilePath $lnk
+          $p=$null
+          try {
+            $deadline=(Get-Date).AddSeconds(35)
+            do {
+              Start-Sleep -Seconds 1
+              $p = Get-Process | Where-Object { $_.Path -eq $exe -and $_.MainWindowHandle } | Select-Object -First 1
+            } while (!$p -and (Get-Date) -lt $deadline)
+            if (!$p) { throw 'No interactive home window after launching shortcut: check runner desktop availability' }
+            Write-Output "PASS home window: $($p.MainWindowTitle)"
+            if (!$p.CloseMainWindow()) { throw 'Cannot close home' }
+            if (!$p.WaitForExit(15000)) { throw 'Home did not exit' }
+          } finally { if ($p -and !$p.HasExited) { Stop-Process -Id $p.Id -Force } }
+          $demo = Start-Process -FilePath $exe -ArgumentList '--demo' -PassThru
+          try {
+            $deadline=(Get-Date).AddSeconds(60); $child=$null
+            do {
+              Start-Sleep -Seconds 2
+              $child = Get-Process | Where-Object { $_.Path -eq (Join-Path $root 'workbench\注塑零件分析工具.exe') -and $_.MainWindowHandle -and $_.MainWindowTitle -like "*$env:QA_VERSION*" -and $_.MainWindowTitle -like '*synthetic-teaching.step*' } | Select-Object -First 1
+            } while (!$child -and !$demo.HasExited -and (Get-Date) -lt $deadline)
+            if (!$child) { throw 'No loaded synthetic STEP workbench title: investigate OCCT/OpenGL and desktop limitations' }
+            Write-Output "PASS demo workbench loaded synthetic STEP: $($child.MainWindowTitle); geometry correctness requires native smoke"
+            [void]$child.CloseMainWindow()
+            if (!$child.WaitForExit(15000)) { Stop-Process -Id $child.Id -Force }
+          } finally {
+            if (!$demo.HasExited -and !$demo.WaitForExit(10000)) { Stop-Process -Id $demo.Id -Force }
+          }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        if: always() && steps.install.outcome == 'success'
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify distribution inventory and cleanup
+        if: always() && steps.install.outcome == 'success'
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root = Get-Content "$env:RUNNER_TEMP\ima-installed-root.txt"
+          python -m venv .venv
+          if ($LASTEXITCODE) { throw 'verification venv failed' }
+          & '.\.venv\Scripts\python.exe' -m pip install pyinstaller==6.16.0
+          if ($LASTEXITCODE) { throw 'verification dependency install failed' }
+          & .\scripts\verify-package.ps1 -Package $root
+          if ($LASTEXITCODE) { throw 'distribution verification failed' }
+          $uninstall = Join-Path $root 'unins000.exe'
+          $p = Start-Process -FilePath $uninstall -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Uninstall exit $($p.ExitCode)" }
+          Start-Sleep -Seconds 2
+          if (Test-Path -LiteralPath (Join-Path $root '注塑零件分析工具.exe')) { throw 'Uninstall left application executable' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HU-Healer.InjectionPartAnalyzer.x64_is1') { throw 'Uninstall left registry entry' }
+          if (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑零件分析工具.lnk')) { throw 'Uninstall left desktop shortcut' }
+          Write-Output 'PASS verified distribution and uninstalled'
