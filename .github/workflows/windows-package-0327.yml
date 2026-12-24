@@ -40,7 +40,7 @@ jobs:
           PYTHONPATH: 'src;.'
         shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 pillow==11.3.0 -r requirements-lock.txt
+          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 -r requirements-lock.txt
           if ($LASTEXITCODE) { throw 'Test dependencies unavailable' }
           python -u scripts/qa/cases_0327.py
       - name: Inspect installed viewport
