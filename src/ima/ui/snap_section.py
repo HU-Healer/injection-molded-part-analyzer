@@ -19,8 +19,16 @@ def _isolate_section(v):
     context.ClearSelected(False)
     # A selected subshape or an auxiliary wire can be drawn independently
     # of the shaded actor stored in v.actors.
-    context.MainPrsMgr().ClearImmediateDraw()
+    presentations = context.MainPrsMgr()
+    presentations.ClearImmediateDraw()
     context.EraseAll(False)
+    # EraseAll hides the current AIS mode (shaded). A second mode-0
+    # presentation from a previous highlight can survive even when AIS
+    # reports the original body erased. Only discard the body wire cache,
+    # before adding local dimensions and without touching the view cube.
+    for actor in v.actors.values():
+        if presentations.IsDisplayed(actor, 0):
+            presentations.Erase(actor, 0)
     v.cube.ensure_visible()
 
 

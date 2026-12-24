@@ -13,57 +13,85 @@ from OCP.TopExp import TopExp
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_IN, TopAbs_OUT, TopAbs_VERTEX
 from OCP.TopoDS import TopoDS, TopoDS_Compound
 
-from .topology import EdgeKey, explore
+from .topology import EdgeKey, bounds, explore
 
 
-def _rings(section):
-    # A section operation shares vertices. Identity preserves seams and avoids
-    # joining two unrelated contours merely because they are close in space.
-    edges = []
-    incident = {}
+def _closed_parts(section, cancelled):
+    """Collect disconnected cycles separately. Never invent a closing edge."""
+    edges, incident = [], {}
     for raw in explore(section, TopAbs_EDGE):
+        if cancelled():
+            return [], []
         edge = TopoDS.Edge_s(raw)
         if BRep_Tool.Degenerated_s(edge):
             continue
         ends = (TopExp.FirstVertex_s(edge), TopExp.LastVertex_s(edge))
         if any(v.IsNull() for v in ends):
-            raise ValueError('截面边缺少端点')
+            return [], []
         a, b = (EdgeKey(v) for v in ends)
         incident.setdefault(a, []).append(len(edges))
         incident.setdefault(b, []).append(len(edges))
         edges.append((edge, a, b))
-    if any(len(ids) != 2 for ids in incident.values()):
-        raise ValueError('截面有开口或分叉')
+
     pending = set(range(len(edges)))
+    rings, uncertain = [], []
     while pending:
-        i = pending.pop()
-        first, start, end = edges[i]
-        maker = BRepBuilderAPI_MakeWire(first)
-        while end != start:
-            j, = (n for n in incident[end] if n in pending)
-            pending.remove(j)
-            edge, a, b = edges[j]
-            maker.Add(edge)
-            end = b if end == a else a
-        if not maker.IsDone() or not BRep_Tool.IsClosed_s(maker.Wire()):
-            raise ValueError('截面未闭合')
-        yield maker.Wire()
+        if cancelled():
+            return [], []
+        start = pending.pop()
+        todo = [start]
+        group = []
+        simple = True
+        while todo:
+            i = todo.pop()
+            group.append(i)
+            for key in edges[i][1:]:
+                simple &= len(incident[key]) == 2
+                for neighbor in incident[key]:
+                    if neighbor in pending:
+                        todo.append(neighbor)
+                        pending.remove(neighbor)
+
+        if simple:
+            wire = _ordered_ring(edges, incident, group)
+            if wire is not None:
+                rings.append(wire)
+                continue
+        uncertain.extend(bounds(edges[k][0]) for k in group)
+    return rings, uncertain
+
+
+def _ordered_ring(edges, incident, group):
+    pending = set(group)
+    first, start, end = edges[pending.pop()]
+    maker = BRepBuilderAPI_MakeWire(first)
+    while end != start:
+        i, = (n for n in incident[end] if n in pending)
+        pending.remove(i)
+        edge, a, b = edges[i]
+        maker.Add(edge)
+        end = b if end == a else a
+    if not pending and maker.IsDone() and BRep_Tool.IsClosed_s(maker.Wire()):
+        return maker.Wire()
+    return None
+
+
+def _overlap(a, b, tol):
+    return all(a[i] <= b[i+3] + tol and b[i] <= a[i+3] + tol for i in range(3))
 
 
 def closed_cap(section, plane, cancelled=lambda: False):
     """Build even-depth regions and subtract only their direct children."""
     tol = Precision.Confusion_s()
-    try:
-        rings = list(_rings(section))
-    except ValueError:
-        return None
+    rings, uncertain = _closed_parts(section, cancelled)
     loops = []
     for wire in rings:
         if cancelled():
             return None
         maker = BRepBuilderAPI_MakeFace(plane, wire, True)
         if not maker.IsDone() or not BRepCheck_Analyzer(maker.Face()).IsValid():
-            return None
+            uncertain.append(bounds(wire))
+            continue
         face = maker.Face()
         vertex = TopoDS.Vertex_s(explore(wire, TopAbs_VERTEX)[0])
         loops.append((face, BRep_Tool.Pnt_s(vertex)))
@@ -91,6 +119,12 @@ def closed_cap(section, plane, cancelled=lambda: False):
             continue
         if cancelled():
             return None
+        # An open contour may be a broken bore. Leave its whole enclosing
+        # region unfilled, but keep unambiguous regions elsewhere on the cut.
+        if uncertain:
+            extent = bounds(outer)
+            if any(_overlap(extent, box, tol) for box in uncertain):
+                continue
         children = [face for j, (face, _) in enumerate(loops)
                     if parents[j] == parents[i] | {i}]
         # The copy constructor initializes a builder but does not mark it

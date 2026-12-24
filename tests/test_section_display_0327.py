@@ -159,14 +159,21 @@ def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
             wire = AIS_Shape(doc.geometries['body-0'].shape)
             v.context.Display(wire, 0, -1, False)
             v.context.SetSelected(shown, False)
+            # The context can report a shaded body as hidden while its
+            # alternate wire presentation still draws in the local view.
+            pm = v.context.MainPrsMgr()
+            pm.Display(shown, 0)
+            assert pm.IsDisplayed(shown, 0)
             detail = SnapSection(v, snap, local_solids(parts, snap, 2), hint)
             assert not v.context.IsDisplayed(wire)
             assert not v.context.IsDisplayed(shown)
+            assert not pm.IsDisplayed(shown, 0)
             assert v.context.IsDisplayed(v.cube.cube)
             assert v.context.NbSelected() == 0
             v._last = (380, 260)
             v._navigate(v._orbit_snap, 480, 295)
             assert not v.context.IsDisplayed(wire)
+            assert not pm.IsDisplayed(shown, 0)
             assert all(v.context.IsDisplayed(a) for a in detail.actors)
             detail = SnapSection(v, snap, local_solids(parts, snap, 3), hint, detail)
             assert not v.context.IsDisplayed(wire)
@@ -180,3 +187,35 @@ def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
             detail.restore()
         v.close()
         v.deleteLater()
+
+
+def test_open_trace_does_not_remove_a_separate_valid_wall():
+    plane = gp_Pln(gp_Pnt(0, 0, 5), gp_Dir(0, 0, 1))
+    block = BRepPrimAPI_MakeBox(10, 10, 10).Shape()
+    wall = contours(block, plane)
+    def line(x):
+        return BRepBuilderAPI_MakeEdge(gp_Pnt(x, 1, 5), gp_Pnt(x, 4, 5)).Edge()
+    remaining = closed_cap(compound([wall, line(20)]), plane)
+    assert remaining is not None and area(remaining) == pytest.approx(100.)
+    # A broken internal hole must not be silently filled.
+    assert closed_cap(compound([wall, line(5)]), plane) is None
+
+
+def test_invalid_step_with_two_intact_wall_cuts(tmp_path):
+    from tests.cad_fixtures import write_step
+    from tests.test_assembly_snaps import prism
+    from ima.cad.step_reader import read_step
+    # A local self-intersection above the slice keeps this a solid on import.
+    profile = [(-32, 0), (32, 0), (32, 30), (27, 24), (32.2, 23),
+               (29, 27), (29, 3), (-29, 3), (-29, 30), (-32, 30)]
+    path = write_step(prism(profile, -24, 48).shape, tmp_path / 'two-walls.step')
+    doc = read_step(path, preview=True)
+    body, = doc.project.bodies
+    assert body.kind == 'solid' and not body.valid
+    for sign in (-1, 1):
+        plane = gp_Pln(gp_Pnt(0, 0, 15), gp_Dir(0, 0, sign))
+        solid = doc.geometries[body.id].detached().shape
+        fill = closed_cap(contours(solid, plane), plane)
+        assert fill is not None and len(faces(fill)) == 2
+        assert area(fill) == pytest.approx(2 * 3 * 48)
+    assert not body.valid
