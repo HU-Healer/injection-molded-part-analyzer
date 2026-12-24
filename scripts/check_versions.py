@@ -34,6 +34,10 @@ def check(root):
             raise ValueError(f'windows.iss 缺少覆盖和安装校验 {entry}')
     if 'Path := ExpandConstant(CurrentFileName);' not in installer:
         raise ValueError('windows.iss 需要展开安装文件的目标路径')
+    runtime = [s for s in installer.splitlines() if s.startswith(r'Source: "{#Package}\workbench\*";')]
+    if (len(runtime) != 1 or r'DestDir: "{app}\workbench";' not in runtime[0]
+            or 'Flags: ignoreversion recursesubdirs createallsubdirs' not in runtime[0]):
+        raise ValueError('工作台私有运行库必须随安装包完整更新')
     return preview
 
 
