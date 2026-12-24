@@ -36,17 +36,6 @@ def inspect_case(name,shape):
                 print('DIAG',name,'area',area(fil) if fil else 0)
     except Exception as e:
         print('DIAG failed',name,e)
-for i in (0.1,1.0,2.99,3.0,9.,10.,14.):
-    inspect_case('bores'+str(i),bad_tube(i))
-for i in range(3):
-    cross=[(-32,0),(32,0),(32,30),(27,24),(32.2,23-i), (29,27),(29,3),(-29,3),(-29,30),(-32,30)]
-    inspect_case('cross'+str(i),prism(cross,0,35).shape)
-s=write_step(housing(),directory/'synthetic.step').read_text('ascii')
-print('DATA',re.findall(r'#[0-9]+ = PLANE[^;]+;',s)[:3])
-print('DATA',re.findall(r'#[0-9]+ = CARTESIAN_POINT[^;]+;',s)[:6])
-for token in ["ADVANCED_FACE", "FACE_BOUND","EDGE_CURVE","CLOSED_SHELL","AXIS2_PLACEMENT_3D"]:
-    print('DATA',re.findall(r'#[0-9]+ = '+token+r'[^;]+;',s)[:1])
-
 # Inspect exact OCCT initialization on a runner.
 from PySide6.QtWidgets import QApplication
 from PySide6.QtTest import QTest
@@ -58,8 +47,9 @@ w.show()
 QTest.qWait(1200)
 doc=read_step(write_step(clips(),directory/'ring.step'),preview=True)
 w.set_document(doc)
-w.snap_button.click()
-QTest.qWait(1800)
+w.review.open_mode('snaps')
+w.review.snaps.populate(inspect_snaps(doc.geometries))
+QTest.qWait(500)
 v=w.viewport
 sn=w.review.snaps
 print('DIAG startup',w.review.mode,len(sn.pairs))
@@ -79,7 +69,11 @@ for index in [7,9]:
     QTest.qWait(600)
     report('focus'+str(index))
     sn.section(index)
-    QTest.qWait(1500)
+    for _ in range(250):
+        QTest.qWait(50)
+        if sn.detail: break
+    assert sn.detail, 'section missing'
+    QTest.qWait(250)
     v._last=(450,450)
     v._navigate(v._orbit_snap,571,516)
     QTest.qWait(300)
@@ -89,7 +83,9 @@ for index in [7,9]:
         QTest.qWait(200)
         sn.back()
         QTest.qWait(200)
-        v.context.MoveTo(455,361,v.view,True)
+        test_actor=list(v.actors.values())[-2]
+        pm.Display(test_actor,0)
+        report("stale")
         QTest.qWait(100)
 for a in v.actors.values():
     pm.Erase(a,0)
