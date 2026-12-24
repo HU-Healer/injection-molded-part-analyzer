@@ -11,11 +11,13 @@ def check(root):
     preview = version + '-preview'
     rules = [
         ('src/ima/__init__.py', r'__version__\s*=\s*"([^"]+)"', [version]),
-        ('scripts/FileWindow.cs', r'Text = "注塑零件分析工具 (\S+) 预览版"', [version]),
+        ('scripts/FileWindow.cs', r'Text = "注塑零件分析工具 " \+ (.+) \+ " 预览版";',
+         ['System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)']),
         ('scripts/build.ps1', r"InjectionPartAnalyzer-([^']+)'", [preview, preview]),
         ('scripts/build.ps1', r"version='([^']+)'", [preview]),
-        ('scripts/windows.iss', r'#define Ver "([^"]+)"', [preview]),
-        ('scripts/windows.iss', r'AppVerName=\{#Product\} (\S+) 预览版', [version]),
+        ('scripts/windows.iss', r'#define ReleaseVersion "([^"]+)"', [version]),
+        ('scripts/windows.iss', r'#define Ver ReleaseVersion \+ "([^"]+)"', ['-preview']),
+        ('scripts/windows.iss', r'AppVerName=\{#Product\} (\S+) 预览版', ['{#ReleaseVersion}']),
         ('scripts/run.ps1', r'InjectionPartAnalyzer-([^\\]+)\\', [preview]),
         ('scripts/verify-package.ps1', r"InjectionPartAnalyzer-([^']+)'", [preview]),
         ('scripts/verify-package.ps1', r"build.version -ne '([^']+)'", [preview]),
@@ -24,6 +26,12 @@ def check(root):
         found = re.findall(pattern, (root/name).read_text('utf-8-sig'))
         if found != expected:
             raise ValueError(f'{name} 版本不一致，实际 {found}，应为 {expected}')
+    # Protect both app entry points when repairing a build with the same file version.
+    installer = (root/'scripts/windows.iss').read_text('utf-8-sig')
+    for entry in (r'{#Package}\{#Product}.exe', r'{#Package}\workbench\{#Product}.exe'):
+        lines = [s for s in installer.splitlines() if s.startswith(f'Source: "{entry}";')]
+        if len(lines) != 1 or 'Flags: ignoreversion; AfterInstall: VerifyInstalledVersion' not in lines[0]:
+            raise ValueError(f'windows.iss 缺少覆盖和安装校验 {entry}')
     return preview
 
 

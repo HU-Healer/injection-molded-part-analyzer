@@ -1,7 +1,16 @@
-﻿#define Ver "0.3.24-preview"
+﻿#define ReleaseVersion "0.3.25"
+#define Ver ReleaseVersion + "-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
+#define PackagePath AddBackslash(SourcePath) + Package
+#if GetVersionNumbersString(PackagePath + "\" + Product + ".exe") != ReleaseVersion + ".0"
+  #error Launcher version mismatch
+#endif
+#if GetVersionNumbersString(PackagePath + "\workbench\" + Product + ".exe") != ReleaseVersion + ".0"
+  #error Workbench version mismatch
+#endif
 [Setup]
+VersionInfoVersion={#ReleaseVersion}.0
 AppId=HU-Healer.InjectionPartAnalyzer.x64
 AppName={#Product}
 AppVersion={#Ver}
@@ -9,7 +18,7 @@ DefaultDirName={localappdata}\Programs\{#Product}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 ShowLanguageDialog=no
-AppVerName={#Product} 0.3.24 预览版
+AppVerName={#Product} {#ReleaseVersion} 预览版
 PrivilegesRequired=lowest
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll,*.pyd
@@ -37,12 +46,14 @@ Type: files; Name: "{app}\workbench\_internal\PySide6\Qt6QmlModels.dll"; Check: 
 Type: files; Name: "{app}\workbench\_internal\PySide6\Qt6QmlWorkerScript.dll"; Check: IsExistingWorkbench
 Type: files; Name: "{app}\workbench\_internal\PySide6\Qt6Quick.dll"; Check: IsExistingWorkbench
 [Files]
-Source: "{#Package}\{#Product}.exe"; DestDir: "{app}"
+; Always replace both private entry points, even on a same-version repair.
+Source: "{#Package}\{#Product}.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: VerifyInstalledVersion
+Source: "{#Package}\workbench\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: ignoreversion; AfterInstall: VerifyInstalledVersion
 Source: "{#Package}\使用说明.md"; DestDir: "{app}"
 Source: "{#Package}\第三方许可说明.md"; DestDir: "{app}"
 Source: "{#Package}\build.json"; DestDir: "{app}"
 Source: "{#Package}\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs
-Source: "{#Package}\workbench\*"; DestDir: "{app}\workbench"; Flags: recursesubdirs createallsubdirs
+Source: "{#Package}\workbench\*"; Excludes: "\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: recursesubdirs createallsubdirs
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescription: "附加选项："
 [Icons]
@@ -54,6 +65,15 @@ Filename: "{app}\{#Product}.exe"; Description: "启动{#Product}"; Flags: postin
 Name: "zhcn"; MessagesFile: "..\third_party\ChineseSimplified.isl"
 
 [Code]
+procedure VerifyInstalledVersion;
+var
+  Actual: String;
+begin
+  if not GetVersionNumbersString(CurrentFileName, Actual) or (Actual <> '{#ReleaseVersion}.0') then
+    RaiseException('程序版本不一致，请退出软件后重新安装。' + #13#10 + CurrentFileName);
+  Log('Verified installed version ' + Actual + ' ' + CurrentFileName);
+end;
+
 function IsExistingWorkbench: Boolean;
 begin
   Result := FileExists(ExpandConstant('{app}\build.json')) and FileExists(ExpandConstant('{app}\workbench\注塑零件分析工具.exe'));

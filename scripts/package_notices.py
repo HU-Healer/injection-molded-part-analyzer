@@ -36,7 +36,7 @@ python_license = Path(sys.base_prefix) / "LICENSE.txt"
 if python_license.exists():
     shutil.copy2(python_license, destination / "Python-LICENSE.txt")
 (destination / "DEPENDENCIES.txt").write_text("\n\n".join(records), encoding="utf-8")
-files = sorted((destination.parent/'workbench').rglob('*'))
+files = [destination.parent/'注塑零件分析工具.exe', *sorted((destination.parent/'workbench').rglob('*'))]
 inventory = [f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(destination.parent)}'
              for f in files if f.suffix.lower() in ('.pyd', '.dll', '.exe')]
 (destination/'BINARIES.sha256').write_text('\n'.join(inventory), encoding='utf8')

@@ -21,7 +21,7 @@ if b'PerMonitorV2' not in (root / '注塑零件分析工具.exe').read_bytes():
 licenses = root / 'licenses'
 inventory = (licenses / 'BINARIES.sha256').read_text(encoding='utf8').splitlines()
 actual = [f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(root)}'
-          for f in sorted(work.rglob('*')) if f.suffix.lower() in ('.pyd', '.dll', '.exe')]
+          for f in [root/'注塑零件分析工具.exe', *sorted(work.rglob('*'))] if f.suffix.lower() in ('.pyd', '.dll', '.exe')]
 if inventory != actual:
     raise ValueError('Native file inventory mismatch')
 for entry in json.loads((licenses/'upstream/sources.json').read_text(encoding='utf8')):
