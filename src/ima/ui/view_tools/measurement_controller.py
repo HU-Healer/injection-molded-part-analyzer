@@ -326,8 +326,9 @@ class MeasurementToolController(QObject):
             context._ima_parent_epochs = tuple((name, weakref.ref(geometry), self._compute_roots[name], self._compute_epochs[name])
                                                for name, geometry in document.geometries.items())
             context._ima_parent_source = source
-        self._compute_cache_owner = getattr(document, '_runtime_cache_owner',
-                                             previous_owner if context is previous else None)
+        self._compute_cache_owner = document._runtime_cache_owner
+        if self._compute_cache_owner is None and context is previous:
+            self._compute_cache_owner = previous_owner
         # Analysis returns a fresh document sharing the same immutable CAD.
         # Give that derived document the ownership needed for later rollback
         # and cache restart, even after it stops being the current document.
@@ -336,7 +337,9 @@ class MeasurementToolController(QObject):
             document._runtime_cache_owner = self._compute_cache_owner
         metadata = {}
         for name in ('_runtime_manifest_path', '_runtime_manifest_sha256'):
-            value = getattr(document, name, previous_metadata.get(name) if context is previous else None)
+            value = getattr(document, name, None)
+            if value is None and context is previous:
+                value = previous_metadata.get(name)
             if value is not None:
                 metadata[name] = value
                 setattr(document, name, value)

@@ -213,6 +213,16 @@ class ViewToolsController(QObject):
     def cancel_selection(self, *_):
         self.measurement.cancel()
 
+    def prepare_snap_view(self):
+        """Remove persistent assembly overlays, even with their cards closed."""
+        self.before_engineering_pick()
+        v = self.viewport
+        if v.scene.section.enabled:
+            v.scene.disable_section()
+        box = v.bounding_box
+        if box.enabled:
+            box.configure(False, box.scope, box.body_id)
+
     def before_engineering_pick(self):
         self.close_panel()
         self.clear_measurements()

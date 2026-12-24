@@ -45,6 +45,8 @@ class MeasurementProcess(QObject):
         self.poll = QTimer(self)
         self.poll.setInterval(25)
         self.poll.timeout.connect(self._read_events)
+        self._ima_parent_epochs: tuple | None = None
+        self._ima_parent_source: tuple | None = None
         self.manifest = None
         self.preview_digest = None
         self.source_digest = None
@@ -68,6 +70,8 @@ class MeasurementProcess(QObject):
         self._folder = tempfile.TemporaryDirectory(prefix='compute-', dir=self.manifest.parent.parent,
                                                    ignore_cleanup_errors=True)
         self.directory = Path(self._folder.name)
+        from ima.storage.cache_policy import mark_job
+        mark_job(self.directory)
         (self.directory / 'requests').mkdir()
         self.job_id = uuid.uuid4().hex
         self._offset, self._buffer = 0, b''

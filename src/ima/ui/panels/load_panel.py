@@ -1,3 +1,4 @@
+from math import hypot, isfinite
 from PySide6.QtWidgets import QCheckBox
 from ima.ui.widgets import Panel, number, set_text, select_combo
 
@@ -56,6 +57,8 @@ class LoadPanel(Panel):
         if len(parts) != 3:
             raise ValueError("载荷方向需要三个逗号分隔的数")
         direction = [number(v, "载荷方向", False) for v in parts]
+        if not isfinite(hypot(*direction)):
+            raise ValueError("载荷方向模长超出范围，请缩小方向分量")
         if not any(direction):
             raise ValueError("载荷方向不能为零向量")
         load_ids = self.face_ids(self.load_faces.text())

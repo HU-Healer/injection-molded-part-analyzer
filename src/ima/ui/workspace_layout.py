@@ -14,7 +14,7 @@ class WorkspaceLayout(QObject):
         self.parameters_visible = False
         self.issues_visible = False
         self.issue_count = 0
-        self._apply()
+        self.apply_layout()
 
     @staticmethod
     def _visible(widget, visible):
@@ -26,7 +26,7 @@ class WorkspaceLayout(QObject):
                     break
         widget.setVisible(visible)
 
-    def _apply(self):
+    def apply_layout(self):
         window = self.window
         engineering = self.mode == 'engineering'
         window.step_bar.setVisible(engineering)
@@ -55,13 +55,13 @@ class WorkspaceLayout(QObject):
             self.objects_visible = engineering and self.window.width() >= 1000
             self.parameters_visible = engineering
             self.issues_visible = False
-        self._apply()
+        self.apply_layout()
 
     def set_objects_visible(self, visible):
         self.objects_visible = bool(visible)
         if visible and self.window.width() < 1000:
             self.parameters_visible = False
-        self._apply()
+        self.apply_layout()
 
     def set_parameters_visible(self, visible):
         if visible:
@@ -69,7 +69,7 @@ class WorkspaceLayout(QObject):
             if self.window.width() < 1000:
                 self.objects_visible = False
         self.parameters_visible = bool(visible)
-        self._apply()
+        self.apply_layout()
 
     def set_issue_count(self, count, *, reveal=False):
         if type(count) is not int or count < 0:
@@ -80,15 +80,15 @@ class WorkspaceLayout(QObject):
         elif reveal:
             self.set_mode('engineering')
             self.issues_visible = True
-        self._apply()
+        self.apply_layout()
 
     def set_issues_visible(self, visible):
         if visible and self.issue_count:
             self.set_mode('engineering')
         self.issues_visible = bool(visible) and self.issue_count > 0
-        self._apply()
+        self.apply_layout()
 
     def show_engineering_step(self, index):
         self.set_mode('engineering')
         self.set_parameters_visible(True)
-        self._apply()
+        self.apply_layout()

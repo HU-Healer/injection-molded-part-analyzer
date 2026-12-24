@@ -1,7 +1,7 @@
 """One input-transparent drawing surface over the native CAD viewport."""
-from PySide6.QtCore import Qt, QEvent, QPoint, QPointF, QRect
+from PySide6.QtCore import Qt, QEvent, QTimer, QPoint, QPointF, QRect
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRegion
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 from .view_tools.callout import Callout as BaseCallout
 
 
@@ -15,6 +15,9 @@ class Leaders(QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.v = v
         self.labels = []
+        self.refresh = QTimer(self)
+        self.refresh.setSingleShot(True)
+        self.refresh.timeout.connect(self.align)
         v.installEventFilter(self)
         v.window().installEventFilter(self)
         self.align()
@@ -22,10 +25,16 @@ class Leaders(QWidget):
     def align(self):
         v = self.v
         self.setGeometry(QRect(v.mapToGlobal(QPoint()), v.size()))
-        self.setVisible(v.isVisible() and not v.window().isMinimized())
+        self.setVisible(v.isVisible() and not v.window().isMinimized()
+                        and v.window().isActiveWindow()
+                        and QApplication.activeModalWidget() is None)
 
     def eventFilter(self, obj, event):
-        if event.type() in (QEvent.Move, QEvent.Resize, QEvent.Show, QEvent.Hide,
+        if event.type() in (QEvent.WindowBlocked, QEvent.WindowDeactivate):
+            self.hide()
+        elif event.type() in (QEvent.WindowActivate, QEvent.WindowUnblocked):
+            self.refresh.start(0)
+        elif event.type() in (QEvent.Move, QEvent.Resize, QEvent.Show, QEvent.Hide,
                             QEvent.WindowStateChange):
             self.align()
         return False
@@ -132,5 +141,6 @@ class Callout(BaseCallout):
             self.v.removeEventFilter(layer)
             self.v.window().removeEventFilter(layer)
             self.v.snap_leaders = None
+            layer.refresh.stop()
             layer.hide()
             layer.deleteLater()

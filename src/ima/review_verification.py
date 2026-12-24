@@ -91,14 +91,14 @@ def verify_review(w, app, source, folder):
                 r.reset()
                 w.workspace_combo.setCurrentIndex(1)
                 w.set_step(3)
-                w.panel_widgets[3].select_feature(b.features[1].id)
+                w.feature_panel.select_feature(b.features[1].id)
                 capture('feature')
-                w.panel_widgets[3].select_feature(next(item.id for item in b.features if item.kind == 'rib'))
+                w.feature_panel.select_feature(next(item.id for item in b.features if item.kind == 'rib'))
                 capture('feature-rib')
                 w.set_step(1)
                 capture('conditions')
-                if not w.panel_widgets[1].conditions.isChecked():
-                    click(w.panel_widgets[1].conditions)
+                if not w.material_panel.conditions.isChecked():
+                    click(w.material_panel.conditions)
                 capture('conditions-expanded')
                 from PySide6.QtWidgets import QApplication
                 def library():
@@ -108,10 +108,10 @@ def verify_review(w, app, source, folder):
                     dialog.grab().save(str(folder/'add.png'))
                     dialog.reject()
                 QTimer.singleShot(400, library)
-                click(w.panel_widgets[1].choose)
+                click(w.material_panel.choose)
                 w.set_step(2)
                 capture('direction')
-                click(w.panel_widgets[2].choose)
+                click(w.draft_panel.choose)
                 assert r.picking_edge
                 r.reset()
                 w.workspace_combo.setCurrentIndex(0)
@@ -343,7 +343,7 @@ def verify_review(w, app, source, folder):
             capture('model-overview')
             click(w.step_buttons[5])
             assert w.current_body.thickness and w.panels.currentIndex()==5
-            browser = w.panel_widgets[5].details
+            browser = w.results_panel.details
             def follow(prefix):
                 for y in range(4, browser.viewport().height(), 4):
                     point = QPoint(48, y)

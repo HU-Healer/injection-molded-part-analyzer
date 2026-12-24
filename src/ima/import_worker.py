@@ -29,6 +29,7 @@ def run_request(request_path):
             service = ApplicationService()
             if request["kind"] == "project":
                 document = service.open_project(request["source"], request["source_cache"], progress=report)
+                (request_path.parent/'.source').write_text(document.project.source_sha256.lower(), encoding='ascii')
             elif request["kind"] == "step":
                 preview = request.get('preview') is True
                 if reuse_step_cache(request['source'], request.get('reuse_cache'),

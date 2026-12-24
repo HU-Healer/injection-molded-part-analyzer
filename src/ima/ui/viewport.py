@@ -88,6 +88,8 @@ class CadViewport(QWidget):
         self.scene.changed.connect(self.bounding_box.synchronize)
         from ima.ui.view_tools.section_edges import SectionEdges
         self.section_edges = SectionEdges(self)
+        self.smart_distance = False
+        self.snap_leaders = None
         self.snap_pivot = (0.0, 0.0, 0.0)
         self.snap_workers = None
         self._shutdown = False
@@ -532,7 +534,7 @@ class CadViewport(QWidget):
                 self.navigation_epoch += 1
                 self._navigation_press = 'cube'
                 return
-            if self.selection_enabled and self.scene.handle_press(*self._press):
+            if not self.snap_detail and self.selection_enabled and self.scene.handle_press(*self._press):
                 self._navigation_press = 'scene'
                 return
         if event.button() == Qt.LeftButton and not event.modifiers() & Qt.ShiftModifier:

@@ -1,7 +1,6 @@
 from copy import deepcopy
 from PySide6.QtWidgets import QComboBox, QCheckBox, QFormLayout, QWidget, QVBoxLayout
 from PySide6.QtCore import Signal
-from ima.domain.models import Feature
 from ima.ui.widgets import Panel, KIND, number, select_combo
 from ima.ui.panels.feature_dimensions import DimensionEditor, display_mm
 from ima.ui.panels.visual import VisualCard
@@ -143,24 +142,3 @@ class FeaturePanel(Panel):
             feature.state = self.state.currentData()
             self.changed.emit()
             self.select_feature(feature.id)
-
-    def add_manual(self, face_ids):
-        if not self.body or not face_ids:
-            return
-        existing = {f.id for f in self.body.features}
-        index = 1
-        while f"{self.body.id}/manual:{index}" in existing:
-            index += 1
-        feature = Feature(id=f"{self.body.id}/manual:{index}", body_id=self.body.id, kind=self.kind.currentData(), face_ids=list(face_ids), origin="manual", evidence="人工选面补充；尺寸尚需输入并确认", state="candidate")
-        self.body.features.append(feature)
-        self.changed.emit()
-        self.select_feature(feature.id)
-
-    def delete_manual(self):
-        index = self.list.currentIndex()
-        if self.body and 0 <= index < len(self.body.features):
-            feature = self.body.features[index]
-            if feature.origin != "manual":
-                raise ValueError("自动候选请使用“排除误识别”，以保留识别追溯记录")
-            self.body.features.pop(index)
-            self.changed.emit()

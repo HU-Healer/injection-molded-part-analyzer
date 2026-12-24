@@ -45,6 +45,12 @@ class CadDocument:
     timings: dict = field(default_factory=dict)
     draft_candidates: dict[str, list[dict]] = field(default_factory=dict)
     preview_only: bool = False
+    # Session ownership only. Project remains the serialization boundary.
+    _runtime_cache_owner: object = field(default=None, init=False, repr=False, compare=False)
+    _runtime_measurement_process: object = field(default=None, init=False, repr=False, compare=False)
+    _runtime_manifest_path: Path | None = field(default=None, init=False, repr=False, compare=False)
+    _runtime_manifest_sha256: str | None = field(default=None, init=False, repr=False, compare=False)
+    _measurement_manifest: tuple[Path, str] | None = field(default=None, init=False, repr=False, compare=False)
 
 
 def _entry(label):

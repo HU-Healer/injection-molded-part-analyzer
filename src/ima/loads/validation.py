@@ -63,6 +63,8 @@ def validate_loads(body_id: str, face_count: int, load: dict, support: dict) -> 
     direction = load.get("direction")
     if not isinstance(direction, (list, tuple)) or len(direction) != 3 or not all(_finite_number(v) for v in direction):
         errors.append("载荷 load.direction 必须包含 3 个有限数值分量。")
+    elif not isfinite(hypot(*direction)):
+        errors.append("载荷 load.direction 模长超出范围，请缩小方向分量。")
     elif hypot(*direction) == 0:
         errors.append("载荷 load.direction 不能是零向量。")
 

@@ -68,9 +68,12 @@ class ApplicationService:
         from ima.features.draft import recommend
         source = Path(preview.project.source_path)
         progress('[1] 核对原始文件' if structure else '正在核对源文件和工程几何…')
-        with source.open('rb') as stream:
-            if hashlib.file_digest(stream, 'sha256').hexdigest() != preview.project.source_sha256:
-                raise ValueError("源文件已变化，请重新打开 STEP")
+        try:
+            with source.open('rb') as stream:
+                if hashlib.file_digest(stream, 'sha256').hexdigest() != preview.project.source_sha256:
+                    raise ValueError("源文件已变化，请重新打开 STEP")
+        except OSError as exc:
+            raise ValueError('无法读取原始 STEP 文件，文件可能已移动或删除，请重新打开模型。') from exc
         started = time.perf_counter()
         def forward(event):
             if not structure:
@@ -78,7 +81,10 @@ class ApplicationService:
                 return
             label = {'read': '读取模型', 'transfer': '还原零件形状', 'properties': '核对零件尺寸和表面'}.get(event.stage, '准备零件')
             progress(f'[{2 + event.percent * 26 // 100}] {label}')
-        exact = self.import_step(source, preview.project.unit_override, cancel=cancel, progress=forward)
+        try:
+            exact = self.import_step(source, preview.project.unit_override, cancel=cancel, progress=forward)
+        except OSError as exc:
+            raise ValueError('无法读取原始 STEP 文件，文件可能已移动或删除，请重新打开模型。') from exc
         self.carry_preview_settings(preview, exact)
         for body in exact.project.bodies:
             if cancel():

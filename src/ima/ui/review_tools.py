@@ -138,7 +138,7 @@ class ReviewTools(QWidget):
             self.edge_button.setChecked(False)
             self.anchor = self.edge = None
             self.mode = self.report = None
-            self.w.workspace._apply()
+            self.w.workspace.apply_layout()
             self.hide()
             self.w.viewport.clear_overlays()
             self.w.selection_combo.setEnabled(not self.w.runner.busy and not self.w.importer.busy)
@@ -168,7 +168,7 @@ class ReviewTools(QWidget):
         w.selection_combo.setCurrentIndex(w.selection_combo.findData('face'))
         w.selection_combo.setEnabled(False)
         self.mode = mode
-        w.workspace._apply()
+        w.workspace.apply_layout()
         w.feature_overlay.hide()
         w.viewport.clear_overlays()
         w.viewport.set_selection_mode('face')
@@ -271,9 +271,9 @@ class ReviewTools(QWidget):
         b.settings.draft_confirmed = True
         w.service.invalidate(b)
         w.dirty = True
-        w.panel_widgets[2].set_body(b, w.document.geometries[b.id], w.document.draft_candidates.get(b.id))
-        w.panel_widgets[5].set_body(b, w.document.geometries[b.id])
-        w._refresh_issues()
+        w.draft_panel.set_body(b, w.document.geometries[b.id], w.document.draft_candidates.get(b.id))
+        w.results_panel.set_body(b, w.document.geometries[b.id])
+        w.refresh_issues()
         self.save_axis.setEnabled(False)
         self.info.setText('已确认当前零件的出模方向')
 
@@ -341,7 +341,7 @@ class ReviewTools(QWidget):
             f.evidence = '人工改类，原识别依据仅供追溯。' + f.evidence
             f.kind = kind
         f.state = 'confirmed' if kind else 'rejected'
-        w._settings_changed()
+        w.settings_changed()
         self.open_mode('review', i)
         w.statusBar().showMessage('已更新当前区域。点击“保存项目”保留标注。', 5000)
 
