@@ -53,6 +53,18 @@ def test_bore_is_not_filled_and_cancellation_returns_no_face():
     assert area(cap) == pytest.approx(math.pi * (6**2 - 4**2))
 
 
+def test_two_disjoint_rings_and_nested_island():
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    plane = gp_Pln(gp_Pnt(0, 0, 5), gp_Dir(0, 0, 1))
+    island = BRepPrimAPI_MakeCylinder(2, 10).Shape()
+    separate = BRepPrimAPI_MakeBox(gp_Pnt(10, 0, 0), 2, 3, 10).Shape()
+    section = contours(compound([tube(), island, separate]), plane)
+    cap = closed_cap(section, plane)
+    assert cap is not None
+    assert len(faces(cap)) == 3
+    assert area(cap) == pytest.approx(math.pi * 24 + 6)
+
+
 def test_local_result_keeps_both_islands_without_loose_outline():
     island = BRepPrimAPI_MakeBox(1., 2., 3.).Shape()
     second = BRepPrimAPI_MakeBox(gp_Pnt(4, 0, 0), 1., 2., 3.).Shape()

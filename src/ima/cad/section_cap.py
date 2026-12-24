@@ -91,11 +91,17 @@ def closed_cap(section, plane, cancelled=lambda: False):
             continue
         if cancelled():
             return None
+        children = [face for j, (face, _) in enumerate(loops)
+                    if parents[j] == parents[i] | {i}]
+        # The copy constructor initializes a builder but does not mark it
+        # done until Add(). A hole-free outer is already a checked face.
+        if not children:
+            builder.Add(result, outer)
+            continue
         maker = BRepBuilderAPI_MakeFace(outer)
-        for j, (inner, _) in enumerate(loops):
-            if parents[j] == parents[i] | {i}:
-                hole = BRepTools.OuterWire_s(inner).Reversed()
-                maker.Add(TopoDS.Wire_s(hole))
+        for inner in children:
+            hole = BRepTools.OuterWire_s(inner).Reversed()
+            maker.Add(TopoDS.Wire_s(hole))
         if not maker.IsDone() or not BRepCheck_Analyzer(maker.Face()).IsValid():
             return None
         builder.Add(result, maker.Face())
