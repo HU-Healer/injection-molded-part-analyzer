@@ -1,7 +1,25 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
+from runpy import run_path
+from PyInstaller.utils.win32 import versioninfo as vi
 
 root = Path(SPECPATH)
+# Use the same version as the Qt title, including a fourth field for Windows.
+release = run_path(str(root / "src/ima/__init__.py"))["__version__"] + ".0"
+parts = tuple(map(int, release.split(".")))
+workbench_version = vi.VSVersionInfo(
+    ffi=vi.FixedFileInfo(filevers=parts, prodvers=parts),
+    kids=[
+        vi.StringFileInfo([vi.StringTable("080404B0", [
+            vi.StringStruct("FileDescription", "注塑零件分析工具 · 三维工作台"),
+            vi.StringStruct("ProductName", "注塑零件分析工具"),
+            vi.StringStruct("FileVersion", release),
+            vi.StringStruct("ProductVersion", release),
+        ])]),
+        vi.VarFileInfo([vi.VarStruct("Translation", [0x0804, 1200])]),
+    ],
+)
+
 a = Analysis(
     [str(root / "scripts" / "launcher.py")],
     pathex=[str(root / "src")],
@@ -28,7 +46,7 @@ a.binaries = [item for item in a.binaries if runtime_only(item)]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True,
           name="注塑零件分析工具", debug=False, bootloader_ignore_signals=False,
-          strip=False, upx=False, console=False, disable_windowed_traceback=False,
+          version=workbench_version, strip=False, upx=False, console=False, disable_windowed_traceback=False,
           icon=str(root / "src/ima/resources/icons/app.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
                name="workbench")
