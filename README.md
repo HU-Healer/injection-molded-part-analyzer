@@ -2,9 +2,11 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.25 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.25-preview/InjectionPartAnalyzer-0.3.25-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.26 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.26-preview/InjectionPartAnalyzer-0.3.26-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
+
+安装包约 79 MB。本机试装后程序文件占用磁盘约 184 MB。安装时先展开约 371 MB 的文件，再尝试 Windows 透明压缩。请预留展开空间，不支持压缩的磁盘会保留原文件。项目缓存与运行内存另计。
 
 适用 Intel / AMD 64 位 Windows 10、11。32 位 Windows 不支持。Windows 11 ARM64 的 x64 模拟运行尚未验证。
 
@@ -34,6 +36,7 @@
 | [README.md](README.md) · [CODEX_CONTEXT.md](CODEX_CONTEXT.md) · [AGENTS.md](AGENTS.md) | 本页导航、对话记录与待办、每轮开发和发行要求。 |
 | [src/ima](src/ima) · [tests](tests) · [docs](docs) | 软件源码、自动化测试、设计与历史记录。 |
 | [scripts](scripts) | [准备开发环境](scripts/install.ps1)、[运行](scripts/run.ps1)、[构建](scripts/build.ps1)、[制作安装包](scripts/windows.iss)、[验证](scripts/verify-package.ps1)。 |
+| [打包依赖](scripts/hooks/hook-OCP.py) · [运行库清单](scripts/runtime_files.py) · [缓存管理](src/ima/storage/cache_policy.py) | 选择 CAD 必需库、生成安装和升级清单、控制工作台的临时文件与项目源缓存。 |
 | [pyproject.toml](pyproject.toml) · [requirements-lock.txt](requirements-lock.txt) | 软件版本和项目配置、构建时使用的依赖版本。 |
 | [injection_analyzer.spec](injection_analyzer.spec) · [third_party](third_party) · [.gitignore](.gitignore) | PyInstaller 打包配置、第三方资料、排除本地文件的规则。 |
 
@@ -43,6 +46,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.26](tests/test_audit_0326.py) | 精简安装包，自动清理旧缓存，修复卡扣视图冲突、配置迁移和步骤高亮。 |
 | [0.3.25](tests/test_launcher_upgrade.py) | 修复覆盖安装后首页仍显示旧版的问题，安装时校验首页和工作台版本。 |
 | [0.3.24](tests/test_worker_fallback.py) | Windows 限制后台进程管理时仍可导入和测量，改善退出与升级时的任务清理。 |
 | [0.3.23](tests/test_audit_0323.py) | 修复截面后台任务、升级退出和几何边界问题。构建与验包自动检查版本。 |
