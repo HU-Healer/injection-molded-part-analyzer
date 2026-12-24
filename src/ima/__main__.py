@@ -35,6 +35,10 @@ def main(argv=None):
         parser.error("--verify-import 需要 --verify-output 本地输出目录")
     if args.verify_performance and not args.verify_output:
         parser.error('--verify-performance 需要 --verify-output 本地输出目录')
+    if (args.import_worker or args.measurement_server) and args.parent_pid is not None:
+        from ima.tasks.parent_guard import watch_parent
+        if not watch_parent(args.parent_pid):
+            return 2
     if args.import_worker:
         from ima.import_worker import run_request
         return run_request(args.import_worker)
@@ -80,8 +84,7 @@ def main(argv=None):
             return app.exec()
         finally:
             if home.workbench:
-                home.workbench.view_tools.shutdown()
-                home.workbench.viewport.shutdown()
+                home.workbench.shutdown()
     from ima.ui.main_window import MainWindow
     window = MainWindow(automated=bool(args.smoke_dir or args.verify_import or args.verify_viewer or args.verify_performance or args.verify_analysis or args.verify_review))
     window.show()
