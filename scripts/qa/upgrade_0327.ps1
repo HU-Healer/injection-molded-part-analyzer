@@ -74,6 +74,10 @@ function Verify-Install($ver) {
 $dir = "/DIR=`"$root`""
 Install-Release $previous 'old' $dir
 Verify-Install '0.3.26'
+$env:IMA_LINK=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑零件分析工具.lnk'
+& python -u scripts/qa/installed_0327.py old
+if ($LASTEXITCODE) { throw 'Baseline launch failed' }
+Start-Sleep -Seconds 2
 Install-Release $new.FullName 'upgrade' ''
 Verify-Install '0.3.27'
 $build=Get-Content -LiteralPath (Join-Path $root 'build.json') -Raw -Encoding utf8|ConvertFrom-Json
