@@ -60,18 +60,40 @@ Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescriptio
 Name: "{userdesktop}\{#Product}"; Filename: "{app}\{#Product}.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userprograms}\{#Product}"; Filename: "{app}\{#Product}.exe"; WorkingDir: "{app}"
 [Run]
-Filename: "{app}\{#Product}.exe"; Description: "启动{#Product}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#Product}.exe"; Description: "启动{#Product}"; Flags: postinstall nowait skipifsilent; Check: EntriesVerified
 [Languages]
 Name: "zhcn"; MessagesFile: "..\third_party\ChineseSimplified.isl"
 
 [Code]
+var
+  VerifiedEntries: Integer;
+
 procedure VerifyInstalledVersion;
 var
-  Actual: String;
+  Path, Actual: String;
 begin
-  if not GetVersionNumbersString(CurrentFileName, Actual) or (Actual <> '{#ReleaseVersion}.0') then
-    RaiseException('程序版本不一致，请退出软件后重新安装。' + #13#10 + CurrentFileName);
-  Log('Verified installed version ' + Actual + ' ' + CurrentFileName);
+  Path := ExpandConstant(CurrentFileName);
+  if GetVersionNumbersString(Path, Actual) and (Actual = '{#ReleaseVersion}.0') then begin
+    VerifiedEntries := VerifiedEntries + 1;
+    Log('Verified installed version ' + Actual + ' ' + Path);
+  end else
+    Log('Version verification failed for ' + Path);
+end;
+
+function EntriesVerified: Boolean;
+begin
+  Result := VerifiedEntries = 2;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and not EntriesVerified then
+    SuppressibleMsgBox('首页或工作台版本校验失败，请退出软件后重新安装。', mbError, MB_OK, IDOK);
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  if EntriesVerified then Result := 0 else Result := 20;
 end;
 
 function IsExistingWorkbench: Boolean;

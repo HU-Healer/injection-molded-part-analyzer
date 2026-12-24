@@ -12,6 +12,7 @@ from scripts.check_versions import check
     ('windows.iss', 'Flags: ignoreversion; AfterInstall: VerifyInstalledVersion', ''),
     ('windows.iss', r'workbench\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: ignoreversion',
      r'workbench\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: onlyifdoesntexist'),
+    ('windows.iss', 'ExpandConstant(CurrentFileName)', 'CurrentFileName'),
     ('windows.iss', '{#ReleaseVersion} 预览版', '0.0.0 预览版'),
 ])
 def test_reject_stale_home_or_skipped_upgrade(tmp_path, file, old, new):

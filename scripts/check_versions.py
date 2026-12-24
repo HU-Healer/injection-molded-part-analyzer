@@ -32,6 +32,8 @@ def check(root):
         lines = [s for s in installer.splitlines() if s.startswith(f'Source: "{entry}";')]
         if len(lines) != 1 or 'Flags: ignoreversion; AfterInstall: VerifyInstalledVersion' not in lines[0]:
             raise ValueError(f'windows.iss 缺少覆盖和安装校验 {entry}')
+    if 'Path := ExpandConstant(CurrentFileName);' not in installer:
+        raise ValueError('windows.iss 需要展开安装文件的目标路径')
     return preview
 
 
