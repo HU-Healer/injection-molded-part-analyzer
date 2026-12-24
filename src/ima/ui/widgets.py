@@ -9,7 +9,7 @@ KIND.update(lip="正止口", groove="反止口", other="其他")
 
 
 def safe_hint(text):
-    return '<qt>' + escape(text).replace('\n', '<br>') + '</qt>' if '<' in text else text
+    return '<qt>' + escape(text).replace('\n', '<br>') + '</qt>' if '<' in text or '&' in text else text
 
 
 def number(text, label, optional=True):

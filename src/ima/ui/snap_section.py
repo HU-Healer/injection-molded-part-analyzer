@@ -1,5 +1,6 @@
 """Temporary local solids in the workbench's existing OCCT view."""
 import numpy as np
+from ima.cad.snap_frame import latch_axes
 from OCP.Graphic3d import Graphic3d_Camera, Graphic3d_ZLayerId_Topmost
 from OCP.gp import gp_Pnt, gp_Dir
 from OCP.AIS import AIS_Shape
@@ -45,11 +46,9 @@ class SnapSection:
         cam.SetEyeAndCenter(gp_Pnt(*(c+20*r*(-z+.26*x-.04*y))),gp_Pnt(*c))
         cam.SetUp(gp_Dir(*(-y)))
         cam.OrthogonalizeUp()
-        cam.SetScale(2.55*r*max(1.,v.height()/v.width()))
+        cam.SetScale(2.55*r*max(1.,v.height()/max(1, v.width())))
         v.view.ZFitAll()
-        n = np.array(pair.normal)
-        tangent = x-n*(n@x)
-        tangent /= tangent@x
+        _, _, _, n, tangent = latch_axes(pair)
         gap = n*pair.gap/2
         # For a sloped lock the projected limits are offset on opposite sides.
         left = c+gap-tangent*(pair.depth/2+gap@x)

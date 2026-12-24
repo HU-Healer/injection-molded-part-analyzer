@@ -23,6 +23,11 @@ class ImportController(QObject):
         super().__init__(parent)
         self.cache_root = Path(cache_root or QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "import-jobs"
         self.cache_root.mkdir(parents=True, exist_ok=True)
+        self._owned = None
+        self._launch_timer = QTimer(self, singleShot=True, interval=20)
+        self._launch_timer.timeout.connect(self._launch)
+        self._watch = QTimer(self, interval=30)
+        self._watch.timeout.connect(self._check_exit)
         self.process = QProcess(self)
         self.process.finished.connect(self._process_finished)
         self.process.errorOccurred.connect(self._process_error)
@@ -50,7 +55,7 @@ class ImportController(QObject):
         self._pending_measurements = None
 
     def start(self, source, *, reuse_cache=None, preview=False):
-        if self.busy or self.loader.busy or self.process.state() != QProcess.NotRunning:
+        if self.busy or self.loader.busy or self._running():
             raise RuntimeError("上一次导入尚未结束")
         self.busy = True
         self._cancel = False
@@ -93,13 +98,60 @@ class ImportController(QObject):
         self.process.setArguments(arguments)
         self.poll.start()
         # Return to Qt so the progress panel can paint before process startup.
-        QTimer.singleShot(20, self._launch)
+        self._launch_timer.start()
 
     def _launch(self):
         if self._cancel:
             self._finish_cancelled()
         elif self.busy:
-            self.process.start()
+            if os.name != 'nt':
+                self.process.start()
+                return
+            from ima.cad.bounds_process import _OwnedProcess
+            cwd = None if getattr(sys, 'frozen', False) else str(Path(__file__).resolve().parents[2])
+            try:
+                self._owned = _OwnedProcess([sys.executable, *self.process.arguments()], cwd=cwd)
+                self._watch.start()
+            except OSError as exc:
+                self.fail(f'无法启动受控导入进程：{exc}')
+
+    def _running(self):
+        return self._owned is not None or self.process.state() != QProcess.NotRunning
+
+    def _check_exit(self):
+        if self._owned is None:
+            return
+        try:
+            code = self._owned.poll()
+        except OSError as exc:
+            self._error = f'无法读取导入进程状态：{exc}'
+            code = 1
+        if code is not None:
+            self._finish_owned(code)
+
+    def _finish_owned(self, code):
+        self._watch.stop()
+        child, self._owned = self._owned, None
+        child.close()
+        self._process_finished(code, None)
+
+    def _kill(self):
+        if self._owned is not None:
+            self._finish_owned(1)
+        else:
+            self.process.kill()
+
+    def shutdown(self):
+        self._launch_timer.stop()
+        self._cancel = True
+        self.poll.stop()
+        self._watch.stop()
+        if self._owned is not None:
+            self._owned.close()
+            self._owned = None
+        if self.process.state() != QProcess.NotRunning:
+            self.process.kill()
+            self.process.waitForFinished(3000)
 
     def _emit_progress(self, event):
         if not self.busy or self._cancel:
@@ -120,8 +172,8 @@ class ImportController(QObject):
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             self._error = f"导入进度读取失败：{error}"
             self.poll.stop()
-            if self.process.state() != QProcess.NotRunning:
-                self.process.kill()
+            if self._running():
+                self._kill()
             else:
                 self.fail(self._error)
 
@@ -194,8 +246,8 @@ class ImportController(QObject):
             return
         self._cancel = True
         self.loader.cancel()
-        if self.process.state() != QProcess.NotRunning:
-            self.process.kill()
+        if self._running():
+            self._kill()
         elif not self.loader.busy:
             self._finish_cancelled()
 
@@ -220,6 +272,7 @@ class ImportController(QObject):
         self.cancelled.emit()
 
     def _release(self, accepted=False):
+        self._launch_timer.stop()
         self.poll.stop()
         self.busy = False
         document, self._document = self._document, None

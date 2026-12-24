@@ -19,6 +19,7 @@ def main(argv=None):
     parser.add_argument("--verify-output", type=Path, help="本机导入验证输出（可能含私有模型，不上传）")
     parser.add_argument("--verify-viewer", type=Path, help="合成查看工具与应用图标验证输出目录")
     parser.add_argument("--import-worker", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument('--parent-pid', type=int, help=argparse.SUPPRESS)
     parser.add_argument('--measurement-server', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--bounds-worker', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -39,7 +40,7 @@ def main(argv=None):
         return run_request(args.import_worker)
     if args.measurement_server:
         from ima.measurement_worker import run_server
-        return run_server(args.measurement_server)
+        return run_server(args.measurement_server, args.parent_pid)
     if args.bounds_worker:
         from ima.bounds_worker import run_request
         return run_request(args.bounds_worker)
@@ -116,8 +117,7 @@ def main(argv=None):
     finally:
         # Verification modes exit the event loop directly, without closeEvent.
         # Release WGL resources while the native Qt window still exists.
-        window.view_tools.shutdown()
-        window.viewport.shutdown()
+        window.shutdown()
 
 
 if __name__ == "__main__":

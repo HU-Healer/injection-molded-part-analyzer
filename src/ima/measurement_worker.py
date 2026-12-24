@@ -43,7 +43,28 @@ def compute_request(document, request, *, job_id, request_id=None):
             [explicit_choice(document, tool, picks, reference, entry.label)])
 
 
-def run_server(init_json_path) -> int:
+def run_server(init_json_path, parent_pid=None) -> int:
+    import os
+    if parent_pid is None:
+        parent_pid = os.getppid()
+    # Windows venv launchers can sit between the GUI and the interpreter.
+    if not 0 < parent_pid <= 0xffffffff or parent_pid == os.getpid():
+        return 2
+    if os.name != 'nt':
+        return _serve(init_json_path, lambda: os.getppid() == parent_pid)
+    # Retain the original process object even if its PID is later reused.
+    import _winapi
+    try:
+        handle = _winapi.OpenProcess(0x00100000, False, parent_pid)  # SYNCHRONIZE
+    except OSError:
+        return 2
+    try:
+        return _serve(init_json_path, lambda: _winapi.WaitForSingleObject(handle, 0) == 258)
+    finally:
+        _winapi.CloseHandle(handle)
+
+
+def _serve(init_json_path, parent_alive) -> int:
     """Load one strict display cache and service atomic requests until killed."""
     try:
         init_path = Path(init_json_path).resolve(strict=True)
@@ -90,7 +111,7 @@ def run_server(init_json_path) -> int:
             return 1
 
         seen = set()
-        while True:
+        while parent_alive():
             for path in sorted(requests.glob('*.json')):
                 match = _FILE.fullmatch(path.name)
                 if (match is None or path.name in seen or not path.is_file() or path.is_symlink()
@@ -112,3 +133,4 @@ def run_server(init_json_path) -> int:
                     else:
                         seen.discard(path.name)
             time.sleep(.02)
+        return 0

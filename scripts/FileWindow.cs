@@ -132,7 +132,7 @@ sealed class FileWindow : Form {
     }
     FileWindow() {
         AutoScaleMode = AutoScaleMode.None;
-        Text = "注塑零件分析工具 0.3.22 预览版";
+        Text = "注塑零件分析工具 0.3.23 预览版";
         Icon = Own(Icon.ExtractAssociatedIcon(Application.ExecutablePath));
         Font = Own(new Font("Microsoft YaHei UI", 10));
         StartPosition = FormStartPosition.CenterScreen;

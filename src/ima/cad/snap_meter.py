@@ -5,7 +5,8 @@ from OCP.GCPnts import GCPnts_AbscissaPoint
 import numpy as np
 from OCP.BRepAdaptor import BRepAdaptor_Curve
 from OCP.TopoDS import TopoDS
-from .topology import explore
+from .topology import EdgeKey, explore
+from OCP.BRep import BRep_Tool
 
 
 def contours(result, anchor):
@@ -15,9 +16,10 @@ def contours(result, anchor):
     for owner,shape in enumerate(shapes):
         for raw in explore(shape,TopAbs_EDGE):
             edge = TopoDS.Edge_s(raw)
-            if edge in seen:
+            key = EdgeKey(edge)
+            if key in seen or BRep_Tool.Degenerated_s(edge):
                 continue
-            seen.add(edge)
+            seen.add(key)
             curve = BRepAdaptor_Curve(edge)
             line = curve.GetType() == GeomAbs_Line
             params = np.linspace(curve.FirstParameter(),curve.LastParameter(),2 if line else 41)
@@ -50,7 +52,7 @@ def measure(mode, first, second=None):
     if owner!=other_owner:
         raise ValueError('测厚请选同一零件上的两条对边')
     dist = BRepExtrema_DistShapeShape(edge,other)
-    if not dist.IsDone() or dist.Value()<1e-6:
+    if not dist.IsDone() or dist.NbSolution() < 1 or dist.Value()<1e-6:
         raise ValueError('请选择两条分离的对边')
     a,b = (np.array(p.Coord()) for p in (dist.PointOnShape1(1),dist.PointOnShape2(1)))
     return f'厚度 · 最短距离  {dist.Value():.4f} mm',(a+b)/2,[(a,b)]

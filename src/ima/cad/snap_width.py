@@ -7,12 +7,11 @@ from OCP.TopAbs import TopAbs_EDGE
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
 from .topology import explore
+from .snap_frame import latch_axes
 
 
 def width_section(parts, pair):
-    x = np.array(pair.depth_axis)
-    z = np.cross(x, pair.normal)
-    z /= np.linalg.norm(z)
+    x, _, z, _, _ = latch_axes(pair)
     origin = np.array(pair.anchor)
     plane = gp_Pln(gp_Pnt(*origin), gp_Dir(*x))
     limits = []
@@ -31,8 +30,14 @@ def width_section(parts, pair):
             if curve.GetType() == GeomAbs_BSplineCurve:
                 # Imported planes may intersect in a straight spline. Accept only
                 # collinear, monotonically ordered control points within the trim.
-                spline = curve.BSpline().Copy()
-                spline.Segment(first, last)
+                try:
+                    spline = curve.BSpline().Copy()
+                    if spline.IsPeriodic():
+                        return None
+                    spline.Segment(first, last)
+                except Exception:
+                    # Invalid trim intervals can raise binding-specific exceptions.
+                    return None
                 poles = np.array([spline.Pole(i+1).Coord() for i in range(spline.NbPoles())])
                 offsets = poles - points[0]
                 if np.max(np.linalg.norm(np.cross(offsets, z), axis=1)) > 1e-5:

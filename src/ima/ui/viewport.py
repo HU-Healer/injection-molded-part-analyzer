@@ -88,6 +88,8 @@ class CadViewport(QWidget):
         self.scene.changed.connect(self.bounding_box.synchronize)
         from ima.ui.view_tools.section_edges import SectionEdges
         self.section_edges = SectionEdges(self)
+        self.snap_pivot = (0.0, 0.0, 0.0)
+        self.snap_workers = None
         self._shutdown = False
 
     def paintEngine(self):
@@ -155,7 +157,10 @@ class CadViewport(QWidget):
         if self._shutdown:
             return
         self._shutdown = True
-        self.section_edges.cancel()
+        self.section_edges.shutdown()
+        if self.snap_workers:
+            self.snap_workers.shutdown(wait=True, cancel_futures=True)
+            self.snap_workers = None
         self.preparation.cancel()
         native_view, self.view = self.view, None
         self.bounding_box.clear()
@@ -537,12 +542,16 @@ class CadViewport(QWidget):
     def _orbit_snap(self, x, y):
         # OCCT's default trackball uses the whole scene's gravity point.
         # Rotate eye, target and up about the actual mating point instead.
-        from OCP.gp import gp_Ax1
+        from OCP.gp import gp_Ax1, gp_Dir
         cam = self.view.Camera()
         step = .003 / self.devicePixelRatioF()
         pivot = gp_Pnt(*self.snap_pivot)
-        for delta, axis in ((self._last[0]-x, cam.Up()),
-                            (self._last[1]-y, cam.Direction().Crossed(cam.Up()))):
+        up = gp_Vec(cam.Up())
+        right = gp_Vec(cam.Direction()).Crossed(up)
+        for delta, vector in ((self._last[0]-x, up), (self._last[1]-y, right)):
+            if not delta or not vector.SquareMagnitude() > 1e-20:
+                continue
+            axis = gp_Dir(vector)
             turn = gp_Trsf()
             turn.SetRotation(gp_Ax1(pivot, axis), delta*step)
             cam.Transform(turn)

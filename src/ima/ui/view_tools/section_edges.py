@@ -12,28 +12,31 @@ class _Result(QObject):
 
 
 class _Build(QRunnable):
-    def __init__(self, parts, plane, token):
+    def __init__(self, parts, plane, token, result):
         super().__init__()
         self.parts, self.plane, self.token = parts, plane, token
-        self.result = _Result()
+        self.result = result
 
     def run(self):
         shapes = {}
         for key, shape in self.parts.items():
             if self.token.is_set():
-                return
+                break
             try:
                 shapes[key] = contours(shape, self.plane)
             except Exception:
                 shapes[key] = None
-        if not self.token.is_set():
-            self.result.ready.emit(self.token, shapes)
+        self.result.ready.emit(self.token, shapes)
 
 
 class SectionEdges(QObject):
     def __init__(self, viewport):
         super().__init__(viewport)
         self.viewport = viewport
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(1)
+        self.results = {}
+        self.closed = False
         self.actors = {}
         self.key = None
         self.token = Event()
@@ -45,7 +48,18 @@ class SectionEdges(QObject):
         self.token.set()
         self.key = None
 
+    def shutdown(self):
+        self.closed = True
+        self.cancel()
+        self.pool.waitForDone()
+        self.actors.clear()
+        for result in self.results.values():
+            result.deleteLater()
+        self.results.clear()
+
     def sync(self):
+        if self.closed:
+            return
         v = self.viewport
         clip = v.scene.clip_plane
         key = None
@@ -75,16 +89,23 @@ class SectionEdges(QObject):
             return
         try:
             parts = {key: v.document.geometries[key].detached().shape for key in self.key[2]}
-            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token)
-            task.result.ready.connect(self._display, Qt.QueuedConnection)
-            QThreadPool.globalInstance().start(task)
+            result = self.results[self.token] = _Result(self)
+            result.ready.connect(self._display, Qt.QueuedConnection)
+            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result)
+            self.pool.start(task)
         except Exception:
+            result = self.results.pop(self.token, None)
+            if result:
+                result.deleteLater()
             v.measurement_hint.emit('未能准备截面边，请调整剖切位置')
 
     @Slot(object, object)
     def _display(self, token, shapes):
         v = self.viewport
-        if token is not self.token or token.is_set() or not v.context or id(v.document) != self.key[0]:
+        result = self.results.pop(token, None)
+        if result:
+            result.deleteLater()
+        if self.closed or not self.key or token is not self.token or token.is_set() or not v.context or id(v.document) != self.key[0]:
             return
         for key, shape in shapes.items():
             if shape is None:

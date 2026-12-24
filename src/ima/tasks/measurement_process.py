@@ -5,6 +5,7 @@ Only a private cache manifest and validated request/result data cross it.
 """
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -62,6 +63,7 @@ class MeasurementProcess(QObject):
         else:
             cwd = str(Path(__file__).resolve().parents[2])
             arguments = ['-m', 'ima', '--measurement-server', str(init)]
+        arguments.extend(["--parent-pid", str(os.getpid())])
         try:
             # Creation-time JobObject ownership also reaps a warm idle server
             # if the GUI crashes; the child never inherits the job handle.

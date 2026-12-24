@@ -49,7 +49,7 @@ class ObjectTree(QTreeWidget):
                 for index, feature in enumerate(body.features, 1):
                     child = QTreeWidgetItem(item, [f"{index}  {KIND.get(feature.kind, feature.kind)}"])
                     child.setData(0, Qt.UserRole, (body.id, feature.id))
-                    child.setToolTip(0, f"{STATUS.get(feature.state, feature.state)}\n{feature.evidence}")
+                    child.setToolTip(0, safe_hint(f"{STATUS.get(feature.state, feature.state)}\n{feature.evidence}"))
             self.expandAll()
             for item in self.body_items.values():
                 item.setExpanded(False)

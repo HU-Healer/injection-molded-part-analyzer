@@ -8,7 +8,7 @@ from OCP.GeomAbs import GeomAbs_Cylinder, GeomAbs_Line, GeomAbs_Plane, GeomAbs_B
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_REVERSED, TopAbs_FACE
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Trsf, gp_Vec, gp_Pnt, gp_Pln, gp_Dir
-from ima.cad.topology import explore, area
+from ima.cad.topology import EdgeKey, explore, area
 from ima.geometry.thickness import AnalysisCancelled
 from .assembly_snaps import SnapPair
 
@@ -26,7 +26,7 @@ def _index(g, cancel):
             continue
         edges[i] = []
         for e in explore(f, TopAbs_EDGE):
-            adjacent.setdefault(hash(e), []).append(i)
+            adjacent.setdefault(EdgeKey(e), []).append(i)
             edges[i].append(TopoDS.Edge_s(e))
         if i in cylinders:
             continue
@@ -55,7 +55,7 @@ def _index(g, cancel):
 def _noses(index):
     adj, normals, edges, cylinders, lands = index
     def neighbors(i):
-        return {j for e in edges[i] for j in adj[hash(e)] if j != i}
+        return {j for e in edges[i] for j in adj[EdgeKey(e)] if j != i}
     for i, _, n in lands:
         for e in edges[i]:
             c = BRepAdaptor_Curve(e)
@@ -65,7 +65,7 @@ def _noses(index):
             length = np.linalg.norm(b-a)
             if length < .1:
                 continue
-            for nose in adj[hash(e)]:
+            for nose in adj[EdgeKey(e)]:
                 if nose == i or nose not in normals:
                     continue
                 d = normals[nose]

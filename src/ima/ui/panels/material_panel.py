@@ -61,10 +61,25 @@ class MaterialLibrary(QDialog):
         self.setWindowTitle('选择材料')
         self.resize(680, 590)
         self.settings = settings or QSettings('InjectionPartAnalyzer', 'MaterialLibrary')
-        self.saved = json.loads(self.settings.value('grades', '[]'))
+        corrupt = False
+        try:
+            self.saved = json.loads(self.settings.value('grades', '[]'))
+            if not isinstance(self.saved, list) or not all(
+                isinstance(row, dict) and all(row.get(k) is None or isinstance(row[k], str)
+                                              for k in ('family', 'grade'))
+                for row in self.saved
+            ):
+                raise ValueError('无效材料记录')
+        except (ValueError, TypeError, RecursionError):
+            self.saved = []
+            corrupt = True
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText('搜索材料族、供应商或牌号')
+        if corrupt:
+            warning = QLabel('本机材料库数据损坏，已暂时跳过。请先备份原记录再保存新材料。')
+            warning.setWordWrap(True)
+            layout.addWidget(warning)
         layout.addWidget(self.search)
         self.tabs = QTabWidget()
         self.list = QListWidget()

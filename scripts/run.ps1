@@ -1,7 +1,7 @@
 param([switch]$Demo)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
-$taskExecutable = Join-Path $taskRoot 'dist\InjectionPartAnalyzer-0.3.22-preview\注塑零件分析工具.exe'
+$taskExecutable = Join-Path $taskRoot 'dist\InjectionPartAnalyzer-0.3.23-preview\注塑零件分析工具.exe'
 if (Test-Path -LiteralPath $taskExecutable) {
     $taskArguments = if ($Demo) { @('--demo') } else { @() }
     if ($taskArguments.Count) { Start-Process -FilePath $taskExecutable -ArgumentList $taskArguments -WorkingDirectory $taskRoot -WindowStyle Hidden }

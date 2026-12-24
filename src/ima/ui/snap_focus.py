@@ -1,5 +1,6 @@
 """Transient assembly appearance and camera for inspecting a mated pair."""
 import numpy as np
+from ima.cad.snap_frame import latch_axes
 from OCP.Graphic3d import Graphic3d_Camera
 from OCP.gp import gp_Pnt, gp_Dir
 
@@ -7,10 +8,7 @@ from OCP.gp import gp_Pnt, gp_Dir
 def latch_frame(pair):
     """Measure in the latch frame, independent of assembly orientation."""
     from OCP.gp import gp_Trsf
-    x = np.array(pair.depth_axis)
-    z = np.cross(x, pair.normal)
-    z /= np.linalg.norm(z)
-    axes = np.stack((x, np.cross(z, x), z))
+    axes = np.stack(latch_axes(pair)[:3])
     transform = gp_Trsf()
     transform.SetValues(*np.column_stack((axes, -axes @ pair.anchor)).flatten())
     return transform
@@ -94,10 +92,7 @@ class SnapFocus:
     def aim(self, pair, groups, hook_only):
         v = self.v
         v.snap_pivot = pair.anchor
-        x = np.array(pair.depth_axis)
-        z = np.cross(x, pair.normal)
-        z /= np.linalg.norm(z)
-        y = np.cross(z, x)
+        x, y, z, _, _ = latch_axes(pair)
         c = np.array(pair.anchor)
         from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
         from ima.cad.topology import bounds
