@@ -1,0 +1,36 @@
+name: Windows 0.3.27 package verification
+on:
+  push:
+    branches: [codex/windows-release-0327]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+  QT_QPA_PLATFORM: windows
+jobs:
+  package:
+    if: github.repository == 'HU-Healer/injection-molded-part-analyzer' && !github.event.repository.private
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Check Windows desktop and build prerequisites
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          [Environment]::UserInteractive
+          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
+          if (Test-Path $iscc) { (Get-Item $iscc).VersionInfo.FileVersion }
+          Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object Source
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
+          git rev-parse HEAD
+      - name: Check release source identifiers
+        run: python scripts/check_versions.py
