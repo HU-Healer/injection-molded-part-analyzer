@@ -56,7 +56,7 @@ print('DIAG startup',w.review.mode,len(sn.pairs))
 pm=v.context.MainPrsMgr()
 sm=v.viewer.StructureManager()
 def report(tag):
-    print('VIEW',tag, 'all',sm.NumberOfDisplayedStructures(),'shown',[i for i,a in enumerate(v.actors.values()) if v.context.IsDisplayed(a)],'0',[i for i,a in enumerate(v.actors.values()) if pm.IsDisplayed(a,0)],'1',[i for i,a in enumerate(v.actors.values()) if pm.IsDisplayed(a,1)],'selected',v.context.NbSelected(),'current',v.context.HasDetected())
+    print('VIEW',tag, 'all',len(v.actors),'shown',[i for i,a in enumerate(v.actors.values()) if v.context.IsDisplayed(a)],'0',[i for i,a in enumerate(v.actors.values()) if pm.IsDisplayed(a,0)],'1',[i for i,a in enumerate(v.actors.values()) if pm.IsDisplayed(a,1)],'selected',v.context.NbSelected(),'current',v.context.HasDetected())
     from PIL import ImageGrab
     d=Path('artifacts/windows')
     d.mkdir(parents=True,exist_ok=True)
