@@ -14,6 +14,7 @@ on:
       - 'scripts/**'
       - 'pyproject.toml'
       - 'requirements-lock.txt'
+      - 'docs/qa/*-test-request.md'
       - '.github/workflows/windows-qa.yml'
   release:
     types: [published]
@@ -82,7 +83,19 @@ jobs:
             }
           } else {
             $changed = @(git diff --name-only HEAD^ HEAD -- tests 2>$null | Where-Object { $_ -match '^tests/test_[A-Za-z0-9_]+\.py$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-            if ($changed.Count -gt 0) { $tests = $changed }
+            $docs = @(git diff --name-only HEAD^ HEAD -- docs/qa 2>$null | Where-Object { $_ -match '^docs/qa/[A-Za-z0-9._-]+-test-request\.md$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+            $fromDocs = @(
+              foreach ($doc in $docs) {
+                Write-Host "Reading scoped QA request: $doc"
+                $requestedMatches = [regex]::Matches((Get-Content -Raw -LiteralPath $doc), 'tests/test_[A-Za-z0-9_]+\.py')
+                foreach ($m in $requestedMatches) {
+                  if (Test-Path -LiteralPath $m.Value -PathType Leaf) { $m.Value }
+                  else { throw "Requested test not found: $($m.Value)" }
+                }
+              }
+            )
+            if ($fromDocs.Count -gt 0) { $tests = @($fromDocs + $changed | Select-Object -Unique) }
+            elseif ($changed.Count -gt 0) { $tests = $changed }
             else { $tests = @('tests/test_audit_0326.py','tests/test_snap_patches.py','tests/test_assembly_snaps.py','tests/test_worker_fallback.py') }
           }
           Write-Output "Selected tests: $($tests -join ', ')"
@@ -222,6 +235,7 @@ jobs:
             $proc = Start-Process -FilePath $file -ArgumentList $args -Wait -PassThru
             Write-Output "Installer $label exit=$($proc.ExitCode)"
             if ($proc.ExitCode -ne 0) { Get-Content $log -Tail 60; throw "Installer $label failed" }
+            Select-String -LiteralPath $log -Pattern 'compression|compact.exe|XPRESS4K' | Select-Object -Last 10 | ForEach-Object { Write-Output $_.Line }
           }
           function Verify-Install($ver) {
             foreach ($relative in @($program,"workbench\$program")) {
@@ -281,6 +295,8 @@ jobs:
         if: always() && steps.install.outcome == 'success'
         timeout-minutes: 4
         shell: pwsh
+        env:
+          QA_VERSION: ${{ steps.release.outputs.version }}
         run: |
           $ErrorActionPreference='Stop'
           $root = Get-Content "$env:RUNNER_TEMP\ima-installed-root.txt"
@@ -304,10 +320,10 @@ jobs:
             $deadline=(Get-Date).AddSeconds(60); $child=$null
             do {
               Start-Sleep -Seconds 2
-              $child = Get-Process | Where-Object { $_.Path -eq (Join-Path $root 'workbench\注塑零件分析工具.exe') -and $_.MainWindowHandle } | Select-Object -First 1
+              $child = Get-Process | Where-Object { $_.Path -eq (Join-Path $root 'workbench\注塑零件分析工具.exe') -and $_.MainWindowHandle -and $_.MainWindowTitle -like "*$env:QA_VERSION*" -and $_.MainWindowTitle -like '*synthetic-teaching.step*' } | Select-Object -First 1
             } while (!$child -and !$demo.HasExited -and (Get-Date) -lt $deadline)
-            if (!$child) { throw 'No workbench window: investigate OCCT/OpenGL and desktop limitations' }
-            Write-Output "PASS demo workbench window: $($child.MainWindowTitle); geometry correctness requires native smoke"
+            if (!$child) { throw 'No loaded synthetic STEP workbench title: investigate OCCT/OpenGL and desktop limitations' }
+            Write-Output "PASS demo workbench loaded synthetic STEP: $($child.MainWindowTitle); geometry correctness requires native smoke"
             [void]$child.CloseMainWindow()
             if (!$child.WaitForExit(15000)) { Stop-Process -Id $child.Id -Force }
           } finally {
