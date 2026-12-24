@@ -4,6 +4,8 @@
 
 ## 0.3.27-preview · 2026-12-25 · 云端覆盖安装与画面复测
 
+[正式下载复验](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51651208929) 使用另一台云端 Windows，从发行页重新下载旧版和新版。附件大小与 SHA-256 一致。覆盖安装、桌面快捷方式、238 个原生文件、异常壳体截面及 10 组卡扣的 22 张剖面帧复核均通过。私有装配体未参与。
+
 用户要求由 Dot 的云端工作流按文档读取待测项、覆盖安装 0.3.26、截图反馈并在修复后重测。后续每轮保留固定的请求和结果链接，确认实际测试的安装包与发行附件哈希一致。全程只在云端执行，不能上传用户真实模型和私有截图。
 
 - [安装验收清单](docs/qa/0.3.27-install-request.md) · [复测报告和对比截图](docs/qa/0.3.27-test-report.md) · [GitHub 发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.27-preview)。
