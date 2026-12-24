@@ -378,6 +378,7 @@ class ViewerToolsOverlay(QObject):
         layout.addWidget(self.section_axis)
         self.normal_spins = []
         normal_row = QHBoxLayout()
+        normal_row.setSpacing(4)
         for name, value in zip('XYZ', (0, 0, 1)):
             spin = QDoubleSpinBox()
             spin.setRange(-1e6, 1e6)
@@ -385,13 +386,15 @@ class ViewerToolsOverlay(QObject):
             spin.setSingleStep(.1)
             spin.setValue(value)
             spin.setMinimumWidth(45)
+            spin.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             normal_row.addWidget(QLabel(name))
-            normal_row.addWidget(spin)
+            normal_row.addWidget(spin, 1)
             self.normal_spins.append(spin)
         layout.addLayout(normal_row)
         self.apply_normal = QPushButton('应用方向')
         layout.addWidget(self.apply_normal)
         self.section_position = QLabel('位置 50%')
+        self.section_position.setWordWrap(True)
         self.section_slider = QSlider(Qt.Horizontal)
         self.section_slider.setRange(0, 100)
         self.section_slider.setValue(50)
@@ -410,7 +413,7 @@ class ViewerToolsOverlay(QObject):
         row.addWidget(self.section_reset)
         row.addWidget(self.section_exit)
         layout.addLayout(row)
-        layout.addWidget(note('拖动箭头平移、圆环旋转；数值输入始终可用。仅裁剪显示，不改变实体或生成截面几何。'))
+        layout.addWidget(note('拖动箭头移动，拖动圆环旋转。填充仅供观察，不改变原模型。'))
 
     def show_tool(self, name):
         previous = self._active_tool
@@ -461,9 +464,13 @@ class ViewerToolsOverlay(QObject):
         card_width = min(320, max(220, round(width * .25)), max(1, width - 16))
         if not cube_rect.isEmpty() and cube_rect.left() > 8:
             card_width = min(card_width, max(1, cube_rect.left() - 16))
+        if self._active_tool == 'section':
+            card_width = min(328, max(1, width - 16))
+            if not cube_rect.isEmpty() and cube_rect.left() > 8:
+                card_width = min(card_width, max(1, cube_rect.left() - 16))
         self.card.setFixedWidth(card_width)
         collapsed = self._active_tool == 'measure' and not self._measurement_details
-        preferred = 282 if self._active_tool == 'bbox' else 320
+        preferred = {'bbox': 282, 'section': 384}.get(self._active_tool, 320)
         self.card.setFixedHeight(0 if collapsed else min(preferred, max(1, bottom - 8)))
         self.card.move(8, max(0, bottom - self.card.height()))
         self.card.raise_()

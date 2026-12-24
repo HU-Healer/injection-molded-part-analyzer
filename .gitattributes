@@ -1,0 +1,2 @@
+# Preserve the exact upstream bytes verified by scripts/package_notices.py.
+third_party/licenses/*.txt -text

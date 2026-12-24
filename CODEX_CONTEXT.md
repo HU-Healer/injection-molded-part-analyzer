@@ -2,6 +2,15 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
+## 0.3.27-preview · 2026-12-25 · 云端覆盖安装与画面复测
+
+用户要求由 Dot 的云端工作流按文档读取待测项、覆盖安装 0.3.26、截图反馈并在修复后重测。后续每轮保留固定的请求和结果链接，确认实际测试的安装包与发行附件哈希一致。全程只在云端执行，不能上传用户真实模型和私有截图。
+
+- [安装验收清单](docs/qa/0.3.27-install-request.md) · [复测报告和对比截图](docs/qa/0.3.27-test-report.md) · [GitHub 发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.27-preview)。
+- 第一次实包复核发现单独隐藏着色对象后，线框绘制仍可残留。进入近景和局部剖切时清掉实体的附加线框。异常实体保留互不影响的闭合截面，有开口的轮廓和可能被误填的内孔按保守规则处理。
+- Windows 云端检出时保留上游许可原始字节。修正安装器跳过私有依赖导致清单不一致的问题。方向输入和放大标注避开狭窄窗口的控件边界。
+- 目标提交已通过 36 项定向测试，实际安装后核对库清单并检查 10 组卡扣。原始装配体、忙碌升级和其他机器图形表现未在本轮验证。下一步依独立复核反馈继续，不以合成验收替代量产判断。
+
 ## 0.3.27-preview · 2026-12-25 · 剖切显示专项复测
 
 [0.3.26 云端报告](docs/qa/0.3.26-test-report.md) 和工作流通过 PR #53 合入。61 项专项、合成样件与静默安装流程通过。忙碌升级、压缩占用和真实装配显示仍未独立验收。

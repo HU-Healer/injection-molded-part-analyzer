@@ -53,7 +53,8 @@ Source: "{#Package}\使用说明.md"; DestDir: "{app}"
 Source: "{#Package}\第三方许可说明.md"; DestDir: "{app}"
 Source: "{#Package}\build.json"; DestDir: "{app}"
 Source: "{#Package}\licenses\*"; DestDir: "{app}\licenses"; Flags: recursesubdirs
-Source: "{#Package}\workbench\*"; Excludes: "\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: recursesubdirs createallsubdirs
+; Replace private application copies only. Never install runtime files into Windows.
+Source: "{#Package}\workbench\*"; Excludes: "\{#Product}.exe"; DestDir: "{app}\workbench"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建快捷方式"; GroupDescription: "附加选项："
 [Icons]

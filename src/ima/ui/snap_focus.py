@@ -44,6 +44,10 @@ class SnapFocus:
         drawer.SetFaceBoundaryDraw(False)
         self.v.context.SetTransparency(actor, percent/100, False)
         self.v.context.Redisplay(actor, False)
+        # Redisplaying translucent bodies may reactivate an old highlight.
+        presentations = self.v.context.MainPrsMgr()
+        if presentations.IsDisplayed(actor, 0):
+            presentations.Erase(actor, 0)
 
     def transparency(self, percent):
         for actor in self.ghosts:

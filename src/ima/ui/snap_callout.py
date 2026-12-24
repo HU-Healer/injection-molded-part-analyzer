@@ -120,7 +120,11 @@ class Callout(BaseCallout):
             return
         reach = v.width()*fraction
         x = point.x() + reach if right else point.x() - reach - self.width()
-        self.move(round(x), round(point.y()+offset-self.height()/2))
+        y = point.y()+offset-self.height()/2
+        if right and y < 148 and v.width() >= self.width()+308:
+            # Keep the view cube operable even on a narrow desktop.
+            x = min(x, v.cube.logical_rect().left() - self.width() - 6)
+        self.move(round(x), round(y))
         self.show()
         self.sync(False)
 
