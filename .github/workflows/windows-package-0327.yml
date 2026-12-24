@@ -4,6 +4,7 @@ on:
     branches: [codex/windows-release-0327]
 permissions:
   contents: read
+  actions: read
 env:
   PYTHONUTF8: '1'
   QT_QPA_PLATFORM: windows
@@ -20,38 +21,49 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: Install pinned build dependencies
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & .\scripts\install.ps1 -Python (Get-Command python.exe).Source
-          & .\.venv\Scripts\python.exe -m pip check
-          if ($LASTEXITCODE) { throw 'Incompatible dependencies' }
-          git rev-parse HEAD
-          git status --porcelain
-          git ls-files --eol third_party/licenses/
-          Get-ChildItem "$env:WINDIR\Fonts" -Name | Where-Object { $_ -match 'msyh|simsun|simhei|notosans|deng' }
-          Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
-          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
-            Set-DisplayResolution -Width 1600 -Height 1024 -Force
-          }
-          Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          git rev-parse HEAD
-      - name: Build the two x64 programs and Chinese Inno installer
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & .\scripts\build.ps1 -SkipTests
-          if (!$?) { throw 'Build failed' }
-          & ISCC.exe /Q .\scripts\windows.iss
-          if ($LASTEXITCODE) { throw 'Installer failed' }
-          $installer = Get-Item 'dist/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe'
-          Write-Host "Candidate size $($installer.Length) SHA256 $((Get-FileHash -LiteralPath $installer.FullName).Hash)"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: Candidate-x64
-          path: dist/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
+          github-token: ${{ github.token }}
+          run-id: 51641219324
+          path: dist
+      - name: Read the synthetic acceptance request
+        run: Get-Content -LiteralPath docs/qa/0.3.27-install-request.md -Encoding utf8
+      - name: Install the published baseline, then upgrade using the same directory
+        env:
+          CANDIDATE_SHA: '1A431FE74D8A30313C3EDA360DA5F62A5E211CE11D8BBFD7CE90D25C5C54D47B'
+          EXPECTED_SOURCE: 'ef76e331e62721178f1355093442b4e00a0a8772'
+        shell: pwsh
+        run: .\scripts\qa\upgrade_0327.ps1
+      - name: Prepare public STEP samples
+        env:
+          PYTHONPATH: 'src;.'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 pillow==11.3.0 numpy==2.5.1 cadquery-ocp==7.8.1.1.post1 pytest==8.3.5
+          if ($LASTEXITCODE) { throw 'Test dependencies unavailable' }
+          python -u scripts/qa/cases_0327.py
+      - name: Inspect installed viewport
+        timeout-minutes: 6
+        run: python -u scripts/qa/installed_0327.py
+      - name: Capture diagnostics for synthetic examples
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path artifacts/windows) {
+            Get-ChildItem artifacts/windows/*.png | ForEach-Object {
+              $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+              Write-Host "::group::Synthetic view $($_.Name)"
+              for ($i=0; $i -lt $image.Length; $i+=5000) {
+                Write-Host "FRAME $($_.BaseName) $($image.Substring($i,[math]::Min(5000,$image.Length-$i)))"
+              }
+              Write-Host "::endgroup::"
+            }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Synthetic-Windows-views
+          path: artifacts/windows/*.png
+          if-no-files-found: warn
+          retention-days: 4
