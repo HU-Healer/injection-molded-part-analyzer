@@ -185,6 +185,23 @@ jobs:
           $program = '注塑零件分析工具.exe'
           $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HU-Healer.InjectionPartAnalyzer.x64_is1'
           $shell = New-Object -ComObject WScript.Shell
+          Add-Type @'
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class IMAPath {
+            [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+            public static extern uint GetLongPathNameW(string path, StringBuilder buffer, uint size);
+          }
+          '@
+          function Resolve-LongPath([string]$path) {
+            $expanded = [Environment]::ExpandEnvironmentVariables($path)
+            if (!(Test-Path -LiteralPath $expanded -PathType Leaf)) { throw "Shortcut target does not exist: $expanded" }
+            $buf = New-Object System.Text.StringBuilder 32768
+            $n = [IMAPath]::GetLongPathNameW([IO.Path]::GetFullPath($expanded), $buf, [uint32]$buf.Capacity)
+            if (!$n -or $n -ge $buf.Capacity) { throw "Could not normalize path: $expanded" }
+            return $buf.ToString()
+          }
           function Install-Release($file, $label, $dirArg) {
             $log = Join-Path $env:RUNNER_TEMP "ima-$label.log"
             $args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon /LOG=`"$log`" $dirArg"
@@ -201,11 +218,18 @@ jobs:
             if ($info.InstallLocation.TrimEnd('\') -ne $root.TrimEnd('\')) { throw "Installer did not retain target path" }
             $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑零件分析工具.lnk'
             if (!(Test-Path -LiteralPath $shortcut)) { throw 'Missing desktop shortcut' }
-            if ($shell.CreateShortcut($shortcut).TargetPath -ne (Join-Path $root $program)) { throw 'Wrong desktop shortcut target' }
+            $target = $shell.CreateShortcut($shortcut).TargetPath
+            $expectedPath = Join-Path $root $program
+            Write-Output "Desktop shortcut raw target: [$target], expected: [$expectedPath]"
+            if ((Resolve-LongPath $target) -ne (Resolve-LongPath $expectedPath)) { throw 'Wrong desktop shortcut target' }
             $menu = Join-Path ([Environment]::GetFolderPath('Programs')) '注塑零件分析工具.lnk'
             if (!(Test-Path -LiteralPath $menu)) { throw 'Missing start-menu shortcut' }
+            $menuTarget = $shell.CreateShortcut($menu).TargetPath
+            Write-Output "Start menu shortcut raw target: [$menuTarget]"
+            if ((Resolve-LongPath $menuTarget) -ne (Resolve-LongPath $expectedPath)) { throw 'Wrong start-menu shortcut target' }
             $record = Get-Content -LiteralPath (Join-Path $root 'build.json') -Raw | ConvertFrom-Json
             if ($record.source_dirty -or $record.version -ne "$ver-preview") { throw 'Invalid build metadata' }
+            if ($ver -eq '0.3.26' -and $record.source_commit -ne '8639f0f8c0f4a3932e776ffff8a6b5b840dd4450') { throw 'Unexpected baseline build commit' }
             Write-Output "PASS $ver : both EXEs, registry, desktop and Start menu links; build commit $($record.source_commit)"
           }
           $dir = "/DIR=`"$root`""
