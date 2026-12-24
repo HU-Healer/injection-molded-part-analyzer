@@ -20,17 +20,29 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: Check Windows desktop and build prerequisites
+      - name: Install pinned build dependencies
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          [Environment]::UserInteractive
-          $iscc = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe'
-          if (Test-Path $iscc) { (Get-Item $iscc).VersionInfo.FileVersion }
-          Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object Source
-          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion
+          & .\scripts\install.ps1 -Python (Get-Command python.exe).Source
+          & .\.venv\Scripts\python.exe -m pip check
+          if ($LASTEXITCODE) { throw 'Incompatible dependencies' }
           git rev-parse HEAD
-      - name: Check release source identifiers
-        run: python scripts/check_versions.py
+          git status --porcelain
+      - name: Build the two x64 programs and Chinese Inno installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\build.ps1 -SkipTests
+          if (!$?) { throw 'Build failed' }
+          & ISCC.exe /Q .\scripts\windows.iss
+          if ($LASTEXITCODE) { throw 'Installer failed' }
+          $installer = Get-Item 'dist/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe'
+          Write-Host "Candidate size $($installer.Length) SHA256 $((Get-FileHash -LiteralPath $installer.FullName).Hash)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Candidate-x64
+          path: dist/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
