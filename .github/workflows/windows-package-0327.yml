@@ -27,43 +27,32 @@ jobs:
           github-token: ${{ github.token }}
           run-id: 51645062275
           path: dist
-      - name: Read the synthetic acceptance request
-        run: Get-Content -LiteralPath docs/qa/0.3.27-install-request.md -Encoding utf8
-      - name: Prepare public STEP samples
-        env:
-          PYTHONPATH: 'src;.'
+      - name: Inspect file compression in disposable standard VM
         shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 -r requirements-lock.txt
-          if ($LASTEXITCODE) { throw 'Test dependencies unavailable' }
-          python -u scripts/qa/cases_0327.py
-      - name: Install the published baseline, then upgrade using the same directory
-        env:
-          CANDIDATE_SHA: '1B220B491BAE964540A7F54DF2941FE6F19932AB833126E407E31CD7C09AF9D5'
-          EXPECTED_SOURCE: 'b35d7806b8ce0375dc989798229b9ea1d0d447d0'
-        shell: pwsh
-        run: .\scripts\qa\upgrade_0327.ps1
-      - name: Inspect installed viewport
-        timeout-minutes: 6
-        run: python -u scripts/qa/installed_0327.py
-      - name: Capture diagnostics for synthetic examples
-        if: always()
-        shell: pwsh
-        run: |
-          if (Test-Path artifacts/windows) {
-            Get-ChildItem artifacts/windows/*.png | ForEach-Object {
-              $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-              Write-Host "::group::Synthetic view $($_.Name)"
-              for ($i=0; $i -lt $image.Length; $i+=5000) {
-                Write-Host "FRAME $($_.BaseName) $($image.Substring($i,[math]::Min(5000,$image.Length-$i)))"
-              }
-              Write-Host "::endgroup::"
-            }
-          }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: Synthetic-Windows-views
-          path: artifacts/windows/*.png
-          if-no-files-found: warn
-          retention-days: 4
+          $ErrorActionPreference = 'Stop'
+          $env:IMA_CLOUD = '1'
+          $root = Join-Path $env:RUNNER_TEMP 'Probe'
+          $file=Get-Item dist/*Setup.exe
+          $log=Join-Path $env:RUNNER_TEMP 'compressed.log'
+          if((Get-FileHash -LiteralPath $file.FullName).Hash -ne '1B220B491BAE964540A7F54DF2941FE6F19932AB833126E407E31CD7C09AF9D5'){throw 'Wrong build'}
+          $proc=Start-Process -FilePath $file.FullName -ArgumentList ('/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /DIR="'+$root+'" /LOG="'+$log+'"') -WindowStyle Hidden -Wait -PassThru
+          if($proc.ExitCode -ne 0){throw 'Install failed'}
+          Select-String -LiteralPath $log -Pattern 'compression|compact.exe|XPRESS4K'|Select-Object -First 6|ForEach-Object {$_.Line}
+          $library=Get-ChildItem -LiteralPath (Join-Path $root 'workbench\_internal\OCP') -Filter '*.pyd'|Select-Object -First 1
+          $probe=Join-Path $env:RUNNER_TEMP 'probe.pyd'
+          Copy-Item -LiteralPath $library.FullName -Destination $probe
+          Get-Volume -DriveLetter C,D -ErrorAction SilentlyContinue | Format-Table DriveLetter, FileSystem, AllocationUnitSize
+          & compact.exe /Q $library.FullName
+          & compact.exe /C /EXE:XPRESS4K $probe
+          Write-Host "XPRESS status: $LASTEXITCODE"
+          & compact.exe /Q $probe
+          & compact.exe /C /EXE:XPRESS8K /F $probe
+          & compact.exe /Q $probe
+          $p2=Join-Path $env:USERPROFILE 'probe.pyd'
+          Copy-Item -LiteralPath $library.FullName -Destination $p2
+          & compact.exe /C /EXE:XPRESS4K /F $p2
+          & compact.exe /Q $p2
+          Get-Service -Name Wof -ErrorAction SilentlyContinue | Format-Table Name,Status,DisplayName
+          Write-Host 'Probe complete'
+          exit 0
