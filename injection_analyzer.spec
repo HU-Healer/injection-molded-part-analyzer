@@ -29,7 +29,7 @@ a = Analysis(
     hookspath=[str(root / "scripts" / "hooks")],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "PIL", "IPython", "PyQt5", "PyQt6", "PySide6.QtTest",
+    excludes=["vtk", "vtkmodules", "tkinter", "matplotlib", "PIL", "IPython", "PyQt5", "PyQt6", "PySide6.QtTest",
               "ima.smoke", *("ima." + p.stem for p in (root/"src/ima").glob("*verification*.py"))],
     noarchive=False,
 )

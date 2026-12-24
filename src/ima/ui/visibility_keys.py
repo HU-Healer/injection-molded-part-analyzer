@@ -1,5 +1,5 @@
 """Viewport-only visibility commands. Preserve Tab traversal in forms."""
-from PySide6.QtCore import QObject, QEvent, QSettings, Qt
+from PySide6.QtCore import QObject, QEvent, Qt
 from PySide6.QtGui import QCursor, QKeySequence
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QLabel,
                                QKeySequenceEdit)
@@ -19,7 +19,8 @@ class VisibilityKeys(QObject):
         super().__init__(window)
         self.w = window
         self.history = []
-        self.settings = QSettings('HU-Healer', 'InjectionPartAnalyzer')
+        from .app_identity import app_settings
+        self.settings = app_settings()
         self.keys = [QKeySequence(self.settings.value(name, default))
                      for name, default in zip(('hideKey', 'showKey'), DEFAULTS)]
         window.viewport.setFocusPolicy(Qt.StrongFocus)

@@ -29,7 +29,7 @@ class SnapFocus:
     def __init__(self, v, percent):
         self.v = v
         self.camera = Graphic3d_Camera(v.view.Camera())
-        self.original = {}
+        self.ghosts = set()
         self.adjacency = {}
         v.snap_detail = True
         v.context.ClearDetected(False)
@@ -40,13 +40,13 @@ class SnapFocus:
 
     def ghost(self, actor, percent):
         drawer = actor.Attributes()
-        self.original.setdefault(actor, (actor.Transparency(), drawer.FaceBoundaryDraw()))
+        self.ghosts.add(actor)
         drawer.SetFaceBoundaryDraw(False)
         self.v.context.SetTransparency(actor, percent/100, False)
         self.v.context.Redisplay(actor, False)
 
     def transparency(self, percent):
-        for actor in self.original:
+        for actor in self.ghosts:
             self.v.context.SetTransparency(actor, percent/100, False)
         self.v.view.Redraw()
 
@@ -123,11 +123,8 @@ class SnapFocus:
     def restore(self):
         v = self.v
         v.snap_detail = False
-        for actor, (alpha, edges) in self.original.items():
-            if actor in v.actors.values():
-                actor.Attributes().SetFaceBoundaryDraw(edges)
-                v.context.SetTransparency(actor, alpha, False)
-                v.context.Redisplay(actor, False)
+        self.ghosts.clear()
+        v.appearance.apply_all()
         v.view.SetCamera(self.camera)
         v.camera_moved.emit()
         v.view.Redraw()

@@ -23,8 +23,13 @@ def eligible(doc, ids):
     if not doc.preview_only or len(doc.project.bodies) != 1 or (os.cpu_count() or 1) < 8:
         return False
     b = doc.project.bodies[0]
-    return (b.valid and b.kind == 'solid' and b.included and b.id in ids
-            and 300 <= b.face_count <= 5000 and Path(doc.project.source_path).stat().st_size <= 64*1024**2)
+    if not (b.valid and b.kind == 'solid' and b.included and b.id in ids
+            and 300 <= b.face_count <= 5000):
+        return False
+    try:
+        return Path(doc.project.source_path).stat().st_size <= 64*1024**2
+    except OSError as exc:
+        raise ValueError('无法读取原始 STEP 文件，文件可能已移动或删除，请重新打开模型。') from exc
 
 
 def _identity(doc):

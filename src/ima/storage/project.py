@@ -350,8 +350,17 @@ def load_project(path: str | os.PathLike, cache_dir: str | os.PathLike) -> Proje
         cached_source = Path(cache_dir) / f"{digest}.step"
         if _same_file(cached_source, Path(path)):
             raise ValueError("源文件缓存目标与项目包相同，拒绝覆盖项目包")
-        _atomic_bytes(cached_source, source_bytes)
         restored.source_path = str(cached_source)
+        from .cache_policy import pin_source, trim_sources
+        cached_source.parent.mkdir(parents=True, exist_ok=True)
+        if cached_source.parent.name == 'sources':
+            pin_source(restored, cached_source.parent)
+        _atomic_bytes(cached_source, source_bytes)
+        if cached_source.parent.name == 'sources':
+            try:
+                trim_sources(cached_source.parent)
+            except OSError:
+                pass  # a busy cache must not block opening the project
         return restored
     except ValueError as error:
         raise ValueError(f"无法打开项目，文件损坏或格式不支持：{error}") from error

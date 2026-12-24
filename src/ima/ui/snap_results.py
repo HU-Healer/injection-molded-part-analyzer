@@ -19,7 +19,7 @@ def start(window):
         SnapTrial(window).exec()
         return
     window.end_pick()
-    window.view_tools.before_engineering_pick()
+    window.view_tools.prepare_snap_view()
     try:
         parts = {key: geometry.detached() for key, geometry in parts.items()}
     except Exception as exc:
@@ -209,6 +209,7 @@ class SnapResults(QWidget):
             return
         if self.detail:
             self.back(False)
+        w.view_tools.prepare_snap_view()
         self.choice.setCurrentIndex(index)
         if not self.focus:
             self.focus = SnapFocus(w.viewport, self.opacity.value())
@@ -278,6 +279,7 @@ class SnapResults(QWidget):
             return
         if self.review.mode != 'snaps' or self.pairs[self.choice.currentIndex()] is not pair:
             return
+        self.review.w.view_tools.prepare_snap_view()
         if not self.detail:
             self.section_parent = bool(self.focus)
         if self.focus:

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 def start_analysis(window, ids, *, review=False):
     doc = window.document
     service = window.service
+    cache_root = window.importer.cache_root.parent
     needs_solver = getattr(doc, '_runtime_measurement_process', None) is not None
     try:
         # Preview analysis already reads fresh roots from the original STEP.
@@ -37,6 +38,9 @@ def start_analysis(window, ids, *, review=False):
             except (OSError, ValueError, RuntimeError) as exc:
                 owner.cleanup()
                 result.project.diagnostics.append(f'后台测量缓存未生成，改用本地计算：{exc}')
+        if result.project is not doc.project:
+            from ima.storage.cache_policy import pin_source
+            pin_source(result.project, cache_root / 'sources')
         return ('review', ids[0], result) if review else result
 
     window.runner.start(run)
@@ -49,4 +53,4 @@ def bind_measurements(document):
         process = MeasurementProcess()
         process.manifest, process.source_digest = manifest
         document._runtime_measurement_process = process
-        del document._measurement_manifest
+        document._measurement_manifest = None

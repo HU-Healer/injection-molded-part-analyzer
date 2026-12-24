@@ -227,7 +227,14 @@ class MainWindow(QMainWindow):
         view_layout.addLayout(pick_row)
         self.main_split.addWidget(view_container)
         self.panels = QStackedWidget()
-        self.panel_widgets = [ModelPanel(), MaterialPanel(), DraftPanel(), FeaturePanel(), LoadPanel(), ResultsPanel()]
+        self.model_panel = ModelPanel()
+        self.material_panel = MaterialPanel()
+        self.draft_panel = DraftPanel()
+        self.feature_panel = FeaturePanel()
+        self.load_panel = LoadPanel()
+        self.results_panel = ResultsPanel()
+        self.panel_widgets = [self.model_panel, self.material_panel, self.draft_panel,
+                              self.feature_panel, self.load_panel, self.results_panel]
         for panel in self.panel_widgets:
             area = QScrollArea()
             area.setWidgetResizable(True)
@@ -320,16 +327,16 @@ class MainWindow(QMainWindow):
         self.selection_combo.currentIndexChanged.connect(lambda: self.viewport.set_selection_mode(self.selection_combo.currentData()))
         self.issue_table.cellClicked.connect(self._issue_selected)
         for panel in self.panel_widgets:
-            panel.changed.connect(self._settings_changed)
+            panel.changed.connect(self.settings_changed)
             panel.request_faces.connect(self.begin_pick)
             panel.error.connect(self.show_error)
-        self.panel_widgets[0].measure_requested.connect(lambda: self.begin_pick("measurement"))
-        self.panel_widgets[2].choose.clicked.connect(self._choose_direction)
-        self.panel_widgets[2].inspect.clicked.connect(lambda: self.review.start('draft'))
-        self.panel_widgets[3].feature_selected.connect(self._feature_highlight)
-        self.panel_widgets[5].locate_feature.connect(self._locate_structure)
-        self.panel_widgets[5].loads.clicked.connect(lambda: self.set_step(4))
-        self.panel_widgets[5].locate_minimum.connect(self.locate_minimum)
+        self.model_panel.measure_requested.connect(lambda: self.begin_pick("measurement"))
+        self.draft_panel.choose.clicked.connect(self._choose_direction)
+        self.draft_panel.inspect.clicked.connect(lambda: self.review.start('draft'))
+        self.feature_panel.feature_selected.connect(self._feature_highlight)
+        self.results_panel.locate_feature.connect(self._locate_structure)
+        self.results_panel.loads.clicked.connect(lambda: self.set_step(4))
+        self.results_panel.locate_minimum.connect(self.locate_minimum)
         self.finish_pick.clicked.connect(self.complete_pick)
         self.cancel_pick.clicked.connect(self.end_pick)
 
@@ -343,7 +350,8 @@ class MainWindow(QMainWindow):
             self.review.reset()
         self.workspace.show_engineering_step(index)
         self.panels.setCurrentIndex(index)
-        self.step_buttons[index].setChecked(True)
+        # The optional load page belongs to the visible results step.
+        self.step_buttons[5 if index == 4 else index].setChecked(True)
         if index == 4 and self.current_body:
             self.viewport.show_loads(self.current_body)
 
@@ -366,7 +374,7 @@ class MainWindow(QMainWindow):
         self.view_tools.bind_document(document)
         ids = {b.id for b in document.project.bodies}
         self.select_body(previous if previous in ids else document.project.bodies[0].id)
-        self._refresh_issues()
+        self.refresh_issues()
         self.title_label.setText("  ◇  注塑零件分析工具    " + document.project.source_name + "    ")
         self.title_label.setToolTip(safe_hint(document.project.source_name))
         self.setWindowTitle(f"注塑零件分析工具 {__version__} 预览版 · {document.project.source_name}")
@@ -395,8 +403,8 @@ class MainWindow(QMainWindow):
         geometry = self.document.geometries[body_id]
         self.object_tree.select_body(body_id)
         self.viewport.select_body(body_id)
-        for index, panel in enumerate(self.panel_widgets):
-            if index == 2:
+        for panel in self.panel_widgets:
+            if panel is self.draft_panel:
                 panel.set_body(body, geometry, self.document.draft_candidates.get(body_id))
             else:
                 panel.set_body(body, geometry)
@@ -415,7 +423,7 @@ class MainWindow(QMainWindow):
     def select_feature(self, body_id, feature_id):
         self.select_body(body_id)
         self.set_step(3)
-        self.panel_widgets[3].select_feature(feature_id)
+        self.feature_panel.select_feature(feature_id)
 
     def _locate_structure(self, feature):
         body = self.current_body
@@ -474,19 +482,19 @@ class MainWindow(QMainWindow):
         body.included = included
         self.dirty = True
         self._update_analyze_label()
-        self._refresh_issues()
+        self.refresh_issues()
 
-    def _settings_changed(self):
+    def settings_changed(self):
         body = self.current_body
         if body:
             self.service.invalidate(body)
             self.dirty = True
             self.object_tree.set_document(self.document)
             self.select_body(body.id)
-            self._refresh_issues()
+            self.refresh_issues()
             self.statusBar().showMessage("已保存本实体设置，规则与工程结果需重算")
 
-    def _refresh_issues(self):
+    def refresh_issues(self):
         self.issue_table.setRowCount(0)
         if not self.document:
             return
@@ -508,7 +516,7 @@ class MainWindow(QMainWindow):
         finding = self.issue_table.item(row, 0).data(Qt.UserRole)
         self.select_body(finding.body_id)
         self.set_step(5)
-        self.panel_widgets[5].show_finding(finding)
+        self.results_panel.show_finding(finding)
         if self.current_body.visible:
             self.viewport.highlight_faces(finding.body_id, finding.face_ids)
 
@@ -564,7 +572,7 @@ class MainWindow(QMainWindow):
             self.select_body(body_id)
         if face_id:
             info = face_info(self.document.geometries[body_id], face_id)
-            self.panel_widgets[0].show_face(info)
+            self.model_panel.show_face(info)
             self.selection_label.setText(f"   面 {face_id}    面积 {info['area_mm2']:.3f} mm²    {self.current_body.name}")
         elif self.current_body:
             self._body_summary(self.current_body)
@@ -579,10 +587,8 @@ class MainWindow(QMainWindow):
             measurement = face_distance(self.document.geometries[self.pick_body_id], *self.picked_faces)
             self.viewport.show_path(measurement["start"], measurement["end"], body_id=self.pick_body_id)
             self.statusBar().showMessage(f"两面最短距离：{measurement['distance_mm']:.4f} mm；不自动等于壁厚")
-        elif self.pick_mode == "feature":
-            self.panel_widgets[3].add_manual(self.picked_faces)
         else:
-            self.panel_widgets[4].picked(self.pick_mode, self.picked_faces)
+            self.load_panel.picked(self.pick_mode, self.picked_faces)
         self.end_pick()
 
     def end_pick(self):
@@ -698,7 +704,7 @@ class MainWindow(QMainWindow):
                 self.object_tree.set_document(None)
                 for panel in self.panel_widgets:
                     panel.set_body(None)
-                self._refresh_issues()
+                self.refresh_issues()
             self.project_path, self.dirty = old[2], old[3]
             self.importer.fail(f"模型显示未完成，保留原项目：{error}")
             return

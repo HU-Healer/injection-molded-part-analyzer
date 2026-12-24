@@ -11,13 +11,23 @@ def watch_parent(pid):
     import _winapi
     handles = []
     try:
-        # The venv launcher may be the immediate parent. Its termination
-        # on explicit cancel must also stop the actual CAD interpreter.
-        for owner in {pid, os.getppid()}:
-            handle = _winapi.OpenProcess(0x00100000, False, owner)
-            handles.append(handle)
-            if _winapi.WaitForSingleObject(handle, 0) != _winapi.WAIT_TIMEOUT:
-                return False
+        required = _winapi.OpenProcess(0x00100000, False, pid)
+        handles.append(required)
+        if _winapi.WaitForSingleObject(required, 0) != _winapi.WAIT_TIMEOUT:
+            return False
+        # A launcher can be inaccessible or already gone. Only GUI is required.
+        try:
+            launcher = os.getppid()
+            if launcher and launcher != pid:
+                extra = _winapi.OpenProcess(0x00100000, False, launcher)
+                try:
+                    if _winapi.WaitForSingleObject(extra, 0) == _winapi.WAIT_TIMEOUT:
+                        handles.append(extra)
+                finally:
+                    if extra not in handles:
+                        _winapi.CloseHandle(extra)
+        except OSError:
+            pass
         Thread(target=_wait_for_exit, args=(tuple(handles),),
                name='worker-parent', daemon=True).start()
         handles.clear()  # The wait thread owns them for this worker lifetime.

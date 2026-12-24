@@ -60,7 +60,8 @@ class MaterialLibrary(QDialog):
         super().__init__(parent)
         self.setWindowTitle('选择材料')
         self.resize(680, 590)
-        self.settings = settings or QSettings('InjectionPartAnalyzer', 'MaterialLibrary')
+        from ima.ui.app_identity import app_settings
+        self.settings = settings if settings is not None else app_settings()
         corrupt = False
         try:
             self.saved = json.loads(self.settings.value('grades', '[]'))

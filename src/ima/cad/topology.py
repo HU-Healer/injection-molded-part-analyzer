@@ -84,6 +84,7 @@ def _locked(method):
 class BodyGeometry:
     shape: Any
     faces: list
+    _step_digest: str | None = field(default=None, init=False, repr=False, compare=False)
     _exact_root: Any = field(default=None, init=False, repr=False, compare=False)
     _exact_cache: list = field(default_factory=list, init=False, repr=False, compare=False)
     _lock: Any = field(default_factory=RLock, init=False, repr=False, compare=False)
@@ -94,7 +95,9 @@ class BodyGeometry:
         operation = BRepBuilderAPI_Copy(self.shape, True, True)
         copied = [TopoDS.Face_s(operation.ModifiedShape(face).Oriented(face.Orientation()))
                   for face in self.faces]
-        return BodyGeometry(operation.Shape(), copied)
+        result = BodyGeometry(operation.Shape(), copied)
+        result._step_digest = self._step_digest
+        return result
 
     @_locked
     def invalidate_exact_properties(self):
@@ -104,6 +107,7 @@ class BodyGeometry:
         change freely. Replacing/moving/reversing the root invalidates itself.
         These runtime fields never enter Project serialization or face hashes.
         """
+        self._step_digest = None
         self._exact_root = None
         self._exact_cache.clear()
 

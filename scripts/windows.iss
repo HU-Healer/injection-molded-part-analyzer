@@ -1,4 +1,4 @@
-﻿#define ReleaseVersion "0.3.25"
+﻿#define ReleaseVersion "0.3.26"
 #define Ver ReleaseVersion + "-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
@@ -31,7 +31,7 @@ OutputDir=..\dist
 OutputBaseFilename=InjectionPartAnalyzer-{#Ver}-x64-Setup
 SetupIconFile=..\src\ima\resources\icons\app.ico
 UninstallDisplayIcon={app}\{#Product}.exe
-Compression=lzma2/fast
+Compression=lzma2/normal
 SolidCompression=yes
 [InstallDelete]
 Type: files; Name: "{app}\workbench\_internal\PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll"; Check: IsExistingWorkbench
@@ -85,8 +85,37 @@ begin
   Result := VerifiedEntries = 2;
 end;
 
+function OldLibrary(RelativeName, Digest: String): Boolean;
+var
+  Path: String;
+begin
+  Result := False;
+  Path := ExpandConstant('{app}\') + RelativeName;
+  if FileExists(Path) and FileExists(ExpandConstant('{app}\build.json')) then
+    try
+      Result := CompareText(GetSHA256OfFile(Path), Digest) = 0;
+    except
+      Log('Skipping unverifiable legacy library');
+    end;
+end;
+
+procedure CompressLibraries(Names: String);
+var
+  ExitCode: Integer;
+begin
+  { Windows transparent executable compression. Unsupported drives keep plain files. }
+  if not Exec(ExpandConstant('{sys}\compact.exe'), '/C /EXE:XPRESS4K /Q /I' + Names,
+              ExpandConstant('{app}\workbench\_internal'), SW_HIDE, ewWaitUntilTerminated, ExitCode)
+     or (ExitCode <> 0) then
+    Log('Optional file compression unavailable for this batch');
+end;
+
+#include "..\build\runtime-files.iss"
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if (CurStep = ssPostInstall) and EntriesVerified then
+    CompactRuntime;
   if (CurStep = ssPostInstall) and not EntriesVerified then
     SuppressibleMsgBox('首页或工作台版本校验失败，请退出软件后重新安装。', mbError, MB_OK, IDOK);
 end;

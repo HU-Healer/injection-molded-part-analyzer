@@ -117,17 +117,19 @@ def _overlap(f, seat, n, d, width, tip, gap):
     return depth,span,tuple((a+b+gap*n)/2)
 
 
-def window_pairs(parts, found, cancel, progress):
+def window_pairs(parts, found, cancel, progress, neighbors=None):
+    if neighbors is None:
+        from .assembly_snaps import nearby_parts
+        neighbors = nearby_parts(parts, cancel)
     progress('核对扣头、圆角和窗口挡面')
-    indices = {k:_index(g,cancel) for k,g in parts.items()}
+    indices = {k:_index(g,cancel) for k,g in parts.items() if neighbors[k]}
     known = {(p.hook,p.hook_faces[0],p.seat,p.seat_face) for p in found}
     for key,index in indices.items():
         for i,nose,r,n,d,width,tip in _noses(index):
             if cancel():
                 raise AnalysisCancelled()
-            for other, target in indices.items():
-                if key == other:
-                    continue
+            for other in neighbors[key]:
+                target = indices[other]
                 for j,p,m in target[-1]:
                     if n@m > -.99999999 or (key,i,other,j) in known:
                         continue

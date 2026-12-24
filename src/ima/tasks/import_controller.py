@@ -22,8 +22,15 @@ class ImportController(QObject):
 
     def __init__(self, parent=None, cache_root=None, prepare_measurements=False):
         super().__init__(parent)
-        self.cache_root = Path(cache_root or QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / "import-jobs"
+        location = cache_root or QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
+        if not location:
+            location = Path(tempfile.gettempdir()) / "Healer-InjectionPartAnalyzer"
+        self.cache_root = Path(location) / "import-jobs"
         self.cache_root.mkdir(parents=True, exist_ok=True)
+        from threading import Thread
+        from ima.storage.cache_policy import maintain_cache
+        Thread(target=maintain_cache, args=(self.cache_root.parent,),
+               name='ima-cache-maintenance', daemon=True).start()
         self._owned = None
         self._launch_timer = QTimer(self, singleShot=True, interval=20)
         self._launch_timer.timeout.connect(self._launch)
@@ -77,6 +84,8 @@ class ImportController(QObject):
     def _prepare_request(self, source):
         self._scratch = tempfile.TemporaryDirectory(prefix="job-", dir=self.cache_root, ignore_cleanup_errors=True)
         self.directory = Path(self._scratch.name)
+        from ima.storage.cache_policy import mark_job
+        mark_job(self.directory)
         self.job_id = uuid.uuid4().hex
         self._offset = 0
         self._pending = b""
@@ -226,6 +235,12 @@ class ImportController(QObject):
             self.fail("无法启动独立导入进程：" + self.process.errorString())
 
     def _cache_loaded(self, document):
+        from ima.storage.cache_policy import pin_source
+        try:
+            pin_source(document.project, self.cache_root.parent/'sources')
+        except OSError as exc:
+            self._cache_failed(f'无法保护当前项目源文件：{exc}')
+            return
         if self.prepare_measurements:
             if document.preview_only:
                 self._pending_measurements.preview_digest = document._runtime_manifest_sha256

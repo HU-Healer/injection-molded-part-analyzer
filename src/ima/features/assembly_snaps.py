@@ -110,9 +110,41 @@ def _hooks(plates, adjacent):
                     yield lock, arm, ramp, width, across, a
 
 
+def nearby_parts(parts, cancel, margin=.6):
+    """Sweep expanded world-space boxes, preserving the original pair order."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    boxes = {}
+    graph = {k: set() for k in parts}
+    for key, part in parts.items():
+        if cancel():
+            raise AnalysisCancelled()
+        box = Bnd_Box()
+        BRepBndLib.Add_s(part.shape, box, False)
+        if not box.IsVoid():
+            box.Enlarge(margin)
+            boxes[key] = box.Get()
+    active = {}
+    for key in sorted(boxes, key=lambda k: boxes[k][0]):
+        if cancel():
+            raise AnalysisCancelled()
+        b = boxes[key]
+        active = {k: a for k, a in active.items() if a[3] >= b[0]}
+        for k, a in active.items():
+            if a[4] >= b[1] and b[4] >= a[1] and a[5] >= b[2] and b[5] >= a[2]:
+                graph[key].add(k)
+                graph[k].add(key)
+        active[key] = b
+    order = {k: i for i, k in enumerate(parts)}
+    return {k: sorted(v, key=order.get) for k, v in graph.items()}
+
+
 def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
+    neighbors = nearby_parts(geometries, cancel)
     data = {}
     for i, (key, geometry) in enumerate(geometries.items(), 1):
+        if not neighbors[key]:
+            continue
         progress(f'查找扣钩与台阶 · {i}/{len(geometries)}')
         data[key] = _plates(geometry, cancel)
     found = []
@@ -121,9 +153,8 @@ def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
             if cancel():
                 raise AnalysisCancelled()
             progress('核对公母扣的重叠范围')
-            for other, (seats, _) in data.items():
-                if other == key:
-                    continue
+            for other in neighbors[key]:
+                seats, _ = data[other]
                 for seat in seats:
                     if cancel():
                         raise AnalysisCancelled()
@@ -154,7 +185,7 @@ def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
                                           seat.index, depth, span, angle, max(0., float(gap.mean())),tuple(anchor),
                                           tuple(arm.normal),tuple(lock.normal)))
     from .snap_windows import window_pairs
-    window_pairs(geometries, found, cancel, progress)
+    window_pairs(geometries, found, cancel, progress, neighbors)
     if found:
         x,y,_ = np.mean([p.anchor for p in found],axis=0)
         found.sort(key=lambda p: atan2(x-p.anchor[0],p.anchor[1]-y) % (2*np.pi))

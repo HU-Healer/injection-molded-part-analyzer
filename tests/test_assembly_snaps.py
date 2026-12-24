@@ -78,15 +78,22 @@ def test_step_pair_in_window(qt_app, tmp_path):
     w = MainWindow(automated=True)
     try:
         w.set_document(document)
+        w.viewport.scene.configure_section(enabled=True)
+        w.viewport.bounding_box.configure(True, 'all')
         w.snap_button.click()
         for _ in range(200):
             QTest.qWait(20)
             if not w.runner.busy:
                 break
         assert w.review.mode == 'snaps'
+        assert not w.viewport.scene.section.enabled
+        assert not w.viewport.bounding_box.enabled
         assert '1.0000' in w.review.snaps.values[0].text()
         assert '4.0000' in w.review.snaps.values[1].text()
         w.review.reset()
+        w.set_step(4)
+        assert w.step_buttons[5].isChecked()
+        assert w.panels.currentIndex() == 4
         b = w.current_body
         b.features.append(Feature('boss:1', b.id, 'boss', [1]))
         w.review.open_mode('review')
