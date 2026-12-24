@@ -881,6 +881,7 @@ class MainWindow(QMainWindow):
         if getattr(self, '_shutdown_started', False):
             return
         self._shutdown_started = True
+        self.runner.shutdown()
         self.review.reset()
         self.view_tools.shutdown()
         self.importer.shutdown()

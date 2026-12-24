@@ -1,5 +1,6 @@
 """QProcess native import + short cache decoder + GUI acceptance boundary."""
 import json
+import logging
 import os
 from pathlib import Path
 import sys
@@ -94,6 +95,8 @@ class ImportController(QObject):
             source_root = str(Path(__file__).resolve().parents[2])
             environment.insert("PYTHONPATH", source_root + os.pathsep + environment.value("PYTHONPATH"))
             self.process.setProcessEnvironment(environment)
+        if os.name == 'nt':
+            arguments.extend(['--parent-pid', str(os.getpid())])
         self.process.setProgram(sys.executable)
         self.process.setArguments(arguments)
         self.poll.start()
@@ -113,7 +116,8 @@ class ImportController(QObject):
                 self._owned = _OwnedProcess([sys.executable, *self.process.arguments()], cwd=cwd)
                 self._watch.start()
             except OSError as exc:
-                self.fail(f'无法启动受控导入进程：{exc}')
+                logging.getLogger(__name__).warning('导入进程无法绑定 Job，改用 QProcess：%s', exc)
+                self.process.start()
 
     def _running(self):
         return self._owned is not None or self.process.state() != QProcess.NotRunning
@@ -144,6 +148,7 @@ class ImportController(QObject):
     def shutdown(self):
         self._launch_timer.stop()
         self._cancel = True
+        self.loader.shutdown()
         self.poll.stop()
         self._watch.stop()
         if self._owned is not None:

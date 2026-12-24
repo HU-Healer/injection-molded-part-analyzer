@@ -5,6 +5,8 @@ Only a private cache manifest and validated request/result data cross it.
 """
 from dataclasses import asdict
 import json
+import logging
+import subprocess
 import os
 from pathlib import Path
 import sys
@@ -13,6 +15,23 @@ import uuid
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from ima.cad.bounds_process import _OwnedProcess
+
+
+class _UnownedProcess:
+    """No Job available. Reap on explicit stop; the worker watches GUI exit."""
+    def __init__(self, command, cwd):
+        self.child = subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.pid = self.child.pid
+
+    def poll(self):
+        return self.child.poll()
+
+    def close(self):
+        if self.child.poll() is None:
+            self.child.kill()
+        self.child.wait()
 
 
 class MeasurementProcess(QObject):
@@ -69,9 +88,13 @@ class MeasurementProcess(QObject):
             # if the GUI crashes; the child never inherits the job handle.
             self.process = _OwnedProcess([sys.executable, *arguments], cwd=cwd)
         except OSError as error:
-            self.stop()
-            self.last_error = '无法启动受控精确计算进程：' + str(error)
-            return False
+            logging.getLogger(__name__).warning('测量进程无法绑定 Job，改用普通子进程：%s', error)
+            try:
+                self.process = _UnownedProcess([sys.executable, *arguments], cwd)
+            except OSError as fallback_error:
+                self.stop()
+                self.last_error = '无法启动精确计算进程：' + str(fallback_error)
+                return False
         self.poll.start()
         return True
 

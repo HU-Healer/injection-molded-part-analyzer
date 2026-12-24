@@ -1,4 +1,4 @@
-﻿#define Ver "0.3.23-preview"
+﻿#define Ver "0.3.24-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
 [Setup]
@@ -9,7 +9,7 @@ DefaultDirName={localappdata}\Programs\{#Product}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 ShowLanguageDialog=no
-AppVerName={#Product} 0.3.23 预览版
+AppVerName={#Product} 0.3.24 预览版
 PrivilegesRequired=lowest
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll,*.pyd
@@ -60,7 +60,7 @@ begin
 end;
 
 // Only ask visible application windows in the selected install directory to
-// close. Workers have no message loop and follow their owner's Job Object.
+// close. Never send close to owned dialogs or the overlay windows.
 function NextWindow(After: HWND): HWND;
   external 'GetTopWindow@user32.dll stdcall';
 function Following(W: HWND; Cmd: Cardinal): HWND;
@@ -75,15 +75,53 @@ function ReleaseHandle(H: THandle): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
 function WaitExit(H: THandle; Timeout: Cardinal): Cardinal;
   external 'WaitForSingleObject@kernel32.dll stdcall';
-function Caption(W: HWND; Buffer: String; Size: Integer): Integer;
-  external 'GetWindowTextW@user32.dll stdcall';
+function WindowVisible(W: HWND): Boolean;
+  external 'IsWindowVisible@user32.dll stdcall';
+function WindowEnabled(W: HWND): Boolean;
+  external 'IsWindowEnabled@user32.dll stdcall';
+
+function MainCandidate(W: HWND): Boolean;
+begin
+  Result := WindowVisible(W) and (Following(W, 4) = 0);  // GW_OWNER
+end;
+
+function CloseAndWait(W: HWND; Pid: Cardinal; H: THandle): Boolean;
+var
+  Tick: Integer;
+  Current: Cardinal;
+  Blocked: Boolean;
+begin
+  Result := False;
+  Blocked := False;
+  for Tick := 0 to 99 do begin
+    if WaitExit(H, 0) = 0 then begin
+      Result := True;
+      exit;
+    end;
+    Current := 0;
+    WindowPid(W, Current);
+    if (Current = Pid) and MainCandidate(W) then begin
+      // A modal confirmation disables its owner. Once seen, leave any
+      // cancellation decision to the user until a fresh installation retry.
+      if not WindowEnabled(W) then Blocked := True;
+      if not Blocked and ((Tick mod 10) = 0) then begin
+        Log('Requesting application shutdown before upgrade');
+        PostMessage(W, $0010, 0, 0);
+      end;
+    end;
+    if WaitExit(H, 100) = 0 then begin
+      Result := True;
+      exit;
+    end;
+  end;
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   W, Next: HWND;
   H: THandle;
   Pid, Size: Cardinal;
-  Title, Path: String;
+  Path: String;
   Steps: Integer;
 begin
   Result := '';
@@ -92,9 +130,7 @@ begin
   while (W <> 0) and (Steps < 8192) do begin
     Steps := Steps + 1;
     Next := Following(W, 2);
-    SetLength(Title, 128);
-    SetLength(Title, Caption(W, Title, 128));
-    if Pos('{#Product} ', Title) = 1 then begin
+    if MainCandidate(W) then begin
       Pid := 0;
       WindowPid(W, Pid);
       H := ProcessHandle($101000, False, Pid);
@@ -105,9 +141,7 @@ begin
           SetLength(Path, Size);
           if (CompareText(Path, ExpandConstant('{app}\{#Product}.exe')) = 0) or
              (CompareText(Path, ExpandConstant('{app}\workbench\{#Product}.exe')) = 0) then begin
-            Log('Requesting application shutdown before upgrade');
-            PostMessage(W, $0010, 0, 0);
-            if WaitExit(H, 10000) <> 0 then begin
+            if not CloseAndWait(W, Pid, H) then begin
               Result := '请保存项目并关闭注塑零件分析工具，等待任务结束后再重试。';
               exit;
             end;

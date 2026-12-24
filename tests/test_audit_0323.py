@@ -64,11 +64,11 @@ def test_shutdown_sequence():
     from ima.ui.main_window import MainWindow
     calls = []
     w = NS(review=NS(reset=lambda: calls.append('reset')))
-    for name in ('view_tools', 'importer', 'viewport'):
+    for name in ('runner', 'view_tools', 'importer', 'viewport'):
         setattr(w, name, NS(shutdown=lambda n=name: calls.append(n)))
     MainWindow.shutdown(w)
     MainWindow.shutdown(w)
-    assert calls == ['reset', 'view_tools', 'importer', 'viewport']
+    assert calls == ['runner', 'reset', 'view_tools', 'importer', 'viewport']
 
 
 def test_server_stops_when_monitor_signals_exit(tmp_path, monkeypatch):

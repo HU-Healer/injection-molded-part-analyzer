@@ -20,6 +20,9 @@ class Worker(QObject):
     @Slot()
     def run(self):
         try:
+            if self.stop.is_set():
+                self.cancelled.emit()
+                return
             result = self.operation(self.stop.is_set, self.progress.emit)
             if self.stop.is_set():
                 self.cancelled.emit()
@@ -45,12 +48,15 @@ class TaskRunner(QObject):
         self.thread = None
         self.worker = None
         self.stop = Event()
+        self._closed = False
 
     @property
     def busy(self):
         return self.thread is not None
 
     def start(self, operation):
+        if self._closed:
+            raise RuntimeError('任务调度器已关闭')
         if self.busy:
             raise RuntimeError("已有任务正在执行")
         self.stop.clear()
@@ -71,9 +77,22 @@ class TaskRunner(QObject):
     def cancel(self):
         self.stop.set()
 
+    def shutdown(self):
+        # app.exec() may already have returned. Do not depend on queued quit.
+        self._closed = True
+        self.cancel()
+        thread = self.thread
+        if thread is not None:
+            thread.quit()
+            thread.wait()
+            self.worker = self.thread = None
+            thread.deleteLater()
+
     @Slot()
     def _finished(self):
         thread = self.thread
+        if thread is None or self._closed:
+            return
         # QThread.finished precedes thread-local cleanup in the CAD worker.
         # Keep its owner alive until the native thread has actually returned.
         if not thread.wait(0):
