@@ -5,10 +5,11 @@ Invoke-WebRequest -Uri "$base/InjectionPartAnalyzer-0.3.26-preview-x64-Setup.exe
 if ((Get-FileHash -LiteralPath $previous).Hash -ne 'c6d10469c5c17e602e75dc20df1aaca9eb60d79880c8d035c7acd4a8632f565e') { throw 'Old installer digest differs' }
 $new=Get-Item -LiteralPath 'dist\InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe'
 if ((Get-FileHash -LiteralPath $new.FullName).Hash -ne $env:CANDIDATE_SHA) { throw 'Candidate digest mismatch' }
-$root = Join-Path $env:RUNNER_TEMP '注塑零件分析工具'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Use only on a disposable GitHub hosted runner' }
+$root = Join-Path $env:LOCALAPPDATA 'Programs\注塑零件分析工具'
+if (Test-Path -LiteralPath $root) { throw 'Expected a clean machine' }
 $program = '注塑零件分析工具.exe'
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HU-Healer.InjectionPartAnalyzer.x64_is1'
-$shell = New-Object -ComObject WScript.Shell
 Add-Type @'
 using System;
 using System.Text;
@@ -86,5 +87,26 @@ $shortcut = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '注塑
 "IMA_LINK=$shortcut" >> $env:GITHUB_ENV
 $files = @(Get-ChildItem -LiteralPath $root -File -Recurse)
 Write-Host "Installed files $($files.Count) logical $(($files|Measure-Object -Property Length -Sum).Sum)"
-Get-Volume -DriveLetter ([IO.Path]::GetPathRoot($root)[0]) | Select-Object FileSystem,AllocationUnitSize
+$volume=Get-Volume -DriveLetter ([IO.Path]::GetPathRoot($root)[0])
+$cluster=[long]$volume.AllocationUnitSize
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class FileStorage {
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode,SetLastError=true)]
+  public static extern uint GetCompressedFileSizeW(string name, out uint high);
+}
+'@
+$total=0L
+$small=0
+foreach ($f in $files) {
+  [uint32]$high=0
+  $low=[FileStorage]::GetCompressedFileSizeW($f.FullName,[ref]$high)
+  if ($low -eq [uint32]::MaxValue) { throw 'Could not read file allocation' }
+  $bytes=([long]$high -shl 32) + $low
+  $total += [long][Math]::Ceiling($bytes/$cluster) * $cluster
+  if ($bytes -lt $f.Length) { $small++ }
+}
+Write-Host "Checked footprint bytes=$total smaller=$small cluster=$cluster filesystem=$($volume.FileSystem)"
+& python scripts/verify_distribution.py $root
+if ($LASTEXITCODE) { throw 'Installed inventory mismatch' }
 & compact.exe /S:"$root" /Q | Select-Object -Last 4

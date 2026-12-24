@@ -130,6 +130,12 @@ def shell(name,version):
     close(hwnd)
     if version == '0.3.27':
         assert total > 600, (name, 'missing cap', total)
+        if name == 'faulted':
+            w,h = frame.size
+            for x in (0,w//2):
+                assert cap_count(frame.crop((x,0,x+w//2,h)))>850, 'side wall missing'
+    else:
+        assert total < 100, 'the old version did not reproduce the missing fill'
     return total
 
 
@@ -162,9 +168,9 @@ def snap(hwnd,number,repeat=False):
     mouse.click(coords=(point.x,point.y))
     wait_until(lambda:control(hwnd,'返回总览'),10)
     rest()
-    saved=number in (8,10)
+    saved=True
     suffix=str(number)+('-repeat' if repeat else '')
-    if saved:
+    if number in (8,10) and not repeat:
         capture(hwnd,'focus'+suffix)
     content='\n'.join(names(hwnd))
     for word in ['1.0000 mm', '4.0000 mm','0.1000 mm']:
@@ -191,6 +197,7 @@ def snap(hwnd,number,repeat=False):
 
 def main():
     print('Virtual screen',win32api.GetSystemMetrics(0),win32api.GetSystemMetrics(1))
+    assert os.getenv('RUNNER_ENVIRONMENT')=='github-hosted'
     if len(sys.argv)>1 and sys.argv[1]=='old':
         shell('faulted','0.3.26')
         return
