@@ -37,7 +37,7 @@ def check(root):
     runtime = [s for s in installer.splitlines() if s.startswith(r'Source: "{#Package}\workbench\*";')]
     if (len(runtime) != 1 or r'DestDir: "{app}\workbench";' not in runtime[0]
             or 'Flags: ignoreversion recursesubdirs createallsubdirs' not in runtime[0]):
-        raise ValueError('工作台私有运行库必须随安装包完整更新')
+        raise ValueError('windows.iss 工作台私有运行库必须随安装包完整更新')
     return preview
 
 
