@@ -12,7 +12,7 @@ import win32process
 from PIL import ImageGrab
 from pywinauto import Desktop, keyboard, mouse
 
-ROOT = Path(os.environ['RUNNER_TEMP']) / '注塑零件分析工具'
+ROOT = Path(os.environ['LOCALAPPDATA']) / 'Programs' / '注塑零件分析工具'
 LINK = Path(os.environ['IMA_LINK'])
 OUT = Path('artifacts/windows')
 OUT.mkdir(parents=True, exist_ok=True)
