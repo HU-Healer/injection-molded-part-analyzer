@@ -29,6 +29,15 @@ jobs:
           if ($LASTEXITCODE) { throw 'Incompatible dependencies' }
           git rev-parse HEAD
           git status --porcelain
+          git ls-files --eol third_party/licenses/
+          Get-ChildItem "$env:WINDIR\Fonts" -Name | Where-Object { $_ -match 'msyh|simsun|simhei|notosans|deng' }
+          Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
+            Set-DisplayResolution -Width 1600 -Height 1024 -Force
+          }
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          git rev-parse HEAD
       - name: Build the two x64 programs and Chinese Inno installer
         shell: pwsh
         run: |
