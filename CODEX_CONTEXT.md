@@ -2,13 +2,13 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 0.3.27-preview · 2026-12-25 · 剖切显示专项待测
+## 0.3.27-preview · 2026-12-25 · 剖切显示专项复测
 
 [0.3.26 云端报告](docs/qa/0.3.26-test-report.md) 和工作流通过 PR #53 合入。61 项专项、合成样件与静默安装流程通过。忙碌升级、压缩占用和真实装配显示仍未独立验收。
 
 用户要求修复异常上壳截面和第 10 号卡扣剖面残线，仅在 GitHub 开发，由 Dot 云端测试。异常实体在独立副本上求真实截线，按嵌套关系构造临时填充面，保留孔洞、有效性标志和测量限制。开口或分叉不强填。局部剖切清理悬停、选择和外部显示，仅显示独立复制的求交实体，恢复时遵循实体显隐。
 
-已核对版本与本轮差异，新增缺顶盒、圆管和独立线框回归。云端首轮发现无孔面二次构造误判失败，已直接复用校验过的无孔面并补内岛测试。按[待测清单](docs/qa/0.3.27-test-request.md)由 Dot 复测。当前只交付源码，安装包未发布，原装配体验收未完成。后续按报告回传结果处理。
+已核对版本与本轮差异，新增缺顶盒、圆管和独立线框回归。云端首轮发现无孔面二次构造误判失败，已直接复用校验过的无孔面并补内岛测试。按[待测清单](docs/qa/0.3.27-test-request.md)由 Dot 配置的 Windows 工作流执行。[Windows 云端复测](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51638414813) 读取了本轮清单，28 项剖切与卡扣专项通过。另有 19 项相关回归、3 项重复的原生可见性测试和合成启动检查通过。GDI Generic 报告驱动较旧，尚未验证原样本视觉效果。暂未发布安装包，安装任务标为 NOT_TESTED。 下一步核查原样本显示并补安装包验收。
 
 ## 0.3.26-preview · 2026-12-25 · Dot 云端交接
 
