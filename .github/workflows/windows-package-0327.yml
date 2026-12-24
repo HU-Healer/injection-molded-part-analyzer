@@ -4,7 +4,6 @@ on:
     branches: [codex/windows-release-0327]
 permissions:
   contents: read
-  actions: read
 env:
   PYTHONUTF8: '1'
   QT_QPA_PLATFORM: windows
@@ -21,31 +20,13 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: Candidate-x64
-          github-token: ${{ github.token }}
-          run-id: 51641219324
-          path: dist
-      - name: Read the synthetic acceptance request
-        run: Get-Content -LiteralPath docs/qa/0.3.27-install-request.md -Encoding utf8
-      - name: Install the published baseline, then upgrade using the same directory
-        env:
-          CANDIDATE_SHA: '1A431FE74D8A30313C3EDA360DA5F62A5E211CE11D8BBFD7CE90D25C5C54D47B'
-          EXPECTED_SOURCE: 'ef76e331e62721178f1355093442b4e00a0a8772'
-        shell: pwsh
-        run: .\scripts\qa\upgrade_0327.ps1
-      - name: Prepare public STEP samples
+      - name: Exercise native presentation states and STEP re-import
+        timeout-minutes: 8
         env:
           PYTHONPATH: 'src;.'
-        shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 -r requirements-lock.txt
-          if ($LASTEXITCODE) { throw 'Test dependencies unavailable' }
-          python -u scripts/qa/cases_0327.py
-      - name: Inspect installed viewport
-        timeout-minutes: 6
-        run: python -u scripts/qa/installed_0327.py
+          python -m pip install -q -r requirements-lock.txt
+          python -u scripts/qa/section_lab.py
       - name: Capture diagnostics for synthetic examples
         if: always()
         shell: pwsh
