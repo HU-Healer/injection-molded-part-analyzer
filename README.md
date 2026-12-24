@@ -2,11 +2,11 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.26 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.26-preview/InjectionPartAnalyzer-0.3.26-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.27 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.27-preview/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
-下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。私有仓库需要登录有权限的 GitHub 账号。
+下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。
 
-安装包约 79 MB。本机试装后程序文件占用磁盘约 184 MB。安装时先展开约 371 MB 的文件，再尝试 Windows 透明压缩。请预留展开空间，不支持压缩的磁盘会保留原文件。项目缓存与运行内存另计。
+安装包约 80 MB。云端 Windows 系统盘覆盖安装后，程序占用约 192 MB。安装时需要先展开约 384 MB 的文件。不支持透明压缩的卷会保留展开大小。缓存和运行内存另计。
 
 适用 Intel / AMD 64 位 Windows 10、11。32 位 Windows 不支持。Windows 11 ARM64 的 x64 模拟运行尚未验证。
 
@@ -46,7 +46,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
-| [0.3.27 开发版](docs/qa/0.3.27-test-request.md) | 异常实体闭合截面预览与卡扣局部剖面隔离，合成专项已通过。安装程序仍为 0.3.26。 |
+| [0.3.27](docs/qa/0.3.27-test-report.md) | 壳体闭合截面填充、卡扣剖面残线和小窗口布局修复，升级同步更新私有运行库。 |
 | [0.3.26](tests/test_audit_0326.py) | 精简安装包，自动清理旧缓存，修复卡扣视图冲突、配置迁移和步骤高亮。 |
 | [0.3.25](tests/test_launcher_upgrade.py) | 修复覆盖安装后首页仍显示旧版的问题，安装时校验首页和工作台版本。 |
 | [0.3.24](tests/test_worker_fallback.py) | Windows 限制后台进程管理时仍可导入和测量，改善退出与升级时的任务清理。 |
