@@ -2,6 +2,10 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
+## 0.3.26-preview · 2026-12-25 · Dot 云端交接
+
+用户要求后续按版本提供独立 Markdown，聊天仅回传固定链接和提交 SHA。[首次 Windows 待测清单](docs/qa/0.3.26-test-request.md) 已对照发行源码核对专项文件与合成夹具。后续每轮沿用 `docs/qa/<版本号>-test-request.md`，注明源码、安装包与未覆盖范围。独立测试由 Dot 在云端执行，待回传 Windows 结果。此次只更新文档，不改应用或工作流，不启动本机测试。
+
 ## 0.3.26-preview · 2026-12-25 · 实际覆盖安装与剖切复核
 
 用户要求用已发布的安装包覆盖旧版，从桌面快捷方式打开本机装配体，复核 200 MB 目标和卡扣、剖切，提供截图。已实际从 0.3.25 升到 0.3.26，继续使用登记目录。首页、工作台与卸载登记版本一致。Windows 属性显示占用 179 MB，完整数据见[进度记录](docs/09-开发进度.md)。此前独立试装的结论由本次真实安装结果补充。
