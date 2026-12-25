@@ -36,10 +36,16 @@ class SnapSection:
     def __init__(self, v, pair, result, hint, previous=None):
         self.v = v
         self.camera = Graphic3d_Camera(v.view.Camera())
-        self.visible = [a for a in v.actors.values() if v.context.IsDisplayed(a)]
         if previous:
-            self.camera,self.visible = previous.camera,previous.visible
+            self.camera, self.visible = previous.camera, previous.visible
+            self.selected_body = previous.selected_body
             previous.restore(False)
+        else:
+            self.visible = [a for a in v.actors.values() if v.context.IsDisplayed(a)]
+            # Do not promote a selected face or a transient overlay to a body.
+            self.selected_body = None
+            if v.selection_mode == 'body' and v.context.NbSelected() == 1:
+                self.selected_body = next((a for a in self.visible if v.context.IsSelected(a)), None)
         self.actors, self.labels = [], []
         try:
             self.display(pair, result)
@@ -122,5 +128,10 @@ class SnapSection:
                 v.context.Display(actor, 1, v._selection_number(), False)
         v.set_selection_mode(v.selection_mode, force=True)
         v.view.SetCamera(self.camera)
+        v.appearance.apply_all()
+        if (self.selected_body is not None and v.selection_mode == 'body'
+                and self.selected_body in v.actors.values()
+                and v.context.IsDisplayed(self.selected_body)):
+            v.context.SetSelected(self.selected_body, False)
         v.camera_moved.emit()
         v.view.Redraw()

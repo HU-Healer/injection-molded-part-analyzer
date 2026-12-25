@@ -110,12 +110,17 @@ def test_display_cap_lifetime_and_measurement_separation(qt_app):
         v.context.Display.assert_called_once_with(actor, 1, -1, False)
         v.context.Deactivate.assert_called_once_with(actor)
         assert not edges.actors and not body.valid
-        v.scene.clip_plane = None
-        edges.sync()
+        edges.set_warning_caps(False)
+        assert edges.key is None
         assert token.is_set() and not edges.caps
         v.context.Remove.assert_called_once_with(actor, False)
         edges._display(token, {'bad': bad})
         assert not edges.caps
+        edges.set_warning_caps(True)
+        assert edges.key is not None
+        v.scene.clip_plane = None
+        edges.sync()
+        assert edges.key is None
         v.scene.clip_plane = SimpleNamespace(ToPlane=lambda: plane)
         body.kind = 'shell'
         edges.sync()
@@ -124,7 +129,8 @@ def test_display_cap_lifetime_and_measurement_separation(qt_app):
         edges.shutdown()
 
 
-def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
+@pytest.mark.parametrize('extra_wire', [False, True], ids=['selected-body', 'stale-wire'])
+def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app, extra_wire):
     pytest.importorskip('OCP.WNT')
     from OCP.AIS import AIS_Shape
     from PySide6.QtTest import QTest
@@ -150,6 +156,7 @@ def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
         doc.project.bodies[1].visible = False
         v.set_document(doc)
         shown, hidden = v.actors.values()
+        v.appearance.configure('all', transparent=True, transparency=.35, edges=False)
         parts = pair()
         snap, = inspect_snaps(parts)
         hint = QLabel(v)
@@ -157,13 +164,16 @@ def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
             # Independent wire presentation outside v.actors, as for a stale
             # shell outline. Erasing just the body actors leaves it visible.
             wire = AIS_Shape(doc.geometries['body-0'].shape)
-            v.context.Display(wire, 0, -1, False)
-            v.context.SetSelected(shown, False)
+            if extra_wire:
+                v.context.Display(wire, 0, -1, False)
+            v.select_body('body-0')
+            assert v.context.IsSelected(shown)
             # The context can report a shaded body as hidden while its
             # alternate wire presentation still draws in the local view.
             pm = v.context.MainPrsMgr()
-            pm.Display(shown, 0)
-            assert pm.IsDisplayed(shown, 0)
+            if extra_wire:
+                pm.Display(shown, 0)
+                assert pm.IsDisplayed(shown, 0)
             detail = SnapSection(v, snap, local_solids(parts, snap, 2), hint)
             assert not v.context.IsDisplayed(wire)
             assert not v.context.IsDisplayed(shown)
@@ -177,11 +187,18 @@ def test_native_detail_hides_context_wire_across_rotation_and_reentry(qt_app):
             assert all(v.context.IsDisplayed(a) for a in detail.actors)
             detail = SnapSection(v, snap, local_solids(parts, snap, 3), hint, detail)
             assert not v.context.IsDisplayed(wire)
+            assert not v.context.IsSelected(shown)
+            assert not pm.IsDisplayed(shown, 0)
+            shown.SetTransparency(.8)
+            shown.Attributes().SetFaceBoundaryDraw(True)
             detail.restore()
             detail = None
-            assert v.context.IsDisplayed(shown)
+            assert v.context.IsDisplayed(shown) and v.context.IsSelected(shown)
+            assert shown.Transparency() == pytest.approx(.35)
+            assert not shown.Attributes().FaceBoundaryDraw()
             assert not v.context.IsDisplayed(hidden)
-            v.context.Remove(wire, False)
+            if extra_wire:
+                v.context.Remove(wire, False)
     finally:
         if detail:
             detail.restore()

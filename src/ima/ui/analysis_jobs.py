@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 def start_analysis(window, ids, *, review=False):
     doc = window.document
     service = window.service
-    cache_root = window.importer.cache_root.parent
+    jobs_root = window.importer.cache_root
     needs_solver = getattr(doc, '_runtime_measurement_process', None) is not None
     try:
         # Preview analysis already reads fresh roots from the original STEP.
@@ -30,17 +30,22 @@ def start_analysis(window, ids, *, review=False):
         elif needs_solver:
             from ima.cad.measurement_source import write_source
             progress('[99] 准备精确测量')
-            owner = TemporaryDirectory(prefix='ima-exact-', ignore_cleanup_errors=True)
+            from ima.storage.cache_policy import mark_job
+            owner = None
             try:
+                jobs_root.mkdir(parents=True, exist_ok=True)
+                owner = TemporaryDirectory(prefix='job-exact-', dir=jobs_root, ignore_cleanup_errors=True)
+                mark_job(Path(owner.name))
                 path = Path(owner.name) / 'geometry' / 'source.json'
                 result._measurement_manifest = (path, write_source(result, path))
                 result._runtime_cache_owner = owner
             except (OSError, ValueError, RuntimeError) as exc:
-                owner.cleanup()
+                if owner is not None:
+                    owner.cleanup()
                 result.project.diagnostics.append(f'后台测量缓存未生成，改用本地计算：{exc}')
         if result.project is not doc.project:
             from ima.storage.cache_policy import pin_source
-            pin_source(result.project, cache_root / 'sources')
+            pin_source(result.project, jobs_root.parent / 'sources')
         return ('review', ids[0], result) if review else result
 
     window.runner.start(run)

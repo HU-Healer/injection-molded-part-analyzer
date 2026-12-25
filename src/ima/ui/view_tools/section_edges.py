@@ -45,6 +45,7 @@ class SectionEdges(QObject):
         self.closed = False
         self.actors = {}
         self.caps = {}
+        self.preview_warning_caps = True
         self.key = None
         self.token = Event()
         self.timer = QTimer(self, singleShot=True, interval=90)
@@ -65,6 +66,10 @@ class SectionEdges(QObject):
             result.deleteLater()
         self.results.clear()
 
+    def set_warning_caps(self, enabled):
+        self.preview_warning_caps = enabled
+        self.sync()
+
     def sync(self):
         if self.closed:
             return
@@ -79,7 +84,8 @@ class SectionEdges(QObject):
             edges = tuple(b.id for b in bodies if measure and b.valid)
             # Clip invalid solids normally. Only closed, verified planar regions
             # get a separate temporary face, never a selectable section edge.
-            caps = tuple((b.id, tuple(v.scene.offset(b.id))) for b in bodies if not b.valid)
+            caps = tuple((b.id, tuple(v.scene.offset(b.id))) for b in bodies
+                         if self.preview_warning_caps and not b.valid)
             if edges or caps:
                 key = (id(v.document), clip.ToPlane().Coefficients(), edges, caps)
         if key == self.key:

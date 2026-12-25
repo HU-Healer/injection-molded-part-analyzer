@@ -544,7 +544,8 @@ class MainWindow(QMainWindow):
         self.viewport.set_selection_mode("face")
         self.finish_pick.show()
         self.cancel_pick.show()
-        self.pick_label.setText(f"{self.current_body.name} · {mode} 选面：单击可添加/移除，完成后保存；Esc 取消")
+        title = {'load': '受力面', 'support': '固定面'}.get(mode, '选择面')
+        self.pick_label.setText(f"{self.current_body.name} · {title}　单击添加或移除，完成后保存，Esc 取消")
         self.pick_label.show()
 
     def _picked(self, body_id, face_id):

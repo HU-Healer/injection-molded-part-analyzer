@@ -27,6 +27,7 @@ def app_settings():
         current.sync()
         if current.status() == QSettings.NoError:
             current.setValue(flag, True)
+            current.sync()
     return current
 
 

@@ -407,6 +407,11 @@ class ViewerToolsOverlay(QObject):
         self.show_gizmo.setChecked(True)
         for widget in (self.reverse, self.show_plane, self.show_gizmo):
             layout.addWidget(widget)
+        self.warning_caps = QCheckBox('对告警实体启用视图封口')
+        self.warning_caps.setToolTip('只填充闭合截面，不改变实体校验结果，也不参与壁厚或体积计算。')
+        self.warning_caps.setChecked(True)
+        self.warning_caps.hide()
+        layout.addWidget(self.warning_caps)
         row = QHBoxLayout()
         self.section_reset = QPushButton('重置')
         self.section_exit = QPushButton('退出剖切')
@@ -471,6 +476,8 @@ class ViewerToolsOverlay(QObject):
         self.card.setFixedWidth(card_width)
         collapsed = self._active_tool == 'measure' and not self._measurement_details
         preferred = {'bbox': 282, 'section': 384}.get(self._active_tool, 320)
+        if self._active_tool == 'section' and not self.warning_caps.isHidden():
+            preferred += self.warning_caps.sizeHint().height() + 7
         self.card.setFixedHeight(0 if collapsed else min(preferred, max(1, bottom - 8)))
         self.card.move(8, max(0, bottom - self.card.height()))
         self.card.raise_()
