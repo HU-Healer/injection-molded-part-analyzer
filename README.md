@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.27 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.27-preview/InjectionPartAnalyzer-0.3.27-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.28 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.28-preview/InjectionPartAnalyzer-0.3.28-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。
 
@@ -46,6 +46,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.28](docs/qa/0.3.28-test-report.md) | 告警实体剖切封口可开关，退出卡扣剖面恢复选择和外观。含覆盖安装对照截图。 |
 | [0.3.27](docs/qa/0.3.27-test-report.md) | 壳体闭合截面填充、卡扣剖面残线和小窗口布局修复，升级同步更新私有运行库。 |
 | [0.3.26](tests/test_audit_0326.py) | 精简安装包，自动清理旧缓存，修复卡扣视图冲突、配置迁移和步骤高亮。 |
 | [0.3.25](tests/test_launcher_upgrade.py) | 修复覆盖安装后首页仍显示旧版的问题，安装时校验首页和工作台版本。 |

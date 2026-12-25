@@ -2,6 +2,14 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
+## 0.3.28-preview · Windows 覆盖安装与剖面验收
+
+按用户要求将 0.3.27 发布后的修复打成单个 x64 安装程序。只使用 Dot 的云端 Windows 工作流，先读[待测清单](docs/qa/0.3.28-test-request.md)，安装发行版 0.3.27 并实际打开样件，再沿用原目录升级、从桌面快捷方式启动和截图。未使用用户电脑或私有图纸。
+
+[构建与 21 项专项](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51725989259)、[安装版验收](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51727420561)通过。初次脚本把面板颜色计入模型并误选菜单，修正测试取样与菜单定位后，同一安装包通过。告警实体的闭合截面默认填充，可关闭再恢复。10 组合成卡扣均进入剖面并旋转，重复查看第 10 组。退出后保留 50% 透明度与关闭边线的设置。[报告与截图](docs/qa/0.3.28-test-report.md)记录安装包校验值和检查区域。
+
+本轮补验了上一轮待测的完整安装包与安装版视觉。结果限于合成样件，真实装配体的复杂公差和特定显卡画面仍待单独确认。后续沿用云端专项流程，仅在有明确授权及私密环境时使用真实几何。
+
 ## 0.3.27 发布后 · 剖面恢复与缓存收尾
 
 本轮按 0.3.26 复审意见在现有主线上小步修复。0.3.27 已在隔离局部剖面前清空选中集，并清理额外线框。补充直接选中零件进入的回归。退出时恢复当前外观，只恢复仍可见的原单件选择。切换剖切范围保留同一份恢复状态。
