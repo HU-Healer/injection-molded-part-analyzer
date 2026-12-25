@@ -16,7 +16,7 @@ for record in json.loads((vendored/'sources.json').read_text(encoding='utf8')):
         raise ValueError('上游许可文本校验失败 ' + record['file'])
 shutil.copytree(vendored, destination / "upstream", dirs_exist_ok=True)
 shutil.copy2(vendored.parents[1]/'第三方许可说明.md', destination.parent)
-packages = ["cadquery-ocp", "vtk", "PySide6", "PySide6-Essentials", "shiboken6", "numpy", "pyinstaller"]
+packages = ["cadquery-ocp-novtk", "PySide6", "PySide6-Essentials", "shiboken6", "numpy", "pyinstaller"]
 records = []
 for package in packages:
     dist = distribution(package)

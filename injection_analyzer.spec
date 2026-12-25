@@ -40,7 +40,7 @@ def runtime_only(entry):
     name = Path(entry[0]).stem.lower()
     if name.startswith('qt6') and entry[0].lower().endswith('.dll'):
         return name in allowed
-    return name not in {'qtvirtualkeyboardplugin', 'qpdf', 'qttest'}
+    return name not in {'qtvirtualkeyboardplugin', 'qpdf', 'qttest', 'opengl32sw'}
 
 a.binaries = [item for item in a.binaries if runtime_only(item)]
 pyz = PYZ(a.pure)

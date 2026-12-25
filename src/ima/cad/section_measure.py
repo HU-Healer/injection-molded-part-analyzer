@@ -14,6 +14,7 @@ from ima.cad.measurement_choices import MeasurementChoice
 def contours(shape, plane):
     operation = BRepAlgoAPI_Section(shape, plane, False)
     operation.SetNonDestructive(True)
+    operation.SetRunParallel(True)
     operation.Build()
     if not operation.IsDone():
         raise ValueError('截面轮廓生成失败，请调整剖切位置')

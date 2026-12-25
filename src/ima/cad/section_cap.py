@@ -3,8 +3,12 @@
 Work only on the detached worker copy. Never infer thickness, change validity,
 or bridge gaps in open contours. A section through a hole needs an inner wire.
 """
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
 from OCP.BRep import BRep_Builder, BRep_Tool
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
+from OCP.BRepAdaptor import BRepAdaptor_Curve
+from OCP.GeomAbs import GeomAbs_Line, GeomAbs_BSplineCurve, GeomAbs_Circle, GeomAbs_Ellipse, GeomAbs_Hyperbola
 from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepTools import BRepTools
 from OCP.Precision import Precision
@@ -102,6 +106,49 @@ def closed_cap(section, plane, cancelled=lambda: False):
     return _assemble(plane, rings, uncertain, cancelled, combined=False)
 
 
+def _boundary_boxes(face, axes, tol):
+    """Bound the true curves and endpoint gaps. Never use the viewport mesh."""
+    parts = []
+    for raw in explore(face, TopAbs_EDGE):
+        edge = TopoDS.Edge_s(raw)
+        curve = BRepAdaptor_Curve(edge)
+        if curve.GetType() not in (GeomAbs_Line, GeomAbs_Circle, GeomAbs_Ellipse, GeomAbs_Hyperbola, GeomAbs_BSplineCurve):
+            return None
+        a, b = TopExp.FirstVertex_s(edge), TopExp.LastVertex_s(edge)
+        box = Bnd_Box()
+        BRepBndLib.Add_s(edge, box, False)
+        start, end = BRep_Tool.Pnt_s(a), BRep_Tool.Pnt_s(b)
+        box.Add(start)
+        box.Add(end)
+        box.Enlarge(max(tol, BRep_Tool.Tolerance_s(a), BRep_Tool.Tolerance_s(b),
+                        BRep_Tool.Tolerance_s(edge)) * 2)
+        bounds3 = box.Get()
+        i, j = axes
+        parts.append((bounds3[i], bounds3[j], bounds3[i+3], bounds3[j+3],
+                      start.Coord()[j], end.Coord()[j]))
+    return parts
+
+
+def _classify(face, point, tol, boxes, axes):
+    # Project along the dominant normal axis. A curve confined to one side
+    # of the ray origin has the same crossing parity as its endpoints, even
+    # with several crossings. If a box straddles the point, ask OCCT.
+    if boxes:
+        i, j = axes
+        x, y = point.Coord()[i], point.Coord()[j]
+        inside = False
+        for left, bottom, right, top, y1, y2 in boxes:
+            if right < x or y < bottom or y > top:
+                continue
+            if left <= x:
+                break
+            inside ^= (y1 > y) != (y2 > y)
+        else:
+            return TopAbs_IN if inside else TopAbs_OUT
+        return BRepClass_FaceClassifier(face, point, tol, True).State()
+    return BRepClass_FaceClassifier(face, point, tol).State()
+
+
 def _assemble(plane, rings, uncertain, cancelled, *, combined):
     tol = Precision.Confusion_s()
     loops = []
@@ -128,6 +175,10 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
                 suspect.update((other, len(loops)))
         loops.append((face, BRep_Tool.Pnt_s(TopoDS.Vertex_s(vertices[0]))))
 
+    normal = plane.Axis().Direction().Coord()
+    omit = max(range(3), key=lambda i: abs(normal[i]))
+    axes = tuple(i for i in range(3) if i != omit)
+    boxes = [_boundary_boxes(f, axes, tol) if combined else None for f, _ in loops]
     parents = []
     for i, (_, point) in enumerate(loops):
         if cancelled():
@@ -136,7 +187,7 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
         for j, (face, _) in enumerate(loops):
             if i == j:
                 continue
-            state = BRepClass_FaceClassifier(face, point, tol).State()
+            state = _classify(face, point, tol, boxes[j], axes)
             if state == TopAbs_IN:
                 containing.add(j)
             elif state != TopAbs_OUT:
