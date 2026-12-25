@@ -811,7 +811,7 @@ class MainWindow(QMainWindow):
         if isinstance(document, tuple) and document[0] == 'review':
             self.current_body_id = document[1]
             self.set_document(document[2])
-            self.review.open_mode('review')
+            self.review.open_mode('review', -1)
             return
         self.viewport.batching = 'parallel_s' in document.timings
         try:

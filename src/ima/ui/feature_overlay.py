@@ -48,7 +48,7 @@ class FeatureOverlay(QWidget):
         if self.features:
             self.display("all")
 
-    def display(self, key, selected=None):
+    def display(self, key, selected=None, *, features=None):
         view = self.viewport
         for name, button in self.buttons.items():
             button.setChecked(key == name and selected is None)
@@ -56,13 +56,22 @@ class FeatureOverlay(QWidget):
         if not view.context or key == "off":
             return
         groups = {}
-        for f in ([selected] if selected else self.features):
+        patches = {}
+        for f in (features if features is not None else [selected] if selected else self.features):
             if f.kind in COLORS and key in ("all", f.kind):
                 ids = groups.setdefault((f.body_id, f.kind), set())
                 ids.update(f.face_ids)
                 if f.kind == 'boss':
                     ids.update(boss_caps(view.document.geometries[f.body_id], f))
-        self.paint(groups, COLORS)
+        from ima.features.webs import crest_patches
+        for (body_id, kind), ids in groups.items():
+            if kind == 'rib':
+                try:
+                    patches[body_id,kind] = list(crest_patches(view.document.geometries[body_id], ids))
+                except Exception:
+                    # Keep original side highlights if a trimmed top cannot be split.
+                    continue
+        self.paint(groups, COLORS, patches)
 
     def paint(self, groups, palette, patches=None):
         view = self.viewport
@@ -89,6 +98,11 @@ class FeatureOverlay(QWidget):
     def _draw(self, shape, body_id, kind, palette, edges):
         view = self.viewport
         actor = AIS_Shape(shape)
+        if kind in ('rib', 'boss'):
+            from OCP.Graphic3d import Graphic3d_MaterialAspect, Graphic3d_NameOfMaterial_Plastified
+            matte = Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial_Plastified)
+            matte.SetSpecularColor(Quantity_Color(.01, .01, .01, Quantity_TOC_RGB))
+            actor.SetMaterial(matte)
         actor.SetColor(Quantity_Color(*palette[kind], Quantity_TOC_RGB))
         if kind in ('hook', 'seat'):
             from OCP.Graphic3d import Graphic3d_TypeOfBackfacingModel_DoubleSided

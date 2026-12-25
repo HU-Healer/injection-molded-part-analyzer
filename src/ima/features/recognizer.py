@@ -7,8 +7,8 @@ frames follow straight CAD edges, so a rigid world rotation does not change thes
 measurements. Sampled solid membership rejects air and standalone plates.
 
 Split circular patches and trimmed webs with a common boundary are screened
-separately. Tests do not cover conical BOSS, tapered/curved ribs, curved hooks,
-or arbitrary topology. Membership sampling is screening rather than a proof of
+separately. Drafted webs require a shared crest and base probes. Tapered
+posts are read-only screening candidates. Curved hooks are unsupported. Membership sampling is screening rather than a proof of
 every interior path. A cylindrical annulus may be an ordinary ring, and a hooked
 ledge may have another purpose. All results need manual review; no probability,
 fastening function, mating displacement or strength is inferred. Empty output
@@ -481,6 +481,15 @@ def _tapered_posts(geometry):
                 merged.update(other)
         posts.append(merged)
     for post in posts:
+        # A half-round cutout is open. Count angular coverage at one
+        # bore level rather than summing a succession of counterbores.
+        def coverage(z):
+            return sum(s.LastUParameter()-s.FirstUParameter() for k in post
+                       if walls[k][3] and walls[k][2][0] < z < walls[k][2][1]
+                       for s in [BRepAdaptor_Surface(geometry.face(k), True)])
+        if not any(coverage(_mid(walls[k][2])) >= math.tau - 1.e-5
+                   for k in post if walls[k][3]):
+            continue
         yield ('boss', sorted(post), {}, '同轴内外壁高度重叠，含拔模锥面。仅供定位，柱壁厚度和用途待复核。')
 
 
@@ -509,6 +518,11 @@ def structure_candidates(body: Body, geometry: BodyGeometry, *, report=lambda te
     report('检查与壳体相连的筋位')
     known = {tuple(c[1]) for c in candidates if c[0] == "rib"}
     candidates.extend(_trimmed_ribs(body, geometry, planes, solid, known))
+    from ima.features.webs import drafted_webs, partition
+    candidates = [c for c in candidates if c[0] != 'rib' or not partition(c, planes, solid)]
+    report('检查带拔模斜度的筋顶和根部')
+    known = {tuple(sorted(c[1])) for c in candidates if c[0] == 'rib'}
+    candidates.extend(drafted_webs(body, geometry, planes, known))
     return candidates
 
 
