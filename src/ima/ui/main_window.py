@@ -656,6 +656,7 @@ class MainWindow(QMainWindow):
         self.import_progress.start(path)
         from ima.cad.session_import_cache import cache_hint
         self.importer.start(path, reuse_cache=cache_hint(self.document), preview=not is_project)
+        self.viewport.section_edges.warm()
 
     def _prepare_engineering(self, action):
         if not self.document.preview_only:

@@ -44,8 +44,8 @@ def main(argv=None):
         from ima.tasks.parent_guard import watch_parent
         if not args.parent_pid or not watch_parent(args.parent_pid):
             return 2
-        from ima.cad.section_process import run_worker
-        return run_worker(args.section_worker, args.parent_pid)
+        from ima.cad.section_process import serve
+        return serve(args.section_worker, args.parent_pid)
     if args.import_worker:
         from ima.import_worker import run_request
         return run_request(args.import_worker)

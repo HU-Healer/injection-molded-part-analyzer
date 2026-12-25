@@ -8,7 +8,7 @@ from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.TopAbs import TopAbs_EDGE
 from ima.cad.section_measure import SectionPick, contours
 from ima.cad.section_cap import has_closed_shells
-from ima.cad.section_process import compute
+from ima.cad.section_process import compute, SectionProcess
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from PySide6.QtCore import QStandardPaths, QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt
 
@@ -19,13 +19,14 @@ class _Result(QObject):
 
 
 class _Build(QRunnable):
-    def __init__(self, parts, plane, token, result, caps=(), cache=None, source=None):
+    def __init__(self, parts, plane, token, result, caps=(), cache=None, source=None, session=None):
         super().__init__()
         self.parts, self.plane, self.token = parts, plane, token
         self.result = result
         self.caps = dict(caps)
         self.cache = cache
         self.source = source
+        self.session = session
 
     def run(self):
         try:
@@ -33,7 +34,7 @@ class _Build(QRunnable):
             measured = {k: v for k, v in self.parts.items() if k not in self.caps}
             if measured and not self.token.is_set():
                 if self.cache is not None:
-                    edges = compute(measured, self.plane, (), self.token, self.cache, self.source)
+                    edges = compute(measured, self.plane, (), self.token, self.cache, self.source, session=self.session)
                 else:
                     edges = {}
                     for key, shape in measured.items():
@@ -45,7 +46,7 @@ class _Build(QRunnable):
             if self.caps and not self.token.is_set():
                 shapes = compute({k: self.parts[k] for k in self.caps},
                                  self.plane, self.caps, self.token, self.cache, self.source,
-                                 offsets=self.caps)
+                                 offsets=self.caps, session=self.session)
         except Exception:
             shapes = None
         self.result.ready.emit(self.token, shapes)
@@ -59,6 +60,9 @@ class SectionEdges(QObject):
         self.viewport = viewport
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
+        self.session = SectionProcess()
+        self.idle = QTimer(self, singleShot=True, interval=60000)
+        self.idle.timeout.connect(self._release_idle)
         self.results = {}
         self.closed = False
         self.actors = {}
@@ -70,8 +74,24 @@ class SectionEdges(QObject):
         self._last_exact = None
         self.key = None
         self.token = Event()
-        self.timer = QTimer(self, singleShot=True, interval=90)
+        self.timer = QTimer(self, singleShot=True, interval=45)
         self.timer.timeout.connect(self._start)
+
+    def _release_idle(self):
+        if not self.closed and not self.results:
+            self.pool.start(self.session.close)
+
+    def warm(self):
+        if not self.closed and not self.results:
+            directory = self._job_directory()
+            def prepare():
+                try:
+                    directory.mkdir(parents=True, exist_ok=True)
+                    self.session.start(directory)
+                except OSError:
+                    self.session.close()
+            self.pool.start(prepare)
+            self.idle.start()
 
     def cancel(self):
         self.timer.stop()
@@ -81,7 +101,9 @@ class SectionEdges(QObject):
     def shutdown(self):
         self.closed = True
         self.cancel()
+        self.idle.stop()
         self.pool.waitForDone()
+        self.session.close()
         self.actors.clear()
         self.caps.clear()
         self._last_exact = None
@@ -202,7 +224,7 @@ class SectionEdges(QObject):
             if source or offsets or any(len(v.document.geometries[k].faces) > 32 for k in parts):
                 cache = self._job_directory()
                 cache.mkdir(parents=True, exist_ok=True)
-            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result, offsets, cache, source)
+            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result, offsets, cache, source, self.session)
             self.pool.start(task)
         except Exception:
             result = self.results.pop(self.token, None)
@@ -218,6 +240,8 @@ class SectionEdges(QObject):
     def _display(self, token, shapes):
         v = self.viewport
         result = self.results.pop(token, None)
+        if not self.closed:
+            self.idle.start()
         if result:
             result.deleteLater()
         if self.closed or not self.key or token is not self.token or token.is_set() or not v.context or id(v.document) != self.key[0]:

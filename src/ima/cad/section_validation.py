@@ -71,14 +71,26 @@ def _part(edge, low, high):
 def _retained(points, offset, boxes, pad):
     """Prove absence of contacts. Always retain ends and uncertain blocks."""
     delta = np.diff(points, axis=0)
+    # Monotonicity over the entire curve rules out self-contact, including
+    # distant spans within the same curve's tolerance band. Other edges and
+    # both end blocks remain subject to the full padded test.
+    eps = Precision.Confusion_s()
+    monotone = ((delta > eps).all(axis=0) | (delta < -eps).all(axis=0)).any()
     count = (len(delta) + _BLOCK - 1) // _BLOCK
     keep = np.ones(count, dtype=bool)
     left, bottom, right, top = boxes.T
+    if monotone:
+        own = boxes[offset:offset+count]
+        xmin, ymin = own[:, :2].min(axis=0) - pad
+        xmax, ymax = own[:, 2:].max(axis=0) + pad
+        other = (left <= xmax) & (bottom <= ymax) & (right >= xmin) & (top >= ymin)
+        other[offset:offset+count] = False
+        left, bottom, right, top = boxes[other].T
     for i in range(1, count - 1):
         # A continuous piecewise-linear chain strictly increasing/decreasing
         # on one axis cannot cross itself or either neighbour in this triple.
         triple = delta[(i-1)*_BLOCK:(i+2)*_BLOCK]
-        if not ((triple > Precision.Confusion_s()).all(axis=0)
+        if not monotone and not ((triple > Precision.Confusion_s()).all(axis=0)
                 | (triple < -Precision.Confusion_s()).all(axis=0)).any():
             continue
         # Include non-neighbouring portions of this very edge in the search.
@@ -86,7 +98,8 @@ def _retained(points, offset, boxes, pad):
         x, y, r, t = boxes[k]
         possible = ((left <= r + pad) & (bottom <= t + pad)
                     & (right >= x - pad) & (top >= y - pad))
-        possible[k-1:k+2] = False
+        if not monotone:
+            possible[k-1:k+2] = False
         keep[i] = possible.any()
     # Adjacent surviving spans form one native curve, including interior knots.
     ends = np.flatnonzero(np.diff(np.r_[False, keep, False]))

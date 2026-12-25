@@ -1,4 +1,4 @@
-﻿#define ReleaseVersion "0.3.28"
+#define ReleaseVersion "0.3.29"
 #define Ver ReleaseVersion + "-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
@@ -31,7 +31,7 @@ OutputDir=..\dist
 OutputBaseFilename=InjectionPartAnalyzer-{#Ver}-x64-Setup
 SetupIconFile=..\src\ima\resources\icons\app.ico
 UninstallDisplayIcon={app}\{#Product}.exe
-Compression=lzma2/normal
+Compression=lzma2/max
 SolidCompression=yes
 [InstallDelete]
 Type: files; Name: "{app}\workbench\_internal\PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll"; Check: IsExistingWorkbench
@@ -105,7 +105,7 @@ var
   ExitCode: Integer;
 begin
   { Windows transparent executable compression. Unsupported drives keep plain files. }
-  if not Exec(ExpandConstant('{sys}\compact.exe'), '/C /EXE:XPRESS4K /Q /I' + Names,
+  if not Exec(ExpandConstant('{sys}\compact.exe'), '/C /EXE:LZX /F /Q /I' + Names,
               ExpandConstant('{app}\workbench\_internal'), SW_HIDE, ewWaitUntilTerminated, ExitCode)
      or (ExitCode <> 0) then
     Log('Optional file compression unavailable for this batch');

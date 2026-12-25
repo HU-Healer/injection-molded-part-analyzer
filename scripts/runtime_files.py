@@ -19,11 +19,21 @@ def write_rules(package, site, output):
             target = str(Path(r'workbench\_internal') / rel)
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             rules.append(f"""Type: files; Name: "{{app}}\\{target}"; Check: OldLibrary('{target}', '{digest}')""")
-    rules.append(r'Type: dirifempty; Name: "{app}\workbench\_internal\vtkmodules"; Check: IsExistingWorkbench')
+    # Pinned hashes from the last full (VTK) distribution. Never remove
+    # a user replacement or a file present in the new package.
+    for line in Path(__file__).with_name('legacy-0328.sha256').read_text('utf8').splitlines():
+        digest, name = line.split('  ', 1)
+        if not re.fullmatch(r'[a-f0-9]{64}', digest) or not re.fullmatch(
+                r'workbench\\_internal\\(?:(?:cadquery_ocp|vtk)\.libs\\[\w.-]+|PySide6\\opengl32sw)\.dll', name):
+            raise ValueError(name)
+        if not (package / name).exists():
+            rules.append(fr"""Type: files; Name: "{{app}}\{name}"; Check: OldLibrary('{name}', '{digest}')""")
+    for dirname in ('vtkmodules', 'vtk.libs', 'cadquery_ocp.libs'):
+        rules.append(fr'Type: dirifempty; Name: "{{app}}\workbench\_internal\{dirname}"; Check: IsExistingWorkbench')
     rules += ['[Code]', 'procedure CompactRuntime;', 'begin']
     batch = ''
     for path in sorted(internal.rglob('*')):
-        if path.suffix.lower() not in ('.dll', '.pyd') or path.stat().st_size < 32768:
+        if path.suffix.lower() not in ('.dll', '.pyd', '.qm', '.zip') or path.stat().st_size < 16384:
             continue
         rel = str(path.relative_to(internal))
         if any(char in rel for char in "'{}*?"):
