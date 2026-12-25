@@ -5,7 +5,6 @@ or bridge gaps in open contours. A section through a hole needs an inner wire.
 """
 from OCP.BRep import BRep_Builder, BRep_Tool
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeWire
-from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepTools import BRepTools
 from OCP.Precision import Precision
@@ -13,6 +12,7 @@ from OCP.TopExp import TopExp
 from OCP.TopAbs import TopAbs_SHELL, TopAbs_EDGE, TopAbs_IN, TopAbs_OUT, TopAbs_VERTEX
 from OCP.TopoDS import TopoDS, TopoDS_Compound
 
+from .section_validation import valid_face
 from .topology import EdgeKey, bounds, explore
 
 
@@ -109,7 +109,7 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
         if cancelled():
             return None
         maker = BRepBuilderAPI_MakeFace(plane, wire, True)
-        if not maker.IsDone() or (not combined and not BRepCheck_Analyzer(maker.Face()).IsValid()):
+        if not maker.IsDone() or (not combined and not valid_face(maker.Face())):
             if combined:
                 return None
             uncertain.append(bounds(wire))
@@ -159,7 +159,7 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
         # The copy constructor initializes a builder but does not mark it
         # done until Add(). Check a standalone face here in combined mode.
         if not children:
-            if combined and not BRepCheck_Analyzer(outer).IsValid():
+            if combined and not valid_face(outer):
                 return None
             builder.Add(result, outer)
             continue
@@ -167,7 +167,7 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
         for inner in children:
             hole = BRepTools.OuterWire_s(inner).Reversed()
             maker.Add(TopoDS.Wire_s(hole))
-        if not maker.IsDone() or not BRepCheck_Analyzer(maker.Face()).IsValid():
+        if not maker.IsDone() or not valid_face(maker.Face()):
             return None
         builder.Add(result, maker.Face())
     return result if result.NbChildren() else None
