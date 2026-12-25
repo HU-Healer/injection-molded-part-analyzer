@@ -1,69 +1,64 @@
-name: Windows 0.3.28 package verification
+name: Promote tested Windows installer 0.3.28
 on:
   push:
     branches: [codex/windows-release-0328]
 permissions:
-  contents: read
   actions: read
-env:
-  PYTHONUTF8: '1'
-  QT_QPA_PLATFORM: windows
+  contents: write
 jobs:
-  package:
+  publish:
     if: github.repository == 'HU-Healer/injection-molded-part-analyzer' && !github.event.repository.private
-    runs-on: windows-2022
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: publish-ima-0328
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: '3.12'
-          architecture: x64
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: Candidate-x64
           github-token: ${{ github.token }}
+          name: Candidate-x64
           run-id: 51725989259
           path: dist
-      - name: Read the synthetic acceptance request
-        run: Get-Content -LiteralPath docs/qa/0.3.28-install-request.md -Encoding utf8
-      - name: Prepare public STEP samples
+      - name: Verify source, acceptance record, installer bytes and release
         env:
-          PYTHONPATH: 'src;.'
-        shell: pwsh
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_MAIN: '5602f2bc0e0c5dc0f1a67a5ac886338371ba7374'
+          CANDIDATE_SOURCE: '900d09f08cb3bfed19f86e94eccf4190c80fa3db'
+          BUILD_RUN: '51725989259'
+          TEST_RUN: '51727420561'
+          EXPECTED_SHA: '865f8298b6f840f30fa450c8394582ebc68f97ce56417e8f17ed1ce70604456d'
+          EXPECTED_BYTES: '80371736'
+        shell: bash
         run: |
-          python -m pip install --disable-pip-version-check --quiet pywinauto==0.6.9 -r requirements-lock.txt
-          if ($LASTEXITCODE) { throw 'Test dependencies unavailable' }
-          python -u scripts/qa/cases_0328.py
-      - name: Install the published baseline, then upgrade using the same directory
-        env:
-          CANDIDATE_SHA: '865F8298B6F840F30FA450C8394582EBC68F97CE56417E8F17ED1CE70604456D'
-          EXPECTED_SOURCE: '900d09f08cb3bfed19f86e94eccf4190c80fa3db'
-        shell: pwsh
-        run: .\scripts\qa\upgrade_0328.ps1
-      - name: Inspect installed viewport
-        timeout-minutes: 11
-        run: python -u scripts/qa/installed_0328.py
-      - name: Capture diagnostics for synthetic examples
-        if: always()
-        shell: pwsh
-        run: |
-          if (Test-Path artifacts/windows) {
-            Get-ChildItem artifacts/windows/*.png | Where-Object { $_.BaseName -match '^(?:home|snaps|tools|focus8|focus10|clip8|clip10|turn8|turn10|turn10-repeat|shellpanel|shellcut|faultedpanel|faultedcut|old-faultedcut|cap-off|cap-on|normal|model-before|model-after|before|after|style-before|style-after|direct|appearance-menu)$' } | ForEach-Object {
-              $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-              Write-Host "::group::Synthetic view $($_.Name)"
-              for ($i=0; $i -lt $image.Length; $i+=5000) {
-                Write-Host "FRAME $($_.BaseName) $($image.Substring($i,[math]::Min(5000,$image.Length-$i)))"
-              }
-              Write-Host "::endgroup::"
-            }
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          base="repos/$repo"
+          tag=v0.3.28-preview
+          name=InjectionPartAnalyzer-0.3.28-preview-x64-Setup.exe
+          asset="dist/$name"
+          test "$(stat -c%s "$asset")" = "$EXPECTED_BYTES"
+          echo "$EXPECTED_SHA  $asset" | sha256sum -c -
+          test "$(gh api "$base/commits/main" -q .sha)" = "$EXPECTED_MAIN"
+          for id in "$BUILD_RUN" "$TEST_RUN" 51728454432; do
+            test "$(gh api "$base/actions/runs/$id" -q .conclusion)" = 'success'
+          done
+          gh api "$base/compare/$CANDIDATE_SOURCE...$EXPECTED_MAIN" > comparison.json
+          jq -e '(.status == "ahead" or .status == "identical") and (.files|length < 100) and all(.files[]; (.filename|startswith("docs/")) or .filename == "CODEX_CONTEXT.md" or .filename == "README.md" or (.filename|startswith("scripts/qa/")))' comparison.json
+          gh api "$base/releases?per_page=100" > prior.json
+          jq -e --arg t "$tag" '[.[]|select(.tag_name==$t)]|length == 0' prior.json
+          cat > notes.md <<'END'
+          1. 剖切时可单独开关告警实体的闭合截面填充。
+          2. 退出卡扣局部剖面后恢复零件选择、透明度和边线设置。
+          3. 清理过期的精确测量缓存，升级时移除已清空的旧库目录。
+          4. 受力面和固定面的选取提示改为中文，保存迁移后的设置。
+          END
+          gh release create "$tag" --repo "$repo" --target "$EXPECTED_MAIN" --title '0.3.28-preview · 剖切封口与外观恢复' --draft --prerelease --notes-file notes.md "$asset"
+          rid=$(gh api "$base/releases?per_page=100" | jq -er --arg t "$tag" '.[] | select(.tag_name==$t and .draft == true) | .id')
+          check_asset() {
+            gh api "$base/releases/$rid" | jq -e --arg n "$name" --arg h "sha256:$EXPECTED_SHA" --argjson sz "$EXPECTED_BYTES" '(.assets | length) == 1 and .assets[0].state=="uploaded" and .assets[0].name==$n and .assets[0].size==$sz and .assets[0].digest==$h'
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: Synthetic-Windows-views
-          path: artifacts/windows/*.png
-          if-no-files-found: warn
-          retention-days: 4
+          check_asset
+          gh api --method PATCH "$base/releases/$rid" -F draft=false -F prerelease=true -f make_latest=false --silent
+          check_asset
+          gh api "$base/releases/tags/$tag" | jq -e 'select(.draft == false and .prerelease == true) | [.html_url,.assets[0].browser_download_url,.assets[0].size,.assets[0].digest]'
+          test "$(gh api "$base/commits/$tag" -q .sha)" = "$EXPECTED_MAIN"
+          echo 'Verified tag, SHA-256, length and release.'
