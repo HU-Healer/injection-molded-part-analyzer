@@ -177,6 +177,8 @@ jobs:
           if ($env:QA_MODE -eq 'upgrade') {
             $all = Invoke-RestMethod -Headers $headers -Uri "$base/releases?per_page=100"
             $old = $all | Where-Object { !$_.draft -and $_.tag_name -match '^v\d+\.\d+\.\d+-preview$' -and ([version]($_.tag_name.TrimStart('v').Replace('-preview',''))) -lt [version]$version } | Sort-Object { [version]($_.tag_name.TrimStart('v').Replace('-preview','')) } -Descending | Select-Object -First 1
+            # Regression for the last distribution that included both x64 DLLs.
+            if ($version -eq '0.3.30') { $old = Get-Release 'v0.3.28-preview' }
             if (!$old) { throw 'No earlier published version for upgrade' }
             Get-Installer $old "$env:RUNNER_TEMP\ima-old.exe"
             "old_version=$($old.tag_name.TrimStart('v').Replace('-preview',''))" >> $env:GITHUB_OUTPUT
