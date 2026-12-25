@@ -33,7 +33,7 @@ def write_rules(package, site, output):
     rules += ['[Code]', 'procedure CompactRuntime;', 'begin']
     batch = ''
     for path in sorted(internal.rglob('*')):
-        if path.suffix.lower() not in ('.dll', '.pyd') or path.stat().st_size < 32768:
+        if path.suffix.lower() not in ('.dll', '.pyd', '.qm', '.zip') or path.stat().st_size < 16384:
             continue
         rel = str(path.relative_to(internal))
         if any(char in rel for char in "'{}*?"):
