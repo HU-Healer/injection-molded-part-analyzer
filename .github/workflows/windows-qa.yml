@@ -7,7 +7,7 @@ on:
         required: false
         type: string
   push:
-    branches: [main, codex/dot-windows-qa]
+    branches: [main, codex/dot-windows-qa, codex/qa-viewer-335]
     paths:
       - 'src/**'
       - 'tests/**'
