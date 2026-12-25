@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 
-from ima.domain.models import Body, Feature, Finding
+from ima.domain.models import Body, Finding
 
 VERSION = "v0.1-candidate"
 WALL_SOURCE = ("Protolabs: Injection Molding Wall Thickness Guidelines, Plastic Wall Thickness Chart"

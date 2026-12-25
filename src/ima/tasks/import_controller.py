@@ -1,4 +1,5 @@
 """QProcess native import + short cache decoder + GUI acceptance boundary."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import os
@@ -32,6 +33,8 @@ class ImportController(QObject):
         Thread(target=maintain_cache, args=(self.cache_root.parent,),
                name='ima-cache-maintenance', daemon=True).start()
         self._owned = None
+        self._starting = None
+        self._launcher = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ima-import-launch')
         self._launch_timer = QTimer(self, singleShot=True, interval=20)
         self._launch_timer.timeout.connect(self._launch)
         self._watch = QTimer(self, interval=30)
@@ -121,17 +124,37 @@ class ImportController(QObject):
                 return
             from ima.cad.bounds_process import _OwnedProcess
             cwd = None if getattr(sys, 'frozen', False) else str(Path(__file__).resolve().parents[2])
-            try:
-                self._owned = _OwnedProcess([sys.executable, *self.process.arguments()], cwd=cwd)
-                self._watch.start()
-            except OSError as exc:
+            # Windows may spend seconds in CreateProcess. Only immutable input
+            # crosses threads. QProcess and all timers stay on their Qt owner.
+            command = [sys.executable, *self.process.arguments()]
+            self._starting = self._launcher.submit(_OwnedProcess, command, cwd=cwd)
+            self._watch.start()
+
+    def _collect_launch(self):
+        future, self._starting = self._starting, None
+        try:
+            self._owned = future.result()
+        except Exception as exc:
+            self._watch.stop()
+            if self._cancel or self._error:
+                self._process_finished(1, None)
+            elif isinstance(exc, OSError):
                 logging.getLogger(__name__).warning('导入进程无法绑定 Job，改用 QProcess：%s', exc)
                 self.process.start()
+            else:
+                self.fail(f'无法创建导入进程：{exc}')
+            return
+        if self._cancel or self._error:
+            self._finish_owned(1)
 
     def _running(self):
-        return self._owned is not None or self.process.state() != QProcess.NotRunning
+        return self._starting is not None or self._owned is not None or self.process.state() != QProcess.NotRunning
 
     def _check_exit(self):
+        if self._starting is not None:
+            if self._starting.done():
+                self._collect_launch()
+            return
         if self._owned is None:
             return
         try:
@@ -149,7 +172,10 @@ class ImportController(QObject):
         self._process_finished(code, None)
 
     def _kill(self):
-        if self._owned is not None:
+        if self._starting is not None:
+            # Defer cleanup until we can close the newly returned job.
+            self._starting.cancel()
+        elif self._owned is not None:
             self._finish_owned(1)
         else:
             self.process.kill()
@@ -160,6 +186,11 @@ class ImportController(QObject):
         self.loader.shutdown()
         self.poll.stop()
         self._watch.stop()
+        self._launcher.shutdown(wait=True, cancel_futures=True)
+        if self._starting is not None:
+            future, self._starting = self._starting, None
+            if not future.cancelled() and future.exception() is None:
+                future.result().close()
         if self._owned is not None:
             self._owned.close()
             self._owned = None

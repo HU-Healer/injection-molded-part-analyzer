@@ -4,7 +4,6 @@ import cProfile
 import json
 from pathlib import Path
 import pstats
-import statistics
 import tempfile
 import time
 from collections import defaultdict
@@ -59,7 +58,7 @@ def main():
         value = profile.runcall(operation)
         result["timings_s"][label] = round(time.perf_counter() - start, 6)
         rows = []
-        for (filename, line, name), (cc, nc, tt, ct, _) in pstats.Stats(profile).stats.items():
+        for (_filename, _line, name), (_cc, nc, tt, ct, _) in pstats.Stats(profile).stats.items():
             if any(word in name for word in ("ReadFile", "Transfer", "face_fingerprints", "Display", "Activate", "FitAll", "SetDisplayMode", "set_selection_mode")):
                 rows.append({"function": name, "calls": nc, "self_s": round(tt, 6), "cumulative_s": round(ct, 6)})
         result[label + "_calls"] = sorted(rows, key=lambda row: -row["cumulative_s"])

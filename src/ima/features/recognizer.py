@@ -329,7 +329,7 @@ def _bosses(solid, geometry):
         u, v = _axis(_cross(axis, seed)), None
         v = _cross(axis, u)
 
-        def radial(radius, z, angle):
+        def radial(radius, z, angle, origin=origin, axis=axis, u=u, v=v):
             return tuple(origin[i] + axis[i] * z + radius * (math.cos(angle) * u[i] + math.sin(angle) * v[i]) for i in range(3))
 
         epsilon = min(wall / 10, max(TOL * 20, wall * .01))
@@ -409,7 +409,7 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
                 valid = []
                 for fraction in (.2, .5, .8):
                     wc = wr[0] + _width(wr) * fraction
-                    def inside(nc, hc):
+                    def inside(nc, hc, n=n, h=h, w=w, wc=wc):
                         return solid.inside(_point((n, nc), (h, hc), (w, wc)))
                     hc = root + sign * min(1.5*t, _width(hr)*.4)
                     if not inside(middle, hc) or inside(top + t*.12, hc) or inside(bottom - t*.12, hc):
@@ -483,7 +483,7 @@ def _tapered_posts(geometry):
     for post in posts:
         # A half-round cutout is open. Count angular coverage at one
         # bore level rather than summing a succession of counterbores.
-        def coverage(z):
+        def coverage(z, post=post):
             return sum(s.LastUParameter()-s.FirstUParameter() for k in post
                        if walls[k][3] and walls[k][2][0] < z < walls[k][2][1]
                        for s in [BRepAdaptor_Surface(geometry.face(k), True)])

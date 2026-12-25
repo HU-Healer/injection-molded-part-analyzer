@@ -16,7 +16,7 @@ from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepClass3d import BRepClass3d_SolidClassifier
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 from OCP.IntCurvesFace import IntCurvesFace_ShapeIntersector
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_WIRE, TopAbs_VERTEX, TopAbs_FACE, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON, TopAbs_OUT
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_WIRE, TopAbs_VERTEX, TopAbs_SHELL, TopAbs_SOLID, TopAbs_IN, TopAbs_ON, TopAbs_OUT
 from OCP.TopExp import TopExp
 from OCP.TopTools import TopTools_IndexedMapOfShape
 from OCP.TopoDS import TopoDS

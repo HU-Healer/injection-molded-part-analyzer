@@ -31,9 +31,9 @@ class ApplicationService:
         if eligible(preview, body_ids):
             try:
                 exact = prepare_parallel(preview, cancel, progress)
-            except (RuntimeError, OSError, EOFError, UnpicklingError):
+            except (RuntimeError, OSError, EOFError, UnpicklingError) as exc:
                 if cancel():
-                    raise AnalysisCancelled('检查已取消')
+                    raise AnalysisCancelled('检查已取消') from exc
                 progress('[1] 并行校验未完成，重新按顺序检查')
             else:
                 progress('[97] 汇总检查建议')
@@ -130,7 +130,7 @@ class ApplicationService:
             timings.update(thickness_s=0., recognition_s=0.)
         selected = [b for b in project.bodies if b.id in body_ids and b.included]
         for number, body in enumerate(selected, 1):
-            def stage(percent, message):
+            def stage(percent, message, number=number):
                 value = 30 + int(69 * (number - 1 + percent / 100) / len(selected))
                 progress(f'[{value}] 第 {number}/{len(selected)} 件 · {message}')
             if cancel():
@@ -146,8 +146,8 @@ class ApplicationService:
                 stage(65, '匹配结构侧面')
                 start = time.perf_counter()
                 if not features_ready and not body.features and body.kind == "solid" and body.valid:
-                    steps = iter((68, 78, 90))
-                    body.features = recognize(body, geometry, report=lambda text: stage(next(steps), text))
+                    steps = iter((68, 78, 88, 94))
+                    body.features = recognize(body, geometry, report=lambda text, steps=steps, stage=stage: stage(next(steps, 96), text))
                 stage(98, '汇总检查建议')
                 timings['recognition_s'] += time.perf_counter() - start
                 if body.settings.nominal_thickness_mm is None:
@@ -169,6 +169,7 @@ class ApplicationService:
             except AnalysisCancelled:
                 raise
             except Exception as error:
-                body.stale = True
-                body.findings = [Finding(id=body.id + "/error", body_id=body.id, title="此实体分析失败", status="error", suggestion=str(error))]
+                self.invalidate(body)
+                reason = str(error).strip() or type(error).__name__
+                body.findings = [Finding(id=body.id + "/error", body_id=body.id, title="此实体分析失败", status="error", suggestion=reason)]
         return CadDocument(project, document.geometries, document.xde, timings, document.draft_candidates)

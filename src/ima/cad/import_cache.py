@@ -124,7 +124,7 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
         decoded_statistics = {}
         phase_started = time.perf_counter()
         try:
-            provider = (lambda snapshot: child.take(snapshot, cancel=cancel)) if child is not None else None
+            provider = (lambda snapshot, child=child: child.take(snapshot, cancel=cancel)) if child is not None else None
             identities = expected_face_identities(geometry, body.bbox, target, source_valid=body.valid,
                 timings=cache_timings, statistics=decoded_statistics, bounds_provider=provider)
         finally:

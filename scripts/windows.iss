@@ -1,4 +1,4 @@
-#define ReleaseVersion "0.3.34"
+#define ReleaseVersion "0.3.35"
 #define Ver ReleaseVersion + "-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver
@@ -31,7 +31,7 @@ OutputDir=..\dist
 OutputBaseFilename=InjectionPartAnalyzer-{#Ver}-x64-Setup
 SetupIconFile=..\src\ima\resources\icons\app.ico
 UninstallDisplayIcon={app}\{#Product}.exe
-Compression=lzma2/max
+Compression=lzma2/ultra64
 SolidCompression=yes
 [InstallDelete]
 Type: files; Name: "{app}\workbench\_internal\PySide6\plugins\platforminputcontexts\qtvirtualkeyboardplugin.dll"; Check: IsExistingWorkbench
@@ -115,8 +115,10 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and EntriesVerified then
+  if (CurStep = ssPostInstall) and EntriesVerified then begin
     CompactRuntime;
+    CompressLibraries(' "..\{#Product}.exe" "..\..\licenses\BINARIES.sha256"');
+  end;
   if (CurStep = ssPostInstall) and not EntriesVerified then
     SuppressibleMsgBox('首页或工作台版本校验失败，请退出软件后重新安装。', mbError, MB_OK, IDOK);
 end;

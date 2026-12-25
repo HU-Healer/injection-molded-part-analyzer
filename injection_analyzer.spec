@@ -29,14 +29,20 @@ a = Analysis(
     hookspath=[str(root / "scripts" / "hooks")],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["vtk", "vtkmodules", "tkinter", "matplotlib", "PIL", "IPython", "PyQt5", "PyQt6", "PySide6.QtTest",
+    excludes=["vtk", "vtkmodules", "tkinter", "matplotlib", "PIL", "IPython", "PyQt5", "PyQt6", "PySide6.QtTest", "PySide6.QtNetwork", "PySide6.QtOpenGL",
               "ima.smoke", *("ima." + p.stem for p in (root/"src/ima").glob("*verification*.py"))],
     noarchive=False,
 )
 # Qt's generic hooks collect optional plugins and their dependencies.
 # Keep only the native libraries used by the Windows viewer.
-allowed = {"qt6core", "qt6gui", "qt6widgets", "qt6svg", "qt6network", "qt6opengl"}
+allowed = {"qt6core", "qt6gui", "qt6widgets", "qt6svg"}
+# Packaged app uses native WGL, Qt Widgets, SVG/PNG assets and Windows dialogs.
+# This list is shared with hash-guarded cleanup of the previous installation.
+omit_qt = run_path(str(root / "scripts" / "runtime_files.py"))["omit_qt"]
+a.datas = [item for item in a.datas if not omit_qt(Path(item[0]))]
 def runtime_only(entry):
+    if omit_qt(Path(entry[0])):
+        return False
     name = Path(entry[0]).stem.lower()
     if name.startswith('qt6') and entry[0].lower().endswith('.dll'):
         return name in allowed

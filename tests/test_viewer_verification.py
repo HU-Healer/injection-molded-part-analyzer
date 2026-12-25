@@ -9,6 +9,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from ima import __version__
 from PySide6.QtCore import QEventLoop, QObject, QTimer, Signal
 
 
@@ -93,7 +94,7 @@ def test_cli_entry_defers_import_and_reports_the_real_launch_failure(qt_app, tmp
     assert exits == [1]
     assert window.paths == [tmp_path / 'synthetic-viewer-assembly.step']
     result = json.loads((tmp_path / 'viewer-verification.json').read_text(encoding='utf-8'))
-    assert result['status'] == 'failed' and result['version'] == '0.3.18'
+    assert result['status'] == 'failed' and result['version'] == __version__
     assert result['error'] == 'intentional import launch failure'
     assert result['workers_released_before_exit'] is True
     assert verifier.state == result
@@ -193,7 +194,7 @@ raise SystemExit(code)
     assert completed.returncode == 0, completed.stdout + '\n' + completed.stderr
     result = json.loads((tmp_path / 'viewer-verification.json').read_text(encoding='utf-8'))
     assert result['status'] == 'passed' and result['workers_released_before_exit'] is True
-    assert result['version'] == '0.3.18' and result['synthetic'] is True
+    assert result['version'] == __version__ and result['synthetic'] is True
     assert len(result['screenshots']) >= 4
     assert all((tmp_path / name).stat().st_size > 1000 for name in result['screenshots'])
     assert (tmp_path / result['saved_project']).is_file()

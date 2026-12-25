@@ -5,6 +5,21 @@ import re
 import sys
 
 
+def omit_qt(rel):
+    """Only optional wheel assets that are unused by the Windows CAD app."""
+    path = rel.as_posix().lower()
+    if path.startswith('pyside6/translations/') and path.endswith('.qm'):
+        return not path.endswith(('_zh_cn.qm', '_zh_tw.qm', '_en.qm'))
+    if path.startswith('pyside6/plugins/'):
+        return rel.name.lower() in {
+            'qtuiotouchplugin.dll', 'qdirect2d.dll', 'qminimal.dll',
+            'qnetworklistmanager.dll', 'qcertonlybackend.dll', 'qopensslbackend.dll',
+            'qschannelbackend.dll', 'qicns.dll', 'qtga.dll', 'qtiff.dll', 'qwbmp.dll',
+            'qwebp.dll', 'qgif.dll',
+        }
+    return path in {'pyside6/qt6network.dll', 'pyside6/qtnetwork.pyd', 'pyside6/qt6opengl.dll'}
+
+
 def write_rules(package, site, output):
     internal = package / 'workbench' / '_internal'
     rules = ['[InstallDelete]']
@@ -19,6 +34,16 @@ def write_rules(package, site, output):
             target = str(Path(r'workbench\_internal') / rel)
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             rules.append(f"""Type: files; Name: "{{app}}\\{target}"; Check: OldLibrary('{target}', '{digest}')""")
+    # Use the locked Qt wheel as reference. Local modifications are retained.
+    for path in sorted((site / 'PySide6').rglob('*')):
+        rel = path.relative_to(site)
+        if not omit_qt(rel) or (internal / rel).exists() or not path.is_file():
+            continue
+        if not all(re.fullmatch(r'[\w.-]+', part) for part in rel.parts):
+            raise ValueError(rel)
+        target = str(Path(r'workbench\_internal') / rel)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        rules.append(fr"""Type: files; Name: "{{app}}\{target}"; Check: OldLibrary('{target}', '{digest}')""")
     # Pinned hashes from the last full (VTK) distribution. Never remove
     # a user replacement or a file present in the new package.
     for line in Path(__file__).with_name('legacy-0328.sha256').read_text('utf8').splitlines():

@@ -1,5 +1,4 @@
 from threading import Event
-import traceback
 from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot
 
 from ima.geometry.thickness import AnalysisCancelled

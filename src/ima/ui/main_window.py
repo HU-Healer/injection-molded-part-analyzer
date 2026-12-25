@@ -1,7 +1,6 @@
 from pathlib import Path
-import math
 import time
-from PySide6.QtCore import Qt, QStandardPaths, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QSplitter, QStackedWidget, QScrollArea, QToolBar, QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QMessageBox, QComboBox, QAbstractItemView
 
@@ -11,7 +10,7 @@ from ima.ui.widgets import safe_hint
 from ima.tasks.runner import TaskRunner
 from ima.tasks.import_controller import ImportController
 from ima.ui.import_progress import ImportProgressPanel
-from ima.cad.topology import face_info, face_distance, center
+from ima.cad.topology import face_info, face_distance
 from ima.ui.object_tree import ObjectTree
 from ima.ui.viewport import CadViewport
 from ima.ui.widgets import STATUS, KIND
@@ -682,7 +681,14 @@ class MainWindow(QMainWindow):
                 self.service.carry_preview_settings(self.document, document)
             self.viewport.commit_prepared(document)
             start = time.perf_counter()
-            self.set_document(document, prepared=True)
+            # Coalesce overlay, selection and metadata refresh into one draw.
+            previous_batch = self.viewport.batching
+            self.viewport.batching = True
+            try:
+                self.set_document(document, prepared=True)
+            finally:
+                self.viewport.batching = previous_batch
+            self.viewport.redraw()
             document.timings["ui_metadata_s"] = time.perf_counter() - start
             document.timings["ui_import_total_s"] = time.perf_counter() - self.importer.started
             if preparing:
