@@ -19,6 +19,7 @@ def write_rules(package, site, output):
             target = str(Path(r'workbench\_internal') / rel)
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             rules.append(f"""Type: files; Name: "{{app}}\\{target}"; Check: OldLibrary('{target}', '{digest}')""")
+    rules.append(r'Type: dirifempty; Name: "{app}\workbench\_internal\vtkmodules"; Check: IsExistingWorkbench')
     rules += ['[Code]', 'procedure CompactRuntime;', 'begin']
     batch = ''
     for path in sorted(internal.rglob('*')):
