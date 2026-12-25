@@ -1,0 +1,148 @@
+name: Dot Windows section and exact cache review
+on:
+  push:
+    branches: [codex/qa-section-cache-followup]
+permissions:
+  contents: read
+concurrency:
+  group: dot-qa-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: '1'
+  PYTHONFAULTHANDLER: '1'
+  QT_QPA_PLATFORM: windows
+  IMA_NATIVE_GUI_TESTS: '1'
+  IMA_VIEWER_VERIFICATION_TESTS: '1'
+jobs:
+  source:
+    # Free only: no execution if repository changes back to private.
+    if: github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install locked dependencies and identify environment
+        id: deps
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git rev-parse HEAD
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion | Format-List
+          Write-Output "Runner image: $env:ImageOS $env:ImageVersion"
+          python -m venv .venv
+          if ($LASTEXITCODE) { throw 'venv creation failed' }
+          $py = '.\.venv\Scripts\python.exe'
+          & $py -m pip install -r requirements-lock.txt
+          if ($LASTEXITCODE) { throw 'locked dependencies failed' }
+          & $py -m pip check
+          if ($LASTEXITCODE) { throw 'dependency check failed' }
+          & $py -c "import OCP.WNT, PySide6, pytest, sys; print(sys.version, PySide6.__version__, pytest.__version__)"
+          if ($LASTEXITCODE) { throw 'Windows dependency import failed' }
+          New-Item -ItemType Directory -Force artifacts/ci | Out-Null
+      - name: P0 focused source tests
+        id: core
+        timeout-minutes: 12
+        shell: pwsh
+        env:
+          REQUESTED_TESTS: ''
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $py = '.\.venv\Scripts\python.exe'
+          $env:PYTHONPATH = 'src;.'
+          $tests = @()
+          if ($env:REQUESTED_TESTS) {
+            $tests = @($env:REQUESTED_TESTS -split '\s+' | Where-Object { $_ })
+            foreach ($test in $tests) {
+              if ($test -notmatch '^tests/test_[A-Za-z0-9_]+\.py$' -or !(Test-Path -LiteralPath $test -PathType Leaf)) {
+                throw "Invalid test filename: $test"
+              }
+            }
+          } else {
+            $changed = @(git diff --name-only HEAD^ HEAD -- tests 2>$null | Where-Object { $_ -match '^tests/test_[A-Za-z0-9_]+\.py$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+            $docs = @(git diff --name-only HEAD^ HEAD -- docs/qa 2>$null | Where-Object { $_ -match '^docs/qa/[A-Za-z0-9._-]+-test-request\.md$' -and (Test-Path -LiteralPath $_ -PathType Leaf) })
+            $fromDocs = @(
+              foreach ($doc in $docs) {
+                Write-Host "Reading scoped QA request: $doc"
+                $requestedMatches = [regex]::Matches((Get-Content -Raw -LiteralPath $doc), 'tests/test_[A-Za-z0-9_]+\.py')
+                foreach ($m in $requestedMatches) {
+                  if (Test-Path -LiteralPath $m.Value -PathType Leaf) { $m.Value }
+                  else { throw "Requested test not found: $($m.Value)" }
+                }
+              }
+            )
+            if ($fromDocs.Count -gt 0) { $tests = @($fromDocs + $changed | Select-Object -Unique) }
+            elseif ($changed.Count -gt 0) { $tests = $changed }
+            else { $tests = @('tests/test_audit_0326.py','tests/test_snap_patches.py','tests/test_assembly_snaps.py','tests/test_worker_fallback.py') }
+          }
+          Write-Output "Selected tests: $($tests -join ', ')"
+          & $py -m pytest -q @tests -p no:cacheprovider --tb=short -ra --junitxml=artifacts/ci/core.xml
+          $code = $LASTEXITCODE
+          if (Test-Path artifacts/ci/core.xml) {
+            [xml]$xml = Get-Content -Raw artifacts/ci/core.xml
+            $xml.testsuites.testsuite | Select-Object tests,failures,errors,skipped,time | Format-List
+          }
+          if ($code -ne 0) { throw "Core test failure or environment limitation: exit $code" }
+      - name: Verify actual Inno cleanup against disposable test directories
+        if: always() && steps.deps.outcome == 'success'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:PYTHONPATH='src;.'
+          @'
+          from pathlib import Path
+          from scripts.runtime_files import write_rules
+          import subprocess
+          root=Path('artifacts/ci/installer').resolve()
+          site=root/'site'
+          (site/'vtkmodules').mkdir(parents=True)
+          (site/'vtkmodules/old.pyd').write_bytes(b'old-library')
+          write_rules(root,site,root/'runtime.iss')
+          src=Path('scripts/windows.iss').read_text(encoding='utf-8-sig')
+          old=src[src.index('function OldLibrary('):src.index('procedure CompressLibraries(')]
+          existing=src[src.index('function IsExistingWorkbench:'):].split('end;',1)[0]+'end;\n'
+          setup='''[Setup]
+          AppId=SectionFollowupCleanupFixture
+          AppName=SectionFollowupCleanupFixture
+          AppVersion=1
+          PrivilegesRequired=lowest
+          DefaultDirName={localappdata}\SectionFollowupCleanupFixture
+          UsePreviousAppDir=no
+          OutputDir=.
+          OutputBaseFilename=check
+          Uninstallable=no
+          [Code]
+          '''
+          iss = root/'check.iss'
+          iss.write_text(setup+old+existing+'#include "runtime.iss"\n', encoding='utf-8-sig')
+          subprocess.run(['ISCC.exe','/Q',str(iss)],check=True)
+          for case in ('obsolete','changed','unrelated','no-owner'):
+              folder=root/case
+              sub=folder/'workbench/_internal/vtkmodules'
+              sub.mkdir(parents=True)
+              if case!='no-owner':
+                  (folder/'build.json').write_text('{}')
+                  (folder/'workbench/注塑零件分析工具.exe').touch()
+              if case!='no-owner':
+                  (sub/'old.pyd').write_bytes(b'custom' if case=='changed' else b'old-library')
+              if case=='unrelated':
+                  (sub/'keep.txt').write_text('untouched')
+              subprocess.run([str(root/'check.exe'),'/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES','/DIR='+str(folder)],check=True)
+              if case=='obsolete':
+                  assert not sub.exists(),case
+              elif case=='changed':
+                  assert (sub/'old.pyd').read_bytes()==b'custom',case
+              elif case=='unrelated':
+                  assert (sub/'keep.txt').read_text()=='untouched' and not (sub/'old.pyd').exists()
+              else:
+                  assert sub.is_dir()
+              print('PASS Inno',case)
+          '@ | & .\.venv\Scripts\python.exe -
+          if ($LASTEXITCODE) { throw 'Installer cleanup test failed' }

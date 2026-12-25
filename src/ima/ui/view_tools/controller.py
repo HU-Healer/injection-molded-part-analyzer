@@ -34,6 +34,8 @@ class ViewToolsController(QObject):
         panel.reverse.toggled.connect(lambda value: self.configure_section(reversed=value))
         panel.show_plane.toggled.connect(lambda value: self.configure_section(show_plane=value))
         panel.show_gizmo.toggled.connect(lambda value: self.configure_section(show_gizmo=value))
+        panel.warning_caps.toggled.connect(self.viewport.section_edges.set_warning_caps)
+        panel.section_reset.clicked.connect(lambda: panel.warning_caps.setChecked(True))
         panel.section_reset.clicked.connect(self.viewport.scene.reset_section)
         panel.section_exit.clicked.connect(self.exit_section)
         self.viewport.geometry_selected.connect(self.on_pick)
@@ -317,10 +319,15 @@ class ViewToolsController(QObject):
         panel.explode_value.setText(f'{scene.explosion_percent:.0f}% · ' + ('原装配位置' if not scene.explosion_percent else '仅改变显示'))
         panel.section_slider.setValue(round(scene.section.fraction * 100))
         position = f'位置 {scene.section.fraction * 100:.1f}%'
-        if scene.section.enabled and self.viewport.document and any(
-                b.visible and b.kind == 'solid' and not b.valid
-                for b in self.viewport.document.project.bodies):
-            position += '  ·  异常实体仅预览闭合截面'
+        warning = scene.section.enabled and self.viewport.document is not None and any(
+            b.visible and b.kind == 'solid' and not b.valid
+            for b in self.viewport.document.project.bodies)
+        was_visible = not panel.warning_caps.isHidden()
+        if warning != was_visible:
+            panel.warning_caps.setVisible(warning)
+            panel.reposition()
+        if warning:
+            position += '  ·  实体校验告警'
         panel.section_position.setText(position)
         panel.reverse.setChecked(scene.section.reversed)
         panel.show_plane.setChecked(scene.section.show_plane)
