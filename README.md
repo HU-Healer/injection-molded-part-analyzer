@@ -2,7 +2,7 @@
 
 打开 STEP，在三维模型上量尺寸、找筋位和 BOSS 柱，检查开模前需要复核的结构。
 
-**[下载 Windows x64 安装程序 · 0.3.33 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.33-preview/InjectionPartAnalyzer-0.3.33-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.34 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.34-preview/InjectionPartAnalyzer-0.3.34-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。
 
@@ -46,6 +46,7 @@
 
 | 版本与记录 | 主要变化 |
 |---|---|
+| [0.3.34](docs/qa/0.3.34-test-report.md) | 补齐开口边缘同排短筋，分开高亮共用端面和圆角。 |
 | [0.3.33](docs/qa/0.3.33-test-report.md) | 识别带拔模斜度的筋和交叉筋，区分隔板、外壁与开放槽。 |
 | [0.3.32](docs/qa/0.3.32-test-report.md) | 优先显示平行孔中心距，修复检查入口和剖切退出，自动预填卡扣试算。 |
 | [0.3.31](docs/qa/0.3.31-test-report.md) | 加快斜切封口与连续切换剖位时的精确校验。 |
