@@ -1,0 +1,183 @@
+"""Conservative broad phase for self-intersection of planar section wires.
+
+Only use this on temporary plane sections. The face handed to the renderer,
+including all its pcurves and holes, is always the original face.
+"""
+import numpy as np
+from OCP.Bnd import Bnd_Box2d
+from OCP.BndLib import BndLib_Add2dCurve
+from OCP.BRep import BRep_Builder, BRep_Tool
+from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Curve2d, BRepAdaptor_Surface
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeVertex
+from OCP.BRepCheck import (BRepCheck_Analyzer, BRepCheck_Edge,
+                           BRepCheck_NoError, BRepCheck_Wire)
+from OCP.GeomAbs import (GeomAbs_BSplineCurve, GeomAbs_Circle, GeomAbs_Ellipse,
+                         GeomAbs_Hyperbola, GeomAbs_Line, GeomAbs_Parabola, GeomAbs_Plane)
+from OCP.Precision import Precision
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_WIRE
+from OCP.TopExp import TopExp
+from OCP.TopoDS import TopoDS, TopoDS_Edge, TopoDS_Wire
+
+from .topology import explore
+
+# Performance thresholds only. Any uncertainty returns to the native analyzer.
+_DENSE = 128
+_BLOCK = 16
+_MAX_BOXES = 16000
+_ANALYTIC = (GeomAbs_Line, GeomAbs_Circle, GeomAbs_Ellipse, GeomAbs_Parabola, GeomAbs_Hyperbola)
+
+
+def _linear_spans(edge, curve):
+    """Read all the knots of a trimmed, non-rational degree-one pcurve."""
+    space = BRepAdaptor_Curve(edge)
+    if (space.GetType() != GeomAbs_BSplineCurve or not BRep_Tool.SameParameter_s(edge)
+            or not BRep_Tool.SameRange_s(edge)):
+        return None
+    for c in (curve, space):
+        if c.Degree() != 1 or c.IsPeriodic() or c.IsRational():
+            return None
+    a, b = curve.FirstParameter(), curve.LastParameter()
+    if (a, b) != (space.FirstParameter(), space.LastParameter()):
+        return None
+    spline = curve.BSpline().Copy()
+    if a < spline.FirstParameter() or b > spline.LastParameter() or a >= b:
+        return None
+    spline.Segment(a, b)
+    if (spline.FirstParameter(), spline.LastParameter()) != (a, b):
+        return None
+    points = np.array([point.Coord() for point in spline.Poles()])
+    if len(points) != spline.NbKnots() or not np.isfinite(points).all():
+        return None
+    return spline, points
+
+
+def _part(edge, low, high):
+    """Exact parameter restriction for the candidate test, preserving shared ends."""
+    curve = BRepAdaptor_Curve(edge)
+    spline = curve.BSpline().Copy()
+    spline.Segment(low, high)
+    if (spline.FirstParameter(), spline.LastParameter()) != (low, high):
+        raise ValueError('截线参数范围变化')
+    start = (TopExp.FirstVertex_s(edge) if low == curve.FirstParameter()
+             else BRepBuilderAPI_MakeVertex(spline.Value(low)).Vertex())
+    end = (TopExp.LastVertex_s(edge) if high == curve.LastParameter()
+           else BRepBuilderAPI_MakeVertex(spline.Value(high)).Vertex())
+    maker = BRepBuilderAPI_MakeEdge(spline, start, end, low, high)
+    if not maker.IsDone():
+        raise ValueError('截线分段失败')
+    return maker.Edge().Oriented(edge.Orientation())
+
+
+def _retained(points, offset, boxes, pad):
+    """Prove absence of contacts. Always retain ends and uncertain blocks."""
+    delta = np.diff(points, axis=0)
+    count = (len(delta) + _BLOCK - 1) // _BLOCK
+    keep = np.ones(count, dtype=bool)
+    left, bottom, right, top = boxes.T
+    for i in range(1, count - 1):
+        # A continuous piecewise-linear chain strictly increasing/decreasing
+        # on one axis cannot cross itself or either neighbour in this triple.
+        triple = delta[(i-1)*_BLOCK:(i+2)*_BLOCK]
+        if not ((triple > Precision.Confusion_s()).all(axis=0)
+                | (triple < -Precision.Confusion_s()).all(axis=0)).any():
+            continue
+        # Include non-neighbouring portions of this very edge in the search.
+        k = offset + i
+        x, y, r, t = boxes[k]
+        possible = ((left <= r + pad) & (bottom <= t + pad)
+                    & (right >= x - pad) & (top >= y - pad))
+        possible[k-1:k+2] = False
+        keep[i] = possible.any()
+    # Adjacent surviving spans form one native curve, including interior knots.
+    ends = np.flatnonzero(np.diff(np.r_[False, keep, False]))
+    for a, b in ends.reshape(-1, 2):
+        yield int(a) * _BLOCK, min(int(b) * _BLOCK, len(delta))
+
+
+def _candidates(edges, face):
+    boxes, active = [], {}
+    for i, edge in enumerate(edges):
+        curve = BRepAdaptor_Curve2d(edge, face)
+        kind = curve.GetType()
+        if kind == GeomAbs_BSplineCurve and curve.NbPoles() > _DENSE:
+            if curve.NbPoles() > _BLOCK * _MAX_BOXES:
+                return None
+            part = _linear_spans(edge, curve)
+            if part is None:
+                return None
+            spline, points = part
+            active[i] = (spline, points, len(boxes))
+            for start in range(0, len(points)-1, _BLOCK):
+                # Endpoints bound every point of every linear span exactly.
+                block = points[start:start + _BLOCK + 1]
+                boxes.append((*block.min(0), *block.max(0)))
+        elif kind in _ANALYTIC or kind == GeomAbs_BSplineCurve:
+            # OCCT uses analytic bounds or the spline's control hull.
+            box = Bnd_Box2d()
+            BndLib_Add2dCurve.Add_s(curve, curve.FirstParameter(), curve.LastParameter(),
+                                    Precision.Confusion_s(), box)
+            boxes.append(box.Get())
+        else:
+            return None
+        if len(boxes) > _MAX_BOXES:
+            return None
+    if not active:
+        return None
+    boxes = np.asfortranarray(boxes)
+    if not np.isfinite(boxes).all():
+        return None
+    pad = max(Precision.Confusion_s(), float(np.abs(boxes).max()) * 1e-13,
+              max(BRep_Tool.Tolerance_s(e) for e in edges))
+    builder, candidates = BRep_Builder(), TopoDS_Wire()
+    builder.MakeWire(candidates)
+    for i, edge in enumerate(edges):
+        if i not in active:
+            builder.Add(candidates, edge)
+            continue
+        spline, points, offset = active[i]
+        for first, last in _retained(points, offset, boxes, pad):
+            builder.Add(candidates, _part(edge, spline.Knot(first+1), spline.Knot(last+1)))
+    return candidates
+
+
+def _check_dense_face(face):
+    # OCCT 7.8: keep topology, vertex, closure and orientation checks on the
+    # unmodified face. Explicitly perform geometric edge/face checks below.
+    analyzer = BRepCheck_Analyzer(face, GeomControls=False)
+    if not analyzer.IsValid():
+        return False
+    for raw in explore(face, TopAbs_WIRE):
+        wire = TopoDS.Wire_s(raw)
+        edges = [TopoDS.Edge_s(e) for e in explore(wire, TopAbs_EDGE)]
+        for edge in edges:
+            check = BRepCheck_Edge(edge)
+            check.GeometricControls(True)
+            check.InContext(face)
+            if list(check.StatusOnShape(face)) != [BRepCheck_NoError]:
+                return False
+        # SelfIntersect examines the edge set. Do not use the candidate set
+        # for wire traversal, containment, face construction or display.
+        reduced = _candidates(edges, face)
+        tested = wire if reduced is None else reduced
+        if BRepCheck_Wire(tested).SelfIntersect(face, TopoDS_Edge(), TopoDS_Edge()) != BRepCheck_NoError:
+            return False
+    # Native inter-wire, nesting and orientation checks include every hole.
+    # Use the original face result: OCCT has already classified its wires.
+    return analyzer.Result(face).OrientationOfWires() == BRepCheck_NoError
+
+
+def valid_face(face):
+    """Fast proof for dense planar sections; native verdict on any uncertainty."""
+    try:
+        if BRepAdaptor_Surface(face).GetType() == GeomAbs_Plane:
+            for raw in explore(face, TopAbs_EDGE):
+                c = BRepAdaptor_Curve(TopoDS.Edge_s(raw))
+                if c.GetType() == GeomAbs_BSplineCurve and c.Degree() == 1 and c.NbPoles() > _DENSE:
+                    if _check_dense_face(face):
+                        return True
+                    break
+    except Exception:
+        # OCP maps the individual Standard_* failures to separate exception
+        # classes. A failed fast-path operation never counts as acceptance.
+        pass
+    return BRepCheck_Analyzer(face).IsValid()
