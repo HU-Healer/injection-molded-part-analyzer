@@ -55,3 +55,66 @@ def test_half_tube_is_not_a_tapered_boss():
     assert any(f.kind == 'boss' for f in recognize(*model(tube), screening=True))
     opened = BRepAlgoAPI_Cut(tube, box(-8,-8,-2,16,8,16)).Shape()
     assert not any(f.kind == 'boss' for f in recognize(*model(opened), screening=True))
+
+
+def short_bank(*, left=True, right=True, wall=False):
+    # Narrow landing beside an opening. Only the centre has material
+    # beneath both flank samples. The tips have a 0.7 mm width.
+    parts = [box(0, 0, 0, 20, 5.84, 2), web(7, 2.92, 1.6, 8)]
+    if left:
+        parts.append(web(7, .52, 1.6, 8))
+    if right:
+        parts.append(web(7, 5.32, 1.6, 8))
+    if wall:
+        parts.append(web(0, 5.32, 20, 8))
+    return fuse(*parts)
+
+
+@pytest.mark.parametrize('rotated', [False, True])
+def test_short_bank_recovers_both_edge_ribs(rotated):
+    shape = short_bank()
+    if rotated:
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+        from OCP.gp import gp_Ax1, gp_Dir, gp_Trsf
+        transform = gp_Trsf()
+        transform.SetRotation(gp_Ax1(gp_Pnt(), gp_Dir(1, 2, 3)), .7)
+        shape = BRepBuilderAPI_Transform(shape, transform, True).Shape()
+    found, geo = ribs(shape)
+    assert len(found) == 3
+    assert len({i for f in found for i in f.face_ids}) == 6
+    for item in found:
+        assert item.dimensions['height_mm'] == pytest.approx(8.)
+        assert item.dimensions['thickness_mm'] == pytest.approx(.7)
+        assert list(crest_patches(geo, set(item.face_ids)))
+
+
+@pytest.mark.parametrize('wall', [False, True])
+def test_unmatched_edge_and_parallel_shell_do_not_complete_a_bank(wall):
+    found, _ = ribs(short_bank(right=False, wall=wall))
+    assert len(found) == 1
+    assert found[0].dimensions['center'][1] == pytest.approx(2.92)
+
+
+def test_rounded_end_highlight_stays_between_the_side_faces():
+    from OCP.BRepFilletAPI import BRepFilletAPI_MakeFillet
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopoDS import TopoDS
+    from ima.cad.topology import bounds, explore
+
+    fin = web(7, 3, 1.6, 8)
+    blend = BRepFilletAPI_MakeFillet(fin)
+    for raw in explore(fin, TopAbs_EDGE):
+        x, _, z, xmax, _, _ = bounds(raw)
+        if abs(x-7) < 1.e-5 and abs(xmax-x) < 1.e-5 and abs(z-10) < 1.e-5:
+            blend.Add(.2, TopoDS.Edge_s(raw))
+            break
+    rounded = blend.Shape()
+    found, geo = ribs(fuse(box(0, 0, 0, 20, 8, 2), rounded))
+    item, = found
+    patches = list(crest_patches(geo, set(item.face_ids)))
+    assert len(patches) == 3  # tip, fillet and bounded end
+    for patch in patches:
+        x, y, z, xmax, ymax, zmax = bounds(patch)
+        assert x >= 7-1.e-5 and xmax <= 8.6+1.e-5
+        assert y >= 2.5-1.e-5 and ymax <= 3.5+1.e-5
+        assert z >= 2-1.e-5 and zmax <= 10+1.e-5

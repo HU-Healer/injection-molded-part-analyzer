@@ -137,6 +137,73 @@ def _support(rays, c, n, h, u, t, length, height):
     return np.median(samples, axis=0)
 
 
+def _edge_depth(rays, item, anchor, side):
+    """Require the inner gap to share the anchor's floor and backing face."""
+    _, _, _, c, n, h, u, t, length, height = item
+    _, _, _, origin, axis, _, _, width, _, depth = anchor
+    direction = gp_Dir(*(-h))
+
+    def hits(point):
+        rays.Perform(gp_Lin(gp_Pnt(*point), direction), -1.e-5, 2*height+5*t)
+        if not rays.IsDone():
+            return None
+        return [(rays.WParameter(k), rays.Face(k)) for k in range(1, min(rays.NbPnt(), 2)+1)]
+
+    outward = n if side*(n@axis) > 0 else -n
+    depths = []
+    for f in (0., -.23, .23):
+        p = c + u*(length*f)
+        # A failed probe or a single hit is not evidence of an opening.
+        if hits(p+outward*t) != []:
+            continue
+        middle, inner = hits(p), hits(p-outward*t)
+        neighbor = hits(origin + u*(length*f) + side*axis*width)
+        if any(not pair or len(pair) != 2 for pair in (middle, inner, neighbor)):
+            continue
+        floor = inner[0][0]
+        if (abs(middle[0][0]) > 1.e-6 or abs(floor-depth) > .08*depth
+                or min(middle[1][0], inner[1][0])-floor < .85*t
+                or not inner[0][1].IsSame(neighbor[0][1])
+                or not inner[1][1].IsSame(neighbor[1][1])
+                or not middle[1][1].IsSame(inner[1][1])):
+            continue
+        depths.append(floor)
+    return float(np.median(depths)) if len(depths) >= 2 else None
+
+
+def _opening_ends(geometry, rays, anchors, missing):
+    """Recover matched end fins only around a fully supported short web."""
+    for anchor in anchors:
+        _, _, _, origin, axis, up, along, width, span, depth = anchor
+        if span > 4*width or depth < 7*width:
+            continue
+        ends = {}
+        for item in missing:
+            i, j, _, c, n, h, u, t, length, height = item
+            delta = c-origin
+            gap = delta@axis
+            if (not 1.5*width < abs(gap) < 6*width or abs(delta@up) > .15*width
+                    or abs(delta@along) > .25*width or h@up < .9999 or abs(n@axis) < .999
+                    or abs(t-width) > .12*width or abs(length-span) > .15*span
+                    or abs(height-depth) > .12*depth):
+                continue
+            # A small top edge on a long partition must never paint its whole side.
+            if any(abs((np.asarray(BRep_Tool.Pnt_s(TopoDS.Vertex_s(v)).Coord())-c)@u)
+                   > length/2+t for k in (i,j) for v in explore(geometry.face(k), TopAbs_VERTEX)):
+                continue
+            side = 1 if gap > 0 else -1
+            measured = _edge_depth(rays, item, anchor, side)
+            if measured is None or _bridges_walls(rays, c, h, u, t, length, measured):
+                continue
+            if side in ends:
+                break  # ambiguous pattern
+            ends[side] = (abs(gap), (*item[:-1], measured))
+        else:
+            if len(ends) == 2 and abs(ends[1][0]-ends[-1][0]) < .3*width:
+                yield ends[-1][1]
+                yield ends[1][1]
+
+
 def _groups(strips):
     """Connect split sides and collinear spans separated by crossing webs."""
     groups = []
@@ -173,7 +240,7 @@ def drafted_webs(body, geometry, planes, known):
     # Prefer the dominant opening direction inferred from the crest faces.
     # This also rejects pairs sharing a chamfer instead of a free tip.
     weights = defaultdict(float)
-    short = []
+    short, missing = [], []
     rays = IntCurvesFace_ShapeIntersector()
     rays.Load(geometry.shape, 1.e-7)
     strips = []
@@ -186,6 +253,8 @@ def drafted_webs(body, geometry, planes, known):
             continue
         support = _support(rays, c, n, h, u, t, length, height)
         if support is None:
+            if length <= 4*t and height >= 7*t:
+                missing.append((i,j,cap,c,n,h,u,t,length,height))
             continue
         depth, base = support
         # Tall, long blades between compartments are ambiguous. Retain
@@ -200,6 +269,8 @@ def drafted_webs(body, geometry, planes, known):
         return
     direction = max(weights, key=weights.get)
     accepted = [item for item in strips if abs(item[5]@direction) > .999]
+    # Never seed another recovery from a partially supported candidate.
+    recovered = {item[2]: item for item in _opening_ends(geometry, rays, accepted, missing)}
     # Recover a short continuation only across a shared side of a verified web.
     for i,j,cap,c,n,h,u,t,length,height in short:
         if not any((i in part[:2] or j in part[:2]) and abs(n@part[4]) > .999
@@ -208,14 +279,18 @@ def drafted_webs(body, geometry, planes, known):
         support = _support(rays, c, n, h, u, t, length, height)
         if support is not None:
             accepted.append((i,j,cap,c,n,h,u,t,length,support[0]))
+    accepted.extend(recovered.values())
     for group in _groups(accepted):
         ids = sorted({idx for item in group for idx in item[:2]})
         _,_,_,c,n,h,u,t,length,depth = max(group, key=lambda x:x[8])
         limits = [float((s[3]-c)@u + sign*s[8]/2) for s in group for sign in (-1,1)]
         center = c + u*(max(limits)+min(limits))/2 - h*depth/2
+        evidence = ('开口边缘短筋，与中间筋共用基座，内侧多点支撑且外侧临空。'
+                    if any(s[2] in recovered for s in group)
+                    else '同一筋顶连接相对侧面，两侧有空间且根部加宽。')
         yield ('rib', ids, dict(thickness_mm=float(t), length_mm=max(limits)-min(limits),
                height_mm=float(depth), height_axis=h.tolist(), center=center.tolist()),
-               '同一筋顶连接相对侧面，两侧有空间且根部加宽。厚度取代表段顶宽，高度按基面采样估计，交叉段按同向合并。待复核。')
+               evidence + '厚度取代表段顶宽，高度按基面采样估计，交叉段按同向合并。待复核。')
 
 
 def _bridges_walls(rays, c, h, u, t, length, depth):
@@ -247,12 +322,95 @@ def partition(candidate, planes, solid):
                                  for sign in (-1, 1)))
 
 
+def _rounded_ends(geometry, i, j, cap, along, thickness):
+    """Follow the small tip fillet onto the end face, up to the shorter root.
+
+    A bank of fins can share a single comb-shaped end face. Use only its
+    bounded strip between the two side edges, never the entire shared face.
+    """
+    from OCP.GeomAbs import GeomAbs_Cylinder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeFace
+
+    cache = geometry._values_for(geometry.shape)
+    if 'web_neighbors' not in cache:
+        adjacent = defaultdict(set)
+        for index, face in enumerate(geometry.faces, 1):
+            for e in explore(face, TopAbs_EDGE):
+                adjacent[EdgeKey(e)].add(index)
+        cache['web_neighbors'] = adjacent
+    adjacent = cache['web_neighbors']
+
+    def neighbors(index):
+        return {idx: TopoDS.Edge_s(edge)
+                for edge in explore(geometry.face(index), TopAbs_EDGE)
+                for idx in adjacent[EdgeKey(edge)] if idx != index}
+
+    left, right = neighbors(i), neighbors(j)
+    shared = left.keys() & right.keys()
+    for corner in shared & neighbors(cap).keys():
+        fillet = geometry.face(corner)
+        curve = BRepAdaptor_Surface(fillet)
+        if curve.GetType() != GeomAbs_Cylinder or curve.Cylinder().Radius() > thickness:
+            continue
+        if len(explore(fillet, TopAbs_EDGE)) != 4:
+            continue
+        for end, edge in neighbors(corner).items():
+            if end not in shared or end == cap:
+                continue
+            wall = geometry.face(end)
+            if BRepAdaptor_Surface(wall).GetType() != GeomAbs_Plane or abs(_normal(wall)@along) < .99:
+                continue
+            tip = {EdgeKey(v) for v in explore(edge, TopAbs_VERTEX)}
+            sides = []
+            for line in (left[end], right[end]):
+                if BRepAdaptor_Curve(line).GetType() != GeomAbs_Line:
+                    break
+                vertices = sorted(explore(line, TopAbs_VERTEX), key=lambda v: EdgeKey(v) not in tip)
+                if len(vertices) != 2 or EdgeKey(vertices[0]) not in tip:
+                    break
+                sides.append([np.array(BRep_Tool.Pnt_s(TopoDS.Vertex_s(v)).Coord()) for v in vertices])
+            if len(sides) != 2:
+                continue
+            depth = _normal(geometry.face(cap))
+            lengths = [(a-b)@depth for a,b in sides]
+            if min(lengths) < thickness or max(lengths) > 1.25*min(lengths):
+                continue
+            (a, b), (d, c) = [(a, a+(b-a)*min(lengths)/length)
+                              for (a,b),length in zip(sides,lengths)]
+            if max(np.linalg.norm(d-a), np.linalg.norm(c-b)) > 2*thickness:
+                continue
+            poly = BRepBuilderAPI_MakePolygon()
+            for point in (a,b,c,d):
+                poly.Add(gp_Pnt(*point))
+            poly.Close()
+            trim = BRepBuilderAPI_MakeFace(poly.Wire(), True)
+            if trim.IsDone():
+                patches = _clip(wall, trim.Face())
+                if patches:
+                    yield fillet
+                    yield from patches
+
+
+def _clip(face, strip):
+    from OCP.TopTools import TopTools_ListOfShape
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from ima.cad.topology import faces
+
+    op = BRepAlgoAPI_Common()
+    args, tools = TopTools_ListOfShape(), TopTools_ListOfShape()
+    args.Append(face)
+    tools.Append(strip)
+    op.SetArguments(args)
+    op.SetTools(tools)
+    op.SetNonDestructive(True)
+    op.Build()
+    return faces(op.Shape()) if op.IsDone() else []
+
+
 def crest_patches(geometry, ids):
     """Intersect narrow display strips with the actual top, leaving pockets open."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon, BRepBuilderAPI_MakeFace
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
     from ima.features.recognizer import _planes
-    from ima.cad.topology import faces
 
     cache = geometry._values_for(geometry.shape)
     if 'web_tops' not in cache:
@@ -282,14 +440,7 @@ def crest_patches(geometry, ids):
             strip = BRepBuilderAPI_MakeFace(corners.Wire(), True)
             if not strip.IsDone():
                 continue
-            op = BRepAlgoAPI_Common()
-            from OCP.TopTools import TopTools_ListOfShape
-            args, tools = TopTools_ListOfShape(), TopTools_ListOfShape()
-            args.Append(geometry.face(cap))
-            tools.Append(strip.Face())
-            op.SetArguments(args)
-            op.SetTools(tools)
-            op.SetNonDestructive(True)
-            op.Build()
-            cache[key] = faces(op.Shape()) if op.IsDone() else []
+            cache[key] = _clip(geometry.face(cap), strip.Face())
+            if length <= 4*t:
+                cache[key].extend(_rounded_ends(geometry, i, j, cap, u, t))
         yield from cache[key]
