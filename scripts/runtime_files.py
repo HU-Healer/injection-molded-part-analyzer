@@ -24,9 +24,9 @@ def write_rules(package, site, output):
     for line in Path(__file__).with_name('legacy-0328.sha256').read_text('utf8').splitlines():
         digest, name = line.split('  ', 1)
         if not re.fullmatch(r'[a-f0-9]{64}', digest) or not re.fullmatch(
-                r'workbench\\_internal\\(?:(?:cadquery_ocp|vtk)\.libs\\[\w.-]+|PySide6\\opengl32sw)\.dll', name):
+                r'workbench\\_internal\\(?:(?:cadquery_ocp|vtk)\.libs\\[\w.-]+|PySide6\\opengl32sw|lib(?:crypto|ssl)-3-x64)\.dll', name):
             raise ValueError(name)
-        if not (package / name).exists():
+        if not (package / name.replace('\\', '/')).exists():
             rules.append(fr"""Type: files; Name: "{{app}}\{name}"; Check: OldLibrary('{name}', '{digest}')""")
     for dirname in ('vtkmodules', 'vtk.libs', 'cadquery_ocp.libs'):
         rules.append(fr'Type: dirifempty; Name: "{{app}}\workbench\_internal\{dirname}"; Check: IsExistingWorkbench')
