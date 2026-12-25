@@ -429,19 +429,80 @@ def _trimmed_ribs(body, geometry, planes, solid, known):
                 break
 
 
+def _tapered_posts(geometry):
+    """Read-only candidates: coaxial inner and outer walls overlapping in height."""
+    from OCP.GeomAbs import GeomAbs_Cone
+    walls = {}
+    for i, f in enumerate(geometry.faces, 1):
+        surf = BRepAdaptor_Surface(f, True)
+        kind = surf.GetType()
+        if kind not in (GeomAbs_Cone, GeomAbs_Cylinder):
+            continue
+        conical = kind == GeomAbs_Cone
+        part = surf.Cone() if conical else surf.Cylinder()
+        if conical and abs(part.SemiAngle()) > math.radians(8):
+            continue
+        direction = part.Axis().Direction().Coord()
+        origin = part.Location().Coord()
+        axis = _axis(direction)
+        center = _sub(origin, _point((axis, _dot(axis, origin))))
+        v = (surf.FirstVParameter(), surf.LastVParameter())
+        factor = math.cos(part.SemiAngle()) if conical else 1.
+        interval = sorted(_dot(origin, axis) + u*factor*_dot(axis, direction) for u in v)
+        if _width(interval) < 1.:
+            continue
+        radius = part.RefRadius() if conical else part.Radius()
+        slope = math.tan(part.SemiAngle())*_dot(axis, direction) if conical else 0.
+        walls[i] = (axis, center, interval, f.Orientation() == TopAbs_REVERSED,
+                    conical, radius-slope*_dot(axis, origin), slope)
+    seen = set()
+    posts = []
+    for i, (axis, center, span, bore, _, offset, slope) in walls.items():
+        if not bore or i in seen:
+            continue
+        group = []
+        for j, (other, origin, extent, inner, _, base, gradient) in walls.items():
+            if _dot(axis, other) < 1-TOL or _norm(_sub(origin, center)) > TOL:
+                continue
+            lo, hi = max(span[0], extent[0]), min(span[1], extent[1])
+            if hi-lo <= 1.:
+                continue
+            gaps = [base-offset+(gradient-slope)*z for z in (lo, hi)]
+            if (inner and max(map(abs, gaps)) < TOL) or (not inner and min(gaps) > TOL):
+                group.append(j)
+        if not any(not walls[j][3] for j in group) or not any(walls[j][4] for j in group):
+            continue
+        seen.update(group)
+        # A stepped bore may share an outer wall across several levels.
+        merged = set(group)
+        for other in posts.copy():
+            if other & merged:
+                posts.remove(other)
+                merged.update(other)
+        posts.append(merged)
+    for post in posts:
+        yield ('boss', sorted(post), {}, '同轴内外壁高度重叠，含拔模锥面。仅供定位，柱壁厚度和用途待复核。')
+
+
 def boss_candidates(geometry):
     return _bosses(_Solid(geometry.shape), geometry)
 
 
-def structure_candidates(body: Body, geometry: BodyGeometry, *, report=lambda text: None, include_bosses=True):
+def structure_candidates(body: Body, geometry: BodyGeometry, *, report=lambda text: None, include_bosses=True, screening=False):
     """Return stable, 1-based-face candidates for one solid without mutating input."""
     solids = explore(geometry.shape, TopAbs_SOLID)
-    if not body.valid or len(solids) != 1:
+    if len(solids) != 1:
         return []
+    if not body.valid:
+        from ima.cad.section_cap import has_closed_shells
+        if not screening or body.kind != 'solid' or not has_closed_shells(geometry.shape):
+            return []
     solid, planes = _Solid(solids[0]), _planes(geometry)
     rectangles = tuple(_rectangles(planes))
     report('识别 BOSS 柱')
     candidates = _bosses(solid, geometry) if include_bosses else []
+    if screening and include_bosses:
+        candidates.extend(_tapered_posts(geometry))
     report('检查加强筋和卡扣')
     candidates.extend(_ribs(body, solid, rectangles))
     candidates.extend(_snaps(solid, planes, rectangles))
@@ -451,8 +512,12 @@ def structure_candidates(body: Body, geometry: BodyGeometry, *, report=lambda te
     return candidates
 
 
-def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None) -> list[Feature]:
-    return build_features(body, structure_candidates(body, geometry, report=report))
+def recognize(body: Body, geometry: BodyGeometry, *, report=lambda text: None, screening=False) -> list[Feature]:
+    features = build_features(body, structure_candidates(body, geometry, report=report, screening=screening))
+    if not body.valid:
+        for feature in features:
+            feature.evidence = '实体校验告警，仅作几何候选。' + feature.evidence
+    return features
 
 
 def build_features(body, candidates):

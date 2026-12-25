@@ -803,6 +803,11 @@ class MainWindow(QMainWindow):
             self.review.show_result(document)
             self.statusBar().clearMessage()
             return
+        if isinstance(document, tuple) and document[0] == 'screen':
+            if self.current_body_id == document[1] and self.current_body.visible:
+                self.review.screen = document[2]
+                self.review.open_mode('review')
+            return
         if isinstance(document, tuple) and document[0] == 'review':
             self.current_body_id = document[1]
             self.set_document(document[2])

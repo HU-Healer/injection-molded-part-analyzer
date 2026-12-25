@@ -67,7 +67,8 @@ def _sample(face, axis, rays, length):
 
 
 def check_draft(body, geometry, direction, limit, cancel=lambda: False, progress=lambda _: None):
-    if not body.valid or body.kind != 'solid':
+    from ima.cad.section_cap import has_closed_shells
+    if body.kind != 'solid' or (not body.valid and not has_closed_shells(geometry.shape)):
         raise ValueError('请选择有效的封闭实体')
     if not .01 < limit < 90 or len(direction) != 3 or not 0 < hypot(*direction) < float('inf'):
         raise ValueError('请检查出模方向和目标角度')

@@ -13,7 +13,7 @@ from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeVertex
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cylinder, GeomAbs_Line, GeomAbs_Plane
+from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Line, GeomAbs_Plane
 from OCP.Precision import Precision
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
@@ -134,12 +134,15 @@ def _axis(document, pick, shape):
         axis, source = circle.Axis(), "所选圆/圆弧所在圆的法向中心数学轴"
     elif pick.kind == "face":
         surface = _face(document, pick, shape)
-        if surface.GetType() != GeomAbs_Cylinder:
-            raise ValueError("轴参考仅适用于真实 CAD 圆柱面或圆/圆弧边；其他曲面不适用")
-        cylinder = surface.Cylinder()
-        if not math.isfinite(cylinder.Radius()) or cylinder.Radius() <= 1e-10:
-            raise ValueError("所选 CAD 圆柱半径退化或不是有限数值")
-        axis, source = cylinder.Axis(), "所选圆柱面的真实 CAD 数学轴"
+        if surface.GetType() == GeomAbs_Cone:
+            axis, source = surface.Cone().Axis(), "所选圆锥面的真实 CAD 数学轴"
+        elif surface.GetType() == GeomAbs_Cylinder:
+            cylinder = surface.Cylinder()
+            if not math.isfinite(cylinder.Radius()) or cylinder.Radius() <= 1e-10:
+                raise ValueError("所选 CAD 圆柱半径退化或不是有限数值")
+            axis, source = cylinder.Axis(), "所选圆柱面的真实 CAD 数学轴"
+        else:
+            raise ValueError("轴参考仅适用于真实 CAD 圆柱面、圆锥面或圆/圆弧边")
     else:
         raise ValueError("轴参考需要选择圆柱面或圆/圆弧边")
     return (_xyz(axis.Location()), _unit(axis.Direction())), source
@@ -271,6 +274,18 @@ def measure_references(document, tool, picks, *, reference="finite") -> list[Mea
         definition = source + "（无限延伸；不自动认定为功能孔）与"
         if tool == "axis_axis":
             other, other_source = _axis(document, picks[1], shapes[1])
+            if all(p.kind == "face" for p in picks) and math.hypot(*_cross(axis[1], other[1])) == 0:
+                # Anchor near the clicks, not at the (possibly remote) cone apex.
+                points = [p.point for p in picks if p.point is not None]
+                origin = axis[0]
+                if points:
+                    mid = tuple(sum(coords) / len(points) for coords in zip(*points))
+                    origin = _point_line(mid, axis)[1]
+                path = _point_line(origin, other)
+                from ima.cad.measurements import _result
+                return [_result("孔中心距", math.dist(*path), "mm",
+                                source + "与" + other_source + "的垂直距离（平行轴）",
+                                picks, (path,))]
             path = _line_line(axis, other)
             definition += other_source + "（无限延伸）的最短距离"
         elif tool == "axis_point":

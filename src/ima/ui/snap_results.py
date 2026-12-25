@@ -132,7 +132,12 @@ class SnapResults(QWidget):
 
     def trial(self):
         i = self.choice.currentIndex()
-        SnapTrial(self, self.pairs[i].depth if i >= 0 else None).exec()
+        pair = self.pairs[i] if i >= 0 else None
+        dialog = SnapTrial(self, pair.depth if pair else None)
+        if pair:
+            dialog.load_pair(self.review.w, pair)
+        dialog.exec()
+        dialog.deleteLater()
 
     def populate(self, pairs):
         self.pairs = pairs

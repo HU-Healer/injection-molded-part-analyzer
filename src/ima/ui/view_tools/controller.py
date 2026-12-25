@@ -238,7 +238,10 @@ class ViewToolsController(QObject):
             self.notify('已复位爆炸，工程选面采用原装配坐标')
 
     def escape(self):
-        self.close_panel()
+        if self.viewport.scene.section.enabled:
+            self.exit_section()
+        else:
+            self.close_panel()
         self.window.end_pick()
 
     def clear_measurements(self):

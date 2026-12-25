@@ -61,6 +61,15 @@ def _bounds(geometry):
     return values['bounds']
 
 
+def _pick_limits(geometry):
+    values = geometry._values_for(geometry.shape)
+    if 'bounds' not in values and 'pick_envelope' in values:
+        # An upper bound is safe for ray reach only. Use the strict floor
+        # for trim validation, without inflating the acceptance tolerance.
+        return values['pick_envelope'], 1e-7
+    return _bounds(geometry), _tolerance(geometry)
+
+
 def _tolerance(geometry):
     box = _bounds(geometry)
     diagonal = math.dist(box[:3], box[3:])
@@ -141,7 +150,7 @@ def point_for_pick(document, pick):
 
 
 def _point_for_shape(geometry, shape, pick):
-    tolerance = _tolerance(geometry)
+    _, tolerance = _pick_limits(geometry)
     if pick.kind == "vertex":
         exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
         _xyz(exact.Coord(), '原生CAD顶点坐标')
@@ -208,9 +217,8 @@ def pick_from_ray(document, body_id, kind, index, origin, direction, *, accept_p
     # gp_Dir squares its input during normalization: finite large components
     # can overflow into a zero direction. Rescale before calling native code.
     ray = gp_Lin(start, gp_Dir(*(item / direction_scale for item in direction)))
-    box = _bounds(geometry)
+    box, tolerance = _pick_limits(geometry)
     reach = max(start.Distance(gp_Pnt(*box[:3])), start.Distance(gp_Pnt(*box[3:]))) + math.dist(box[:3], box[3:]) + 1.0
-    tolerance = _tolerance(geometry)
     if kind == "vertex":
         exact = BRep_Tool.Pnt_s(TopoDS.Vertex_s(shape))
     elif kind == "edge":

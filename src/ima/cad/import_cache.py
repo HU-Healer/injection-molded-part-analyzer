@@ -255,6 +255,14 @@ def load_display_cache(path, *, cancel=lambda: False, progress=None, preview=Fal
                 raise ValueError("预览缓存对象类型或标识错误")
             if len(body.bbox) != 6 or not all(math.isfinite(v) for v in body.bbox):
                 raise ValueError("预览范围无效")
+            # The first pick needs only a conservative ray reach, not an
+            # expensive optimal box. Keep it separate from exact properties.
+            from OCP.Bnd import Bnd_Box
+            from OCP.BRepBndLib import BRepBndLib
+            box = Bnd_Box()
+            BRepBndLib.Add_s(shape, box, False)
+            if not box.IsVoid() and not box.IsOpen():
+                geometry._values_for(shape)['pick_envelope'] = box.Get()
             geometries[body.id] = geometry
             continue
         phase_started = time.perf_counter()

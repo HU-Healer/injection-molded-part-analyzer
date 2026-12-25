@@ -1,6 +1,6 @@
 """Standalone sizing aid. Never writes inferred inputs to the engineering project."""
 from math import ceil, floor
-from PySide6.QtCore import Qt, QPoint
+from PySide6.QtCore import Qt, QPoint, QTimer
 from PySide6.QtGui import QPainter, QColor, QPen, QPolygon
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QProgressBar, QWidget, QGridLayout)
@@ -54,7 +54,14 @@ class SnapTrial(QDialog):
         note = QLabel('单件只能手动试算。测扣合量需导入已扣合的两个独立实体。' if depth is None else
                       f'当前扣合量 {depth:.4f} mm。请按装配路径和公差核对实际退让量。')
         note.setWordWrap(True)
+        self.note = note
+        self.body = None
         box.addWidget(note)
+        self.material = QPushButton()
+        self.material.setStyleSheet('text-align:left;background:#edf6ff;padding:8px;border-radius:6px')
+        self.material.clicked.connect(self.choose_material)
+        self.material.hide()
+        box.addWidget(self.material)
         grid = QGridLayout()
         grid.setHorizontalSpacing(18)
         box.addLayout(grid)
@@ -91,10 +98,80 @@ class SnapTrial(QDialog):
         bottom.addWidget(done)
         self.refresh()
 
+    def load_pair(self, window, pair):
+        from concurrent.futures import ThreadPoolExecutor
+        from ima.cad.snap_arm import estimate_arms
+        from ima.ui.snap_dimensions import detached_pair
+        self.window, self.pair = window, pair
+        self.inputs[2].setText(f'{pair.depth:.4f}' if pair.depth >= .001 else f'{pair.depth:.8g}')
+        self.note.setText('正在测量扣臂…  退让量暂取扣合量，可按装配公差修改。')
+        self.timer = QTimer(self, interval=40)
+        self.timer.timeout.connect(self.collect)
+        self.finished.connect(self.timer.stop)
+        v = window.viewport
+        try:
+            parts = detached_pair(window.document.geometries, pair)
+            if v.snap_workers is None:
+                v.snap_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix='snap-trial')
+            self.task = v.snap_workers.submit(estimate_arms, parts, [pair])
+            self.finished.connect(lambda *_: self.task.cancel())
+            self.timer.start()
+        except Exception:
+            self.apply_estimate(None)
+
+    def collect(self):
+        if self.task.done():
+            self.timer.stop()
+            self.apply_estimate(None if self.task.exception() else self.task.result()[0])
+
+    def apply_estimate(self, estimate):
+        key = estimate.body_id if estimate else self.pair.hook
+        self.body = next(b for b in self.window.document.project.bodies if b.id == key)
+        source = '未识别独立扣臂，请核对公扣材料并手动填写尺寸。'
+        if estimate:
+            for field, value in zip(self.inputs, (estimate.length, estimate.thickness)):
+                if value and not field.isModified():
+                    field.setText(f'{value:.4f}')
+            source = f'{estimate.side} · 双侧截面估测臂厚，臂长按挡面至根部突变处估算。'
+            if not estimate.length:
+                source = f'{estimate.side} · 已估测臂厚，根部不明确，请核对臂长。'
+        self.note.setText(source + '\n退让量暂取扣合量，请核对弯曲侧及公差，尺寸均可修改。')
+        self.load_material()
+
+    def load_material(self):
+        from ima.ui.panels.material_panel import label
+        data = self.body.settings.material
+        value = data.get('allowable_strain')
+        self.material.setText(f'材料与工况   ·   {self.body.name}   /   {label(data)}     选择材料 ›')
+        self.material.show()
+        if not self.inputs[3].isModified():
+            self.inputs[3].setText(f'{value*100:.8g}' if value and 0 < value < 1 else '')
+        self.inputs[3].setPlaceholderText('请选择含许用应变的牌号')
+        self.refresh()
+
+    def choose_material(self):
+        from ima.ui.panels.material_panel import MaterialLibrary
+        dialog = MaterialLibrary(self, self.body.settings.material)
+        if dialog.exec():
+            if self.body.settings.material != dialog.material:
+                self.body.settings.material = dialog.material
+                self.window.service.invalidate(self.body)
+                self.window.dirty = True
+                if self.window.current_body is self.body:
+                    self.window.material_panel.display_material(dialog.material)
+                    self.window.results_panel.set_body(self.body, self.window.document.geometries[self.body.id])
+                self.window.refresh_issues()
+            self.inputs[3].setModified(False)
+            self.load_material()
+        dialog.deleteLater()
+
     def refresh(self):
         self.bar.hide()
         self.result.setStyleSheet('background:#edf4ff;color:#164e87;padding:10px;border-radius:8px')
         text = [field.text().strip() for field in self.inputs]
+        if self.body and not text[3]:
+            self.result.setText('材料未提供许用应变。请选择有工况数据的牌号，或按材料资料填写。')
+            return
         if not all(text[1:]):
             self.result.setText('填入臂厚、退让量和许用应变，可反推悬臂长度。\n再填现有臂长，即可比较所需应变和材料限值。')
             return
