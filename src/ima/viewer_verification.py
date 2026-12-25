@@ -494,11 +494,18 @@ class _ViewerChecks:
         if self.panel.card.isVisible():
             right = self.panel.card.geometry().right()
             target_x = max(target_x, (right + viewport.width()) / 2)
-        target = (round(target_x * ratio), round(viewport.height() * .47 * ratio))
-        viewport.view.Pan(target[0] - x, y - target[1])
-        viewport.view.Redraw()
-        x, y = viewport.view.Convert(*displayed)
-        position = _logical(viewport, (x, y))
+        # Previous measurements can own floating labels at the preferred
+        # target. Keep the same CAD point and move the camera to expose it.
+        targets = [(target_x, viewport.height() * .47)]
+        targets.extend((viewport.width()*u, viewport.height()*v)
+                       for v in (.62, .36, .73, .24) for u in (.64, .78, .48, .35))
+        for tx, ty in targets:
+            viewport.view.Pan(round(tx*ratio) - x, y - round(ty*ratio))
+            viewport.view.Redraw()
+            x, y = viewport.view.Convert(*displayed)
+            position = _logical(viewport, (x, y))
+            if viewport.rect().contains(position) and viewport.childAt(position) is None:
+                break
         _require(viewport.rect().contains(position), 'Native CAD point projects outside the viewport')
         _require(viewport.childAt(position) is None, 'Native CAD point is obscured by a Qt tool surface')
         before = len(self.picks)

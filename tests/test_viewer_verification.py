@@ -191,8 +191,14 @@ raise SystemExit(code)
 '''
     completed = subprocess.run([sys.executable, '-c', script, str(tmp_path)], cwd=root, env=environment,
                                capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180)
+    receipt = tmp_path / 'viewer-verification.json'
+    if completed.returncode and receipt.is_file():
+        failed = json.loads(receipt.read_text(encoding='utf-8'))
+        detail = failed.get('coverage', {}).get('existing_viewer', {})
+        pytest.fail(f"Viewer failure at {failed.get('stage')} / {detail.get('failed_check')}: "
+                    f"{failed.get('error')}\n{completed.stdout}\n{completed.stderr}")
     assert completed.returncode == 0, completed.stdout + '\n' + completed.stderr
-    result = json.loads((tmp_path / 'viewer-verification.json').read_text(encoding='utf-8'))
+    result = json.loads(receipt.read_text(encoding='utf-8'))
     assert result['status'] == 'passed' and result['workers_released_before_exit'] is True
     assert result['version'] == __version__ and result['synthetic'] is True
     assert len(result['screenshots']) >= 4
