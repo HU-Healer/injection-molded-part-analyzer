@@ -1,41 +1,58 @@
 """Build selectable valid edges and non-selectable display caps separately."""
+from pathlib import Path
+from threading import Event
+
 from OCP.AIS import AIS_Shape
 from OCP.Quantity import Quantity_Color, Quantity_TOC_RGB
 from OCP.TopAbs import TopAbs_EDGE
 from ima.cad.section_measure import SectionPick, contours
-from ima.cad.section_cap import closed_cap
+from ima.cad.section_cap import has_closed_shells
+from ima.cad.section_process import compute
 from OCP.gp import gp_Trsf, gp_Vec
 from OCP.TopLoc import TopLoc_Location
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt
-from threading import Event
+from PySide6.QtCore import QStandardPaths, QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt
 
 
 class _Result(QObject):
     ready = Signal(object, object)
+    measured = Signal(object, object)
 
 
 class _Build(QRunnable):
-    def __init__(self, parts, plane, token, result, caps=()):
+    def __init__(self, parts, plane, token, result, caps=(), cache=None, source=None):
         super().__init__()
         self.parts, self.plane, self.token = parts, plane, token
         self.result = result
         self.caps = frozenset(caps)
+        self.cache = cache
+        self.source = source
 
     def run(self):
-        shapes = {}
-        for key, shape in self.parts.items():
-            if self.token.is_set():
-                break
-            try:
-                section = contours(shape, self.plane)
-                shapes[key] = (closed_cap(section, self.plane, self.token.is_set)
-                               if key in self.caps else section)
-            except Exception:
-                shapes[key] = None
+        try:
+            # Do not hold up selectable edges behind a warning body's checks.
+            measured = {k: v for k, v in self.parts.items() if k not in self.caps}
+            if measured and not self.token.is_set():
+                if self.cache is not None:
+                    edges = compute(measured, self.plane, (), self.token, self.cache, self.source)
+                else:
+                    edges = {}
+                    for key, shape in measured.items():
+                        if self.token.is_set():
+                            break
+                        edges[key] = contours(shape, self.plane)
+                self.result.measured.emit(self.token, edges)
+            shapes = {}
+            if self.caps and not self.token.is_set():
+                shapes = compute({k: self.parts[k] for k in self.caps},
+                                 self.plane, self.caps, self.token, self.cache, self.source)
+        except Exception:
+            shapes = None
         self.result.ready.emit(self.token, shapes)
 
 
 class SectionEdges(QObject):
+    status_changed = Signal(str)
+
     def __init__(self, viewport):
         super().__init__(viewport)
         self.viewport = viewport
@@ -46,6 +63,9 @@ class SectionEdges(QObject):
         self.actors = {}
         self.caps = {}
         self.preview_warning_caps = True
+        self._geometry = None
+        self._closed_shells = {}
+        self._last_exact = None
         self.key = None
         self.token = Event()
         self.timer = QTimer(self, singleShot=True, interval=90)
@@ -62,6 +82,9 @@ class SectionEdges(QObject):
         self.pool.waitForDone()
         self.actors.clear()
         self.caps.clear()
+        self._last_exact = None
+        self._closed_shells.clear()
+        self._geometry = None
         for result in self.results.values():
             result.deleteLater()
         self.results.clear()
@@ -70,25 +93,45 @@ class SectionEdges(QObject):
         self.preview_warning_caps = enabled
         self.sync()
 
+    def _preview(self, bodies):
+        v = self.viewport
+        if not hasattr(v.scene, 'set_live_caps'):
+            return
+        shown = []
+        for key in bodies:
+            if key not in self._closed_shells:
+                try:
+                    self._closed_shells[key] = has_closed_shells(v.document.geometries[key].shape)
+                except (RuntimeError, ValueError):
+                    self._closed_shells[key] = False
+            if self._closed_shells[key]:
+                shown.append(key)
+        v.scene.set_live_caps(shown)
+
     def sync(self):
         if self.closed:
             return
         v = self.viewport
         clip = v.scene.clip_plane
-        key = None
-        if (clip is not None and v.context and v.document and not v.scene.dragging_section
-                and not getattr(v, 'snap_detail', False)):
+        key, caps = None, ()
+        geometry = getattr(v.document, 'geometries', None)
+        if self._geometry is not geometry:
+            self._closed_shells.clear()
+            self._last_exact = None
+            self._geometry = geometry
+        if clip is not None and v.context and v.document and not getattr(v, 'snap_detail', False):
             bodies = [b for b in v.document.project.bodies if b.visible and b.kind == 'solid']
             measure = (getattr(v, 'smart_distance', False) and v.selection_mode == 'auto'
                        and not v.scene.explosion_percent)
             edges = tuple(b.id for b in bodies if measure and b.valid)
-            # Clip invalid solids normally. Only closed, verified planar regions
-            # get a separate temporary face, never a selectable section edge.
             caps = tuple((b.id, tuple(v.scene.offset(b.id))) for b in bodies
                          if self.preview_warning_caps and not b.valid)
-            if edges or caps:
+            if not v.scene.dragging_section and (edges or caps):
                 key = (id(v.document), clip.ToPlane().Coefficients(), edges, caps)
         if key == self.key:
+            if key is None:
+                self._preview(dict(caps))
+                self.status_changed.emit('拖动预览' if caps else '')
             return
         self.cancel()
         self.key = key
@@ -98,21 +141,42 @@ class SectionEdges(QObject):
                 v.context.Remove(actor, False)
         self.actors.clear()
         self.caps.clear()
+        self._preview(dict(caps))
         if key:
             self.token = Event()
-            self.timer.start()
-        if v.view:
+            if caps and self._last_exact and self._last_exact[0] == self._cap_key():
+                self._apply_caps(self._last_exact[1])
+            elif caps:
+                self.status_changed.emit('封口校验中')
+            if not caps:
+                self.status_changed.emit('')
+            if edges or (caps and not self.caps):
+                self.timer.start()
+        else:
+            self.status_changed.emit('拖动预览' if caps else '')
+        if v.view and not getattr(v, 'batching', False):
             v.view.Redraw()
+
+    def _cap_key(self):
+        return self.key[0], self.key[1], self.key[3]
 
     def _start(self):
         v = self.viewport
         if not self.key or self.key[0] != id(v.document) or not v.scene.clip_plane:
             return
         try:
-            offsets = dict(self.key[3])
+            offsets = dict(self.key[3]) if len(self.key) > 3 else {}
+            if self.caps:
+                offsets = {}
             parts = {}
+            source = None
+            if (getattr(v.document, 'preview_only', False) and v.document._runtime_manifest_path
+                    and v.document._runtime_manifest_sha256 and not v.scene.explosion_percent):
+                # The immutable import cache already contains independent B-reps.
+                # The child verifies manifest and body hashes before using them.
+                source = (str(v.document._runtime_manifest_path), v.document._runtime_manifest_sha256)
             for key in (*self.key[2], *offsets):
-                shape = v.document.geometries[key].detached().shape
+                shape = None if source else v.document.geometries[key].detached().shape
                 if key in offsets and any(offsets[key]):
                     transform = gp_Trsf()
                     transform.SetTranslation(gp_Vec(*offsets[key]))
@@ -120,13 +184,22 @@ class SectionEdges(QObject):
                 parts[key] = shape
             result = self.results[self.token] = _Result(self)
             result.ready.connect(self._display, Qt.QueuedConnection)
-            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result, offsets)
+            result.measured.connect(self._display_edges, Qt.QueuedConnection)
+            cache = None
+            if source or offsets or any(len(v.document.geometries[k].faces) > 32 for k in parts):
+                cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / 'import-jobs'
+                cache.mkdir(parents=True, exist_ok=True)
+            task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result, offsets, cache, source)
             self.pool.start(task)
         except Exception:
             result = self.results.pop(self.token, None)
             if result:
                 result.deleteLater()
+            self._preview(())
+            self.status_changed.emit('校验失败')
             v.measurement_hint.emit('未能准备截面，请调整剖切位置')
+            if v.view:
+                v.view.Redraw()
 
     @Slot(object, object)
     def _display(self, token, shapes):
@@ -136,16 +209,35 @@ class SectionEdges(QObject):
             result.deleteLater()
         if self.closed or not self.key or token is not self.token or token.is_set() or not v.context or id(v.document) != self.key[0]:
             return
-        offsets = dict(self.key[3])
+        if shapes is None:
+            self._preview(())
+            self.status_changed.emit('校验失败')
+            v.measurement_hint.emit('截面校验失败，请调整剖切位置')
+        elif shapes:
+            self._last_exact = (self._cap_key(), shapes)
+            self._apply_caps(shapes)
+        if v.view and not getattr(v, 'batching', False):
+            v.view.Redraw()
+
+    def _apply_caps(self, shapes):
+        from ima.ui.render_style import make_actor
+        v = self.viewport
+        self._preview(())
         for key, shape in shapes.items():
-            if key in offsets:
-                if shape is not None:
-                    from ima.ui.render_style import make_actor
-                    actor = make_actor(shape, (.95, .52, .14), 'surface', 'source')
-                    v.context.Display(actor, 1, -1, False)
-                    v.context.Deactivate(actor)
-                    self.caps[key] = actor
-                continue
+            if shape is not None:
+                actor = make_actor(shape, (.95, .52, .14), 'surface', 'source')
+                v.context.Display(actor, 1, -1, False)
+                v.context.Deactivate(actor)
+                self.caps[key] = actor
+        self.status_changed.emit('已校验' if self.caps else '无闭合截面')
+
+    @Slot(object, object)
+    def _display_edges(self, token, shapes):
+        v = self.viewport
+        if (self.closed or token is not self.token or token.is_set() or not v.context
+                or not self.key or id(v.document) != self.key[0]):
+            return
+        for key, shape in shapes.items():
             if shape is None:
                 v.measurement_hint.emit('未能生成截面边，请调整剖切位置')
                 continue
@@ -154,7 +246,8 @@ class SectionEdges(QObject):
             actor.SetWidth(1.8)
             v.context.Display(actor, 0, AIS_Shape.SelectionMode_s(TopAbs_EDGE), False)
             self.actors[actor] = key
-        v.view.Redraw()
+        if not getattr(v, 'batching', False):
+            v.view.Redraw()
 
     def detected(self):
         v = self.viewport

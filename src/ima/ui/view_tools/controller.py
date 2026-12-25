@@ -30,10 +30,14 @@ class ViewToolsController(QObject):
         panel.explode_reset.clicked.connect(lambda: self.explode_changed(0))
         panel.section_axis.currentIndexChanged.connect(self.section_axis_changed)
         panel.apply_normal.clicked.connect(lambda: self.configure_section(normal=tuple(spin.value() for spin in panel.normal_spins)))
+        panel.section_slider.sliderPressed.connect(lambda: self.viewport.scene.slider_drag(True))
+        panel.section_slider.sliderReleased.connect(lambda: self.viewport.scene.slider_drag(False))
         panel.section_slider.valueChanged.connect(lambda value: self.configure_section(fraction=value / 100))
         panel.reverse.toggled.connect(lambda value: self.configure_section(reversed=value))
         panel.show_plane.toggled.connect(lambda value: self.configure_section(show_plane=value))
         panel.show_gizmo.toggled.connect(lambda value: self.configure_section(show_gizmo=value))
+        self._cap_status = ''
+        self.viewport.section_edges.status_changed.connect(self._set_cap_status)
         panel.warning_caps.toggled.connect(self.viewport.section_edges.set_warning_caps)
         panel.section_reset.clicked.connect(lambda: panel.warning_caps.setChecked(True))
         panel.section_reset.clicked.connect(self.viewport.scene.reset_section)
@@ -318,17 +322,7 @@ class ViewToolsController(QObject):
         panel.explode_slider.setValue(round(scene.explosion_percent))
         panel.explode_value.setText(f'{scene.explosion_percent:.0f}% · ' + ('原装配位置' if not scene.explosion_percent else '仅改变显示'))
         panel.section_slider.setValue(round(scene.section.fraction * 100))
-        position = f'位置 {scene.section.fraction * 100:.1f}%'
-        warning = scene.section.enabled and self.viewport.document is not None and any(
-            b.visible and b.kind == 'solid' and not b.valid
-            for b in self.viewport.document.project.bodies)
-        was_visible = not panel.warning_caps.isHidden()
-        if warning != was_visible:
-            panel.warning_caps.setVisible(warning)
-            panel.reposition()
-        if warning:
-            position += '  ·  实体校验告警'
-        panel.section_position.setText(position)
+        self._update_section_position()
         panel.reverse.setChecked(scene.section.reversed)
         panel.show_plane.setChecked(scene.section.show_plane)
         panel.show_gizmo.setChecked(scene.section.show_gizmo)
@@ -339,3 +333,24 @@ class ViewToolsController(QObject):
         del blockers
         self.annotations.synchronize_clip()
         self.annotation_controls.update_positions()
+
+    def _set_cap_status(self, state):
+        if state != self._cap_status:
+            self._cap_status = state
+            self._update_section_position()
+
+    def _update_section_position(self):
+        panel, scene = self.overlay, self.viewport.scene
+        position = f'位置 {scene.section.fraction * 100:.1f}%'
+        warning = scene.section.enabled and self.viewport.document is not None and any(
+            b.visible and b.kind == 'solid' and not b.valid
+            for b in self.viewport.document.project.bodies)
+        was_visible = not panel.warning_caps.isHidden()
+        if warning != was_visible:
+            panel.warning_caps.setVisible(warning)
+            panel.reposition()
+        if warning:
+            position += '  ·  实体校验告警'
+            if self._cap_status:
+                position += '  ·  ' + self._cap_status
+        panel.section_position.setText(position)

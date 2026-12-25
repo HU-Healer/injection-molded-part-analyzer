@@ -10,10 +10,16 @@ from OCP.BRepClass import BRepClass_FaceClassifier
 from OCP.BRepTools import BRepTools
 from OCP.Precision import Precision
 from OCP.TopExp import TopExp
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_IN, TopAbs_OUT, TopAbs_VERTEX
+from OCP.TopAbs import TopAbs_SHELL, TopAbs_EDGE, TopAbs_IN, TopAbs_OUT, TopAbs_VERTEX
 from OCP.TopoDS import TopoDS, TopoDS_Compound
 
 from .topology import EdgeKey, bounds, explore
+
+
+def has_closed_shells(shape):
+    """Stencil parity needs a watertight boundary, even for display only."""
+    shells = explore(shape, TopAbs_SHELL)
+    return bool(shells) and all(s.Closed() and BRep_Tool.IsClosed_s(s) for s in shells)
 
 
 def _closed_parts(section, cancelled):
@@ -82,14 +88,30 @@ def _overlap(a, b, tol):
 
 def closed_cap(section, plane, cancelled=lambda: False):
     """Build even-depth regions and subtract only their direct children."""
-    tol = Precision.Confusion_s()
     rings, uncertain = _closed_parts(section, cancelled)
+    # Validate each completed planar face including all its wires in one
+    # pass. Invalid or ambiguous input needs the original per-wire checks
+    # to isolate good regions from broken ones.
+    if not uncertain and len(rings) > 1:
+        try:
+            result = _assemble(plane, rings, [], cancelled, combined=True)
+            if result is not None:
+                return result
+        except (RuntimeError, ValueError):
+            pass
+    return _assemble(plane, rings, uncertain, cancelled, combined=False)
+
+
+def _assemble(plane, rings, uncertain, cancelled, *, combined):
+    tol = Precision.Confusion_s()
     loops = []
     for wire in rings:
         if cancelled():
             return None
         maker = BRepBuilderAPI_MakeFace(plane, wire, True)
-        if not maker.IsDone() or not BRepCheck_Analyzer(maker.Face()).IsValid():
+        if not maker.IsDone() or (not combined and not BRepCheck_Analyzer(maker.Face()).IsValid()):
+            if combined:
+                return None
             uncertain.append(bounds(wire))
             continue
         face = maker.Face()
@@ -111,6 +133,13 @@ def closed_cap(section, plane, cancelled=lambda: False):
                 return None
         parents.append(containing)
 
+    if combined:
+        # Every wire must appear once, either as an outer or a direct
+        # hole. Crossing rings can give inconsistent containment chains.
+        for containers in parents:
+            if containers and not any(parents[j] == containers - {j} for j in containers):
+                return None
+
     builder = BRep_Builder()
     result = TopoDS_Compound()
     builder.MakeCompound(result)
@@ -128,8 +157,10 @@ def closed_cap(section, plane, cancelled=lambda: False):
         children = [face for j, (face, _) in enumerate(loops)
                     if parents[j] == parents[i] | {i}]
         # The copy constructor initializes a builder but does not mark it
-        # done until Add(). A hole-free outer is already a checked face.
+        # done until Add(). Check a standalone face here in combined mode.
         if not children:
+            if combined and not BRepCheck_Analyzer(outer).IsValid():
+                return None
             builder.Add(result, outer)
             continue
         maker = BRepBuilderAPI_MakeFace(outer)
