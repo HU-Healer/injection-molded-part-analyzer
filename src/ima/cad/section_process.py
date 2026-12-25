@@ -35,7 +35,7 @@ def _write(shape, path):
         raise ValueError('截面缓存写入失败')
 
 
-def run_worker(root, pid):
+def run_worker(root, pid, previous=None):
     request = json.loads((root / 'request.json').read_bytes())
     if request['pid'] != pid or pid != int((root / '.owner').read_text('ascii')):
         return 2
@@ -45,7 +45,9 @@ def run_worker(root, pid):
     if request['source']:
         from .import_cache import load_section_shapes
         path, digest = request['source']
-        cached = load_section_shapes(path, digest, request['ids'])
+        cached = load_section_shapes(path, digest, request['ids'], previous=previous)
+    elif previous is not None:
+        previous.clear()
     for i, cap in enumerate(request['caps']):
         key = request['ids'][i]
         shape = cached[key] if cached is not None else _read(root / f'in-{i}.bin')
@@ -66,9 +68,11 @@ def run_worker(root, pid):
 
 
 def serve(root, pid):
-    """Process one private subdirectory at a time; native roots never cross jobs."""
+    """Reuse only verified source solids within this serial worker."""
     if int((root / '.owner').read_text('ascii')) != pid:
         return 2
+    # contours() uses non-destructive mode. Offsets use Moved(), not Move().
+    previous = {}
     inbox = root / 'pending'
     while True:
         if not inbox.exists():
@@ -81,7 +85,7 @@ def serve(root, pid):
         job = root / name
         if job.is_symlink() or job.resolve().parent != root.resolve():
             return 2
-        if run_worker(job, pid):
+        if run_worker(job, pid, previous):
             return 2
         # Signal completion only after the worker has closed every handle.
         (job / 'done.tmp').touch()

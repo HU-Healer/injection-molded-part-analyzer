@@ -166,7 +166,7 @@ def _read_manifest(path, expected_digest):
     return data, manifest_digest
 
 
-def load_section_shapes(path, digest, ids):
+def load_section_shapes(path, digest, ids, *, previous=None):
     """Use the manifest pinned by a successful preview or full import.
 
     Sectioning needs native roots only, not an incomplete CadDocument. Bind
@@ -193,11 +193,19 @@ def load_section_shapes(path, digest, ids):
         source = path.parent / item["file"]
         if source.is_symlink() or hashlib.sha256(source.read_bytes()).hexdigest() != item["sha256"]:
             raise ValueError("剖切显示缓存校验失败")
+        # One worker-local generation only. Recheck the actual file even on hits.
+        slot = (path, digest, key)
+        if previous is not None and slot in previous:
+            result[key] = previous[slot]
+            continue
         shape = TopoDS_Shape()
         if (not BinTools.Read_s(shape, str(source)) or shape.IsNull() or shape.ShapeType() != TopAbs_SOLID
                 or body["kind"] != "solid" or len(faces(shape)) != body["face_count"]):
             raise ValueError("剖切缓存实体或面数不匹配")
         result[key] = shape
+    if previous is not None:
+        previous.clear()
+        previous.update({(path, digest, k): v for k, v in result.items()})
     return result
 
 

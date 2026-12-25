@@ -138,7 +138,16 @@ def test_requested_roots_only_and_worker_offsets(tmp_path, preview):
         load_section_shapes(source, '0'*64, ['p1'])
     with pytest.raises(ValueError):
         load_section_shapes(source, digest, ['missing'])
+    previous = {}
+    one = load_section_shapes(source, digest, ['p1'], previous=previous)
+    assert run_worker(tmp_path, os.getpid(), previous) == 0
+    assert bounds(_read(tmp_path / 'out-0.bin')) == pytest.approx(bounds(cap))
+    again = load_section_shapes(source, digest, ['p1'], previous=previous)
+    assert one['p1'] is again['p1']
+    assert bounds(again['p1']) == pytest.approx([20, 0, 0, 24, 5, 6], abs=1e-6)
     (source.parent / 'body-00001.bin').write_bytes(b'broken')
+    with pytest.raises(ValueError, match='校验失败'):
+        load_section_shapes(source, digest, ['p1'], previous=previous)
     with pytest.raises(ValueError, match='校验失败'):
         load_section_shapes(source, digest, ['p1'])
 

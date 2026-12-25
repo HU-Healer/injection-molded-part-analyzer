@@ -119,3 +119,53 @@ def test_spline_end_contacts_survive_filter():
     face = profile(points)
     assert not BRepCheck_Analyzer(face).IsValid()
     assert not val._check_dense_face(face)
+
+
+def nested_slopes(gap):
+    # Parallel lower edges of two loops have overlapping UV boxes.
+    def loop(left, right, offset, top):
+        xs = [left + (right-left) * i / 320 for i in range(321)]
+        points = [(x, x * .002 + offset) for x in xs]
+        maker = BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(spline(points)).Edge())
+        path = [points[-1], (right, top), (left, top), points[0]]
+        for a, b in zip(path, path[1:]):
+            maker.Add(BRepBuilderAPI_MakeEdge(gp_Pnt(*a, 0.), gp_Pnt(*b, 0.)).Edge())
+        return maker.Wire()
+    builder = BRepBuilderAPI_MakeFace(PLANE, loop(0, 10, 0., 10.), True)
+    builder.Add(TopoDS.Wire_s(loop(1, 9, gap, 8.).Reversed()))
+    return builder.Face()
+
+
+@pytest.mark.parametrize('gap', [.005, .000001, 0., -.005])
+def test_uv_frame_preserves_contacts_and_holes(gap):
+    face = nested_slopes(gap)
+    original = val.BRepAdaptor_Surface(face).Plane()
+    trial = val._validation_copy(face)
+    plane = val.BRepAdaptor_Surface(trial).Plane()
+    assert original.Distance(plane) < 1.e-12
+    assert original.Axis().Direction().IsEqual(plane.Axis().Direction(), 1.e-12)
+    if gap == .005:
+        assert original.XAxis().Direction().Angle(plane.XAxis().Direction()) > 1.e-4
+    assert area(trial) == pytest.approx(area(face), abs=1.e-9)
+    assert len(explore(trial, TopAbs_WIRE)) == 2
+    assert all(not r.IsCurveOnSurface() for e in explore(face, TopAbs_EDGE)
+               for r in e.TShape().Curves())
+    verdict = BRepCheck_Analyzer(face).IsValid()
+    assert val.valid_face(face) == verdict
+    if not verdict:
+        assert not val._check_dense_face(face)
+
+
+def test_explicit_projections_are_not_replaced():
+    face = profile()
+    edge = TopoDS.Edge_s(explore(face, TopAbs_EDGE)[0])
+    val.BRepLib.BuildPCurveForEdgeOnPlane_s(edge, face)
+    assert val._validation_copy(face) is face
+
+
+def test_batched_bounds_include_shared_block_endpoints_and_tail():
+    import numpy as np
+    points = np.column_stack((np.arange(88), np.zeros(88)))
+    boxes = np.array([(i, 0, min(i+16, 87), 0) for i in range(0, 87, 16)]
+                     + [(32, .1, 32, .1), (68, .2, 69, .2)])
+    assert list(val._retained(points, 0, boxes, .1)) == [(0, 48), (80, 87)]
