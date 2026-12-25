@@ -12,7 +12,8 @@ import time
 
 from OCP.BinTools import BinTools
 from OCP.TopoDS import TopoDS_Shape
-from OCP.gp import gp_Pln, gp_Dir, gp_Pnt, gp_Ax3
+from OCP.gp import gp_Pln, gp_Dir, gp_Pnt, gp_Ax3, gp_Trsf, gp_Vec
+from OCP.TopLoc import TopLoc_Location
 
 from ima.storage.cache_policy import mark_job
 from .bounds_process import _OwnedProcess
@@ -38,14 +39,19 @@ def run_worker(root, pid):
         return 2
     origin, normal, xdir = request['plane']
     plane = gp_Pln(gp_Ax3(gp_Pnt(*origin), gp_Dir(*normal), gp_Dir(*xdir)))
-    doc = None
+    cached = None
     if request['source']:
-        from .import_cache import load_display_cache
+        from .import_cache import load_section_shapes
         path, digest = request['source']
-        doc = load_display_cache(path, preview=True, expected_digest=digest)
+        cached = load_section_shapes(path, digest, request['ids'])
     for i, cap in enumerate(request['caps']):
-        shape = (doc.geometries[request['ids'][i]].shape if doc is not None
-                 else _read(root / f'in-{i}.bin'))
+        key = request['ids'][i]
+        shape = cached[key] if cached is not None else _read(root / f'in-{i}.bin')
+        offset = request['offsets'][i]
+        if any(offset):
+            transform = gp_Trsf()
+            transform.SetTranslation(gp_Vec(*offset))
+            shape = shape.Moved(TopLoc_Location(transform))
         section = contours(shape, plane)
         result = closed_cap(section, plane) if cap else section
         if result is not None:
@@ -57,7 +63,7 @@ def run_worker(root, pid):
     return 0
 
 
-def compute(parts, plane, caps, stop, cache_dir, source=None):
+def compute(parts, plane, caps, stop, cache_dir, source=None, *, offsets=None):
     """Only detached shapes enter this function. Never wait on the UI thread."""
     with tempfile.TemporaryDirectory(prefix='compute-section-', dir=cache_dir,
                                      ignore_cleanup_errors=True) as folder:
@@ -71,7 +77,9 @@ def compute(parts, plane, caps, stop, cache_dir, source=None):
         if stop.is_set():
             return {}
         axes = plane.Position()
+        offsets = offsets or {}
         data = dict(pid=os.getpid(), source=source, ids=list(parts),
+                    offsets=[offsets.get(key, (0., 0., 0.)) for key in parts],
                     plane=[axes.Location().Coord(), axes.Direction().Coord(), axes.XDirection().Coord()],
                     caps=[key in caps for key in parts])
         (root / 'request.json').write_text(json.dumps(data, allow_nan=False), encoding='ascii')

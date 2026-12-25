@@ -105,6 +105,8 @@ def closed_cap(section, plane, cancelled=lambda: False):
 def _assemble(plane, rings, uncertain, cancelled, *, combined):
     tol = Precision.Confusion_s()
     loops = []
+    corners = {}
+    suspect = set()
     for wire in rings:
         if cancelled():
             return None
@@ -115,8 +117,16 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
             uncertain.append(bounds(wire))
             continue
         face = maker.Face()
-        vertex = TopoDS.Vertex_s(explore(wire, TopAbs_VERTEX)[0])
-        loops.append((face, BRep_Tool.Pnt_s(vertex)))
+        vertices = explore(wire, TopAbs_VERTEX)
+        # Different vertices can coincide away from either classification point.
+        for vertex in vertices:
+            point = BRep_Tool.Pnt_s(TopoDS.Vertex_s(vertex))
+            other = corners.setdefault(point.Coord(), len(loops))
+            if other != len(loops):
+                if combined:
+                    return None
+                suspect.update((other, len(loops)))
+        loops.append((face, BRep_Tool.Pnt_s(TopoDS.Vertex_s(vertices[0]))))
 
     parents = []
     for i, (_, point) in enumerate(loops):
@@ -130,26 +140,26 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
             if state == TopAbs_IN:
                 containing.add(j)
             elif state != TopAbs_OUT:
-                return None
+                if combined:
+                    return None
+                suspect.update((i, j))
         parents.append(containing)
 
-    if combined:
-        # Every wire must appear once, either as an outer or a direct
-        # hole. Crossing rings can give inconsistent containment chains.
-        for containers in parents:
-            if containers and not any(parents[j] == containers - {j} for j in containers):
+    # Direct parents must form one strict chain, even on the isolation path.
+    for i, containers in enumerate(parents):
+        if containers and sum(parents[j] == containers - {j} for j in containers) != 1:
+            if combined:
                 return None
+            suspect.add(i)
+            suspect.update(containers)
+    uncertain.extend(bounds(loops[i][0]) for i in suspect)
 
-    builder = BRep_Builder()
-    result = TopoDS_Compound()
-    builder.MakeCompound(result)
+    accepted = []
     for i, (outer, _) in enumerate(loops):
-        if len(parents[i]) % 2:
+        if i in suspect or len(parents[i]) % 2:
             continue
         if cancelled():
             return None
-        # An open contour may be a broken bore. Leave its whole enclosing
-        # region unfilled, but keep unambiguous regions elsewhere on the cut.
         if uncertain:
             extent = bounds(outer)
             if any(_overlap(extent, box, tol) for box in uncertain):
@@ -161,13 +171,28 @@ def _assemble(plane, rings, uncertain, cancelled, *, combined):
         if not children:
             if combined and not valid_face(outer):
                 return None
-            builder.Add(result, outer)
+            accepted.append(outer)
             continue
         maker = BRepBuilderAPI_MakeFace(outer)
         for inner in children:
             hole = BRepTools.OuterWire_s(inner).Reversed()
             maker.Add(TopoDS.Wire_s(hole))
         if not maker.IsDone() or not valid_face(maker.Face()):
-            return None
-        builder.Add(result, maker.Face())
+            if combined:
+                return None
+            uncertain.append(bounds(outer))
+            continue
+        accepted.append(maker.Face())
+
+    # A bad region may be discovered after an overlapping island. Filter
+    # only when all uncertain boxes are known, independent of wire order.
+    builder = BRep_Builder()
+    result = TopoDS_Compound()
+    builder.MakeCompound(result)
+    for face in accepted:
+        if uncertain:
+            extent = bounds(face)
+            if any(_overlap(extent, box, tol) for box in uncertain):
+                continue
+        builder.Add(result, face)
     return result if result.NbChildren() else None

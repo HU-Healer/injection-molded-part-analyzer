@@ -14,7 +14,7 @@ from OCP.BRepCheck import (BRepCheck_Analyzer, BRepCheck_Edge,
 from OCP.GeomAbs import (GeomAbs_BSplineCurve, GeomAbs_Circle, GeomAbs_Ellipse,
                          GeomAbs_Hyperbola, GeomAbs_Line, GeomAbs_Parabola, GeomAbs_Plane)
 from OCP.Precision import Precision
-from OCP.TopAbs import TopAbs_EDGE, TopAbs_WIRE
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_VERTEX, TopAbs_WIRE
 from OCP.TopExp import TopExp
 from OCP.TopoDS import TopoDS, TopoDS_Edge, TopoDS_Wire
 
@@ -126,8 +126,11 @@ def _candidates(edges, face):
     boxes = np.asfortranarray(boxes)
     if not np.isfinite(boxes).all():
         return None
+    # Sewn vertices can have much larger tolerances than their incident edges.
+    vertex_tol = max(BRep_Tool.Tolerance_s(TopoDS.Vertex_s(v))
+                     for edge in edges for v in explore(edge, TopAbs_VERTEX))
     pad = max(Precision.Confusion_s(), float(np.abs(boxes).max()) * 1e-13,
-              max(BRep_Tool.Tolerance_s(e) for e in edges))
+              max(BRep_Tool.Tolerance_s(e) for e in edges) + vertex_tol, 2 * vertex_tol)
     builder, candidates = BRep_Builder(), TopoDS_Wire()
     builder.MakeWire(candidates)
     for i, edge in enumerate(edges):
@@ -152,6 +155,9 @@ def _check_dense_face(face):
         for edge in edges:
             check = BRepCheck_Edge(edge)
             check.GeometricControls(True)
+            check.Minimum()
+            if list(check.Status()) != [BRepCheck_NoError]:
+                return False
             check.InContext(face)
             if list(check.StatusOnShape(face)) != [BRepCheck_NoError]:
                 return False
@@ -163,7 +169,9 @@ def _check_dense_face(face):
             return False
     # Native inter-wire, nesting and orientation checks include every hole.
     # Use the original face result: OCCT has already classified its wires.
-    return analyzer.Result(face).OrientationOfWires() == BRepCheck_NoError
+    check = analyzer.Result(face)
+    return (check.IntersectWires() == BRepCheck_NoError
+            and check.OrientationOfWires() == BRepCheck_NoError)
 
 
 def valid_face(face):

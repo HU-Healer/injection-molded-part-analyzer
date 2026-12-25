@@ -30,8 +30,9 @@ class ViewToolsController(QObject):
         panel.explode_reset.clicked.connect(lambda: self.explode_changed(0))
         panel.section_axis.currentIndexChanged.connect(self.section_axis_changed)
         panel.apply_normal.clicked.connect(lambda: self.configure_section(normal=tuple(spin.value() for spin in panel.normal_spins)))
-        panel.section_slider.sliderPressed.connect(lambda: self.viewport.scene.slider_drag(True))
-        panel.section_slider.sliderReleased.connect(lambda: self.viewport.scene.slider_drag(False))
+        for slider in (panel.section_slider, panel.explode_slider):
+            slider.sliderPressed.connect(lambda: self.viewport.scene.slider_drag(True))
+            slider.sliderReleased.connect(lambda: self.viewport.scene.slider_drag(False))
         panel.section_slider.valueChanged.connect(lambda value: self.configure_section(fraction=value / 100))
         panel.reverse.toggled.connect(lambda value: self.configure_section(reversed=value))
         panel.show_plane.toggled.connect(lambda value: self.configure_section(show_plane=value))

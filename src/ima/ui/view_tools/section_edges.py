@@ -1,5 +1,6 @@
 """Build selectable valid edges and non-selectable display caps separately."""
 from pathlib import Path
+import tempfile
 from threading import Event
 
 from OCP.AIS import AIS_Shape
@@ -8,8 +9,7 @@ from OCP.TopAbs import TopAbs_EDGE
 from ima.cad.section_measure import SectionPick, contours
 from ima.cad.section_cap import has_closed_shells
 from ima.cad.section_process import compute
-from OCP.gp import gp_Trsf, gp_Vec
-from OCP.TopLoc import TopLoc_Location
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
 from PySide6.QtCore import QStandardPaths, QObject, QRunnable, QThreadPool, QTimer, Signal, Slot, Qt
 
 
@@ -23,7 +23,7 @@ class _Build(QRunnable):
         super().__init__()
         self.parts, self.plane, self.token = parts, plane, token
         self.result = result
-        self.caps = frozenset(caps)
+        self.caps = dict(caps)
         self.cache = cache
         self.source = source
 
@@ -44,7 +44,8 @@ class _Build(QRunnable):
             shapes = {}
             if self.caps and not self.token.is_set():
                 shapes = compute({k: self.parts[k] for k in self.caps},
-                                 self.plane, self.caps, self.token, self.cache, self.source)
+                                 self.plane, self.caps, self.token, self.cache, self.source,
+                                 offsets=self.caps)
         except Exception:
             shapes = None
         self.result.ready.emit(self.token, shapes)
@@ -63,6 +64,7 @@ class SectionEdges(QObject):
         self.actors = {}
         self.caps = {}
         self.preview_warning_caps = True
+        self.cache_root = None
         self._geometry = None
         self._closed_shells = {}
         self._last_exact = None
@@ -144,13 +146,14 @@ class SectionEdges(QObject):
         self._preview(dict(caps))
         if key:
             self.token = Event()
-            if caps and self._last_exact and self._last_exact[0] == self._cap_key():
+            caps_cached = self._caps_cached()
+            if caps_cached:
                 self._apply_caps(self._last_exact[1])
             elif caps:
                 self.status_changed.emit('封口校验中')
             if not caps:
                 self.status_changed.emit('')
-            if edges or (caps and not self.caps):
+            if edges or (caps and not caps_cached):
                 self.timer.start()
         else:
             self.status_changed.emit('拖动预览' if caps else '')
@@ -160,34 +163,44 @@ class SectionEdges(QObject):
     def _cap_key(self):
         return self.key[0], self.key[1], self.key[3]
 
+    def _caps_cached(self):
+        # A verified empty cut is a result, even though it has no AIS actor.
+        return bool(self.key and len(self.key) > 3 and self.key[3] and self._last_exact
+                    and self._last_exact[0] == self._cap_key())
+
+    def _job_directory(self):
+        if self.cache_root is not None:
+            return Path(self.cache_root)
+        root = QStandardPaths.writableLocation(QStandardPaths.CacheLocation)
+        if not root:
+            root = Path(tempfile.gettempdir()) / 'Healer-InjectionPartAnalyzer'
+        return Path(root) / 'import-jobs'
+
     def _start(self):
         v = self.viewport
         if not self.key or self.key[0] != id(v.document) or not v.scene.clip_plane:
             return
         try:
             offsets = dict(self.key[3]) if len(self.key) > 3 else {}
-            if self.caps:
+            if self._caps_cached():
                 offsets = {}
             parts = {}
             source = None
-            if (getattr(v.document, 'preview_only', False) and v.document._runtime_manifest_path
-                    and v.document._runtime_manifest_sha256 and not v.scene.explosion_percent):
-                # The immutable import cache already contains independent B-reps.
-                # The child verifies manifest and body hashes before using them.
-                source = (str(v.document._runtime_manifest_path), v.document._runtime_manifest_sha256)
+            manifest = getattr(v.document, '_runtime_manifest_path', None)
+            digest = getattr(v.document, '_runtime_manifest_sha256', None)
+            if manifest and digest and Path(manifest).is_file():
+                source = (str(manifest), digest)
             for key in (*self.key[2], *offsets):
-                shape = None if source else v.document.geometries[key].detached().shape
-                if key in offsets and any(offsets[key]):
-                    transform = gp_Trsf()
-                    transform.SetTranslation(gp_Vec(*offsets[key]))
-                    shape = shape.Moved(TopLoc_Location(transform))
-                parts[key] = shape
+                # Detach the topology and curves only. The worker never needs
+                # the renderer's triangulation or its face-ID lookup table.
+                parts[key] = (None if source else
+                              BRepBuilderAPI_Copy(v.document.geometries[key].shape, True, False).Shape())
             result = self.results[self.token] = _Result(self)
             result.ready.connect(self._display, Qt.QueuedConnection)
             result.measured.connect(self._display_edges, Qt.QueuedConnection)
             cache = None
             if source or offsets or any(len(v.document.geometries[k].faces) > 32 for k in parts):
-                cache = Path(QStandardPaths.writableLocation(QStandardPaths.CacheLocation)) / 'import-jobs'
+                cache = self._job_directory()
                 cache.mkdir(parents=True, exist_ok=True)
             task = _Build(parts, v.scene.clip_plane.ToPlane(), self.token, result, offsets, cache, source)
             self.pool.start(task)
