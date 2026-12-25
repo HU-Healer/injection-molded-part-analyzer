@@ -2,8 +2,8 @@
 
 Source B-reps, face identities and project settings never enter a transform.
 All coordinates accepted by the clipping plane are displayed world coordinates.
-Only valid solids use native stencil caps. Failed solids may have a separate
-closed section preview. Surfaces and overlays use a plain clip.
+Closed shells can use a temporary stencil while exact sections are checked.
+Only valid solids keep a permanent stencil. Surfaces and overlays use a plain clip.
 """
 from __future__ import annotations
 
@@ -89,6 +89,8 @@ class SceneTools(QObject):
         self._clip = None
         self._solid_clip = None
         self._clipped = {}
+        self._live_caps = frozenset()
+        self._slider_drag = False
         self._offsets = {}
         self._directions = {}
         self._amplitude = 0.0
@@ -118,8 +120,7 @@ class SceneTools(QObject):
         if self.section.enabled and self._plane_origin is None:
             self._position_from_fraction()
         self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
 
     def _bodies(self):
         doc = self.viewport.document
@@ -171,8 +172,7 @@ class SceneTools(QObject):
         if self.section.enabled:
             self._position_from_fraction()
             self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
 
     def _apply_explosion(self):
         context = self.viewport.context
@@ -194,7 +194,24 @@ class SceneTools(QObject):
 
     @property
     def dragging_section(self):
-        return self._dragging
+        return self._dragging or self._slider_drag
+
+    def slider_drag(self, active):
+        self._slider_drag = active
+        if self.section.enabled:
+            self._notify_section()
+
+    def _notify_section(self):
+        # Synchronize overlays, remove stale geometry and update capping
+        # before presenting a single coherent frame.
+        v = self.viewport
+        batching = getattr(v, 'batching', False)
+        v.batching = True
+        try:
+            self.changed.emit()
+        finally:
+            v.batching = batching
+        self._redraw()
 
     @property
     def clip_plane(self):
@@ -249,8 +266,7 @@ class SceneTools(QObject):
         if self._plane_origin is None or "normal" in kwargs or "fraction" in kwargs:
             self._position_from_fraction()
         self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
 
     def disable_section(self):
         self.configure_section(enabled=False)
@@ -260,8 +276,7 @@ class SceneTools(QObject):
         self.section = SectionState(enabled=enabled)
         self._position_from_fraction()
         self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
 
     def snapshot(self):
         return {"version": 1, "explosion_percent": self.explosion_percent,
@@ -282,8 +297,7 @@ class SceneTools(QObject):
         if origin is None:
             self._position_from_fraction()
         self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
 
     def visible_point(self, point):
         point = _vector(point, "显示坐标")
@@ -296,6 +310,24 @@ class SceneTools(QObject):
     def _set_clip_equations(self, plane):
         self._clip.SetEquation(plane)
         self._solid_clip.SetEquation(plane)
+
+    def set_live_caps(self, ids):
+        ids = frozenset(ids)
+        if self._live_caps != ids:
+            self._live_caps = ids
+            if self._clip is not None:
+                self._route_planes()
+
+    def _route_planes(self):
+        solids = {body.id for body in self._bodies() if body.kind == 'solid' and (body.valid or body.id in self._live_caps)}
+        for body_id, actor in self.viewport.actors.items():
+            clip = self._solid_clip if body_id in solids else self._clip
+            previous = self._clipped.get(actor)
+            if previous is not clip:
+                if previous is not None:
+                    actor.RemoveClipPlane(previous)
+                actor.AddClipPlane(clip)
+                self._clipped[actor] = clip
 
     def _sync_section(self):
         context = self.viewport.context
@@ -312,15 +344,7 @@ class SceneTools(QObject):
             self._solid_clip.SetCapping(True)
         else:
             self._set_clip_equations(plane)
-        solids = {body.id for body in self._bodies() if body.kind == 'solid' and body.valid}
-        for body_id, actor in self.viewport.actors.items():
-            clip = self._solid_clip if body_id in solids else self._clip
-            previous = self._clipped.get(actor)
-            if previous is not clip:
-                if previous is not None:
-                    actor.RemoveClipPlane(previous)
-                actor.AddClipPlane(clip)
-                self._clipped[actor] = clip
+        self._route_planes()
         if self.display_bbox() is None:
             self._remove_section_helpers()
             return
@@ -378,6 +402,8 @@ class SceneTools(QObject):
         self.plane_actor = None
 
     def _remove_section_display(self):
+        self._live_caps = frozenset()
+        self._slider_drag = False
         self._remove_section_helpers()
         for actor, clip in self._clipped.items():
             actor.RemoveClipPlane(clip)
@@ -423,8 +449,7 @@ class SceneTools(QObject):
         self.section = replace(self.section, normal=normal, fraction=fraction)
         sign = -1 if self.section.reversed else 1
         self._set_clip_equations(gp_Pln(gp_Pnt(*self._plane_origin), gp_Dir(*(sign * v for v in normal))))
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
         return True
 
     def handle_release(self, x, y):
@@ -435,8 +460,7 @@ class SceneTools(QObject):
         self.manipulator.DeactivateCurrentMode()
         self._dragging = False
         self._sync_section()
-        self._redraw()
-        self.changed.emit()
+        self._notify_section()
         return True
 
     def _detect_manipulator(self, x, y):
