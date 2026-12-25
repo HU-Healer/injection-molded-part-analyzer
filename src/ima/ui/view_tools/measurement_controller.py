@@ -174,13 +174,20 @@ class MeasurementToolController(QObject):
         self.owner.active_tool = 'measure'
         self.panel.show_tool('measure')
         self.update_mode()
+        # Prepare the independent solver while the user picks geometry.
+        if (tool == 'smart_distance' and self._use_background_solver()
+                and self.compute.process is None and self.compute.manifest):
+            try:
+                self.compute.start(self.compute.manifest)
+            except (OSError, RuntimeError):
+                self.owner.notify('测量准备未完成，选取后将重试')
 
     def update_mode(self):
         active = bool(self.workflow.tool) and not self.owner.busy
         self.viewport.smart_distance = active and self.workflow.tool == 'smart_distance'
         self.clear_current.setEnabled(active)
         self.viewport.tool_selection = active
-        self.viewport.selection_enabled = not self.owner.busy and not self.computing
+        self.viewport.selection_enabled = not self.owner.busy and (not self.computing or bool(self.workflow.preview))
         self.panel.selection_kind_combo.setEnabled(not self.computing)
         self.panel.reference_combo.setEnabled(not self.computing and self.panel.reference_combo.count() > 1)
         self.panel.measure_button.setEnabled(not self.computing)
@@ -201,7 +208,7 @@ class MeasurementToolController(QObject):
             self.retry()
 
     def on_pick(self, pick):
-        if self.computing:
+        if self.computing and not self.workflow.preview:
             return
         try:
             if self.workflow.preview and self.workflow.tool == 'smart_distance':
@@ -210,6 +217,12 @@ class MeasurementToolController(QObject):
             ready = self.workflow.add(pick, compute=not deferred)
             self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             if ready and deferred:
+                if self.workflow.tool == 'smart_distance':
+                    from ima.cad.measurement_choices import immediate_distances
+                    quick = immediate_distances(self.owner.document, self.workflow.pending)
+                    if quick:
+                        self.workflow.set_choices(quick)
+                        self.annotations.add_results(self.workflow.preview, pending=True)
                 self._start_compute()
                 self.update_mode()
                 return
@@ -228,6 +241,7 @@ class MeasurementToolController(QObject):
             self.owner.notify(str(error))
 
     def _start_compute(self):
+        self._manual_choice = False
         self.computing = True
         self._compute_document = self.owner.document
         self._compute_request = self.compute.request(self.workflow.tool, self.workflow.reference, self.workflow.pending)
@@ -262,7 +276,13 @@ class MeasurementToolController(QObject):
             choices = decode_choices(payload, expected_picks=self.workflow.pending)
             self.computing = False
             self._compute_request = self._compute_document = None
+            selected = self.workflow.selected_choice
             self.workflow.set_choices(choices)
+            if selected and (selected.tool != 'point_distance' or self._manual_choice) and any(
+                    c.key == selected.key for c in choices):
+                self.workflow.select_choice(selected.key)
+            if selected:
+                self.annotations.mark_pending(self.owner.document, self.workflow.pending)
             self.annotations.add_results(self.workflow.preview, pending=True)
             self.update_mode()
         except (ValueError, RuntimeError, TypeError) as error:
@@ -273,6 +293,10 @@ class MeasurementToolController(QObject):
             return
         self.computing = False
         self._compute_request = self._compute_document = None
+        if not force and self.workflow.preview:
+            self.update_mode()
+            self.owner.notify('已保留即时测量，其他距离未完成：' + error)
+            return
         self.workflow.reset()
         if self.viewport.context:
             self.viewport.context.ClearSelected(False)
@@ -374,6 +398,8 @@ class MeasurementToolController(QObject):
                 if choice.tool in ('center_distance', 'maximum_distance', 'center_face', 'point_distance'):
                     label = {'center_distance':'圆心距', 'maximum_distance':'最长距离',
                              'center_face':'圆心到面', 'point_distance':'点击点间距'}[choice.tool]
+                elif choice.results[0].label == '孔中心距':
+                    label = '孔中心距'
                 elif choice.tool.startswith('axis'):
                     label = choice.results[0].label + ('（延伸）' if choice.reference == 'support' else '')
                     if choice.tool in ('axis_face', 'axis_line'):
@@ -400,11 +426,14 @@ class MeasurementToolController(QObject):
         if self.computing:
             status = '正在后台精确计算' if self.compute.is_ready else '正在准备后台精确计算上下文'
             panel.instruction.setText(status + '；可旋转/缩放，Esc或停止选择取消。结果返回后方可确认。')
+        if self.computing and ready:
+            panel.instruction.setText('已显示' + displayed[0].label + ' · 可确认，其他距离计算中')
         panel.set_measurement_state(ready=ready, computing=self.computing)
 
     def candidate_changed(self, *_):
         if not self.workflow.preview:
             return
+        self._manual_choice = True
         self.workflow.select_choice(self.panel.candidate_combo.currentData())
         self.annotations.mark_pending(self.owner.document, self.workflow.pending)
         self.annotations.add_results(self.workflow.preview, pending=True)
@@ -413,6 +442,8 @@ class MeasurementToolController(QObject):
     def confirm(self):
         if not (self.workflow.preview or self.workflow.single) or self.owner.busy:
             return
+        if self.computing:
+            self._cancel_compute()
         labels = self.annotations.labels
         pos = next((labels[id(a)].pos() for a in self.annotations.pending if id(a) in labels), None)
         batch = self.workflow.confirm()

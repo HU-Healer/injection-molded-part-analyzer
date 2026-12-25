@@ -35,6 +35,32 @@ def explicit_choice(document, tool, picks, reference='finite', label=None, order
     return MeasurementChoice(key, label, tool, reference, results, order)
 
 
+def immediate_distances(document, picks):
+    """Cheap references from validated picks, while the worker solves extrema."""
+    if len(picks) != 2:
+        return []
+    result = []
+    kinds = tuple(p.kind for p in picks)
+    if kinds in (('face', 'face'), ('edge', 'edge')):
+        try:
+            if kinds[0] == 'face':
+                from OCP.BRepAdaptor import BRepAdaptor_Surface
+                from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder
+                if all(BRepAdaptor_Surface(document.geometries[p.body_id].face(p.index)).GetType()
+                       in (GeomAbs_Cylinder, GeomAbs_Cone) for p in picks):
+                    result.append(explicit_choice(document, 'axis_axis', picks, 'support'))
+            else:
+                result.append(explicit_choice(document, 'center_distance', picks))
+        except (RuntimeError, ValueError):
+            pass
+    if all(p.point is not None for p in picks):
+        try:
+            result.append(explicit_choice(document, 'point_distance', picks))
+        except (RuntimeError, ValueError):
+            pass
+    return result
+
+
 def smart_choices(document, group, picks):
     """List only applicable native CAD interpretations, in a stable order."""
     proposals = []
@@ -112,4 +138,5 @@ def smart_choices(document, group, picks):
             pass
     if not choices:
         raise ValueError('所选几何没有适用解释；请选择真实直线 / 平面、圆边或确切点，不支持自由曲面局部切面角')
+    choices.sort(key=lambda c: c.results[0].label != '孔中心距')
     return choices
