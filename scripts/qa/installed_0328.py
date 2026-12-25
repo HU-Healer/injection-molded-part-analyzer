@@ -103,10 +103,10 @@ def rest():
     time.sleep(.85)
 
 
-def cap_count(frame):
+def cap_count(frame, open_panel=False):
     import numpy as np
     pix = np.array(frame)
-    red, green, blue = pix[130:-65,30:-30,:3].astype(int).transpose(2,0,1)
+    red, green, blue = pix[130:-65,340 if open_panel else 30:-30,:3].astype(int).transpose(2,0,1)
     mask = (red > 145) & (red-green > 20) & (green-blue > 25) & (blue < 150)
     return int(mask.sum())
 
@@ -128,8 +128,8 @@ def shell(name,version):
         off = capture(hwnd, 'cap-off')
         switch(hwnd,toggle,True)
         on = capture(hwnd, 'cap-on')
-        print('QA cap-off/on',cap_count(off),cap_count(on))
-        assert cap_count(off) < 100 and cap_count(on)>1500, 'cap toggle ineffective'
+        print('QA cap-off/on',cap_count(off,True),cap_count(on,True))
+        assert cap_count(off,True) < 100 and cap_count(on,True)>1500, 'cap toggle ineffective'
     elif name == 'shell':
         assert not control(hwnd,'对告警实体启用视图封口')
     print('Panel',name,[x for x in names(hwnd) if '位置 ' in x])
@@ -226,7 +226,7 @@ def appearance_panel(hwnd):
     hit(hwnd,'更多')
     # In the fixed 1024x768 test window the overflow menu starts with
     # explosion, properties and appearance.
-    keyboard.send_keys('{HOME}{DOWN 2}{ENTER}',pause=.15)
+    keyboard.send_keys('{HOME}{DOWN 3}{ENTER}',pause=.15)
     time.sleep(1.)
     if not control(hwnd,'透明表面'):
         print('QA menu',names(hwnd)[:25])
@@ -257,13 +257,14 @@ def appearance_check(hwnd):
         capture(hwnd,'appearance-menu')
         raise AssertionError('No scope selector')
     r=combos[-1].rectangle()
-    mouse.click(coords=(r.right-10,r.mid_point().y))
+    mouse.click(coords=(r.mid_point().x,r.mid_point().y))
     time.sleep(.4)
     keyboard.send_keys('{END}{ENTER}',pause=.15)
     rest()
     switch(hwnd,transparency,True)
     switch(hwnd,edges,False)
-    before_control=capture(hwnd,'style-before')
+    print('QA controls before', [n for n in names(hwnd) if '%' in n or '全部对象' in n])
+    capture(hwnd,'style-before')
     hit(hwnd,'×')
     rest()
     edited=capture(hwnd,'model-before')
@@ -306,6 +307,14 @@ def main():
     hwnd=launch()
     capture(hwnd,'home')
     close(hwnd)
+    hwnd=launch(Path('artifacts/fixtures/ring.step'))
+    try:
+        appearance_check(hwnd)
+    except Exception:
+        if gui.GetForegroundWindow() == hwnd:
+            capture(hwnd,'appearance-menu')
+        raise
+    close(hwnd)
     failures=[]
     for name in ('shell','faulted'):
         try:
@@ -326,9 +335,6 @@ def main():
     for n in (8,10,1,2,3,4,5,6,7,9):
         snap(hwnd,n)
     snap(hwnd,10,True)
-    close(hwnd)
-    hwnd=launch(Path('artifacts/fixtures/ring.step'))
-    appearance_check(hwnd)
     close(hwnd)
     assert not failures,failures
     print('PASS actual upgrade with both STEP sections, ten pairs, rotation, re-entry')
