@@ -180,9 +180,10 @@ class PerformanceVerification(ViewerVerification):
             for repeat in range(2):
                 prefix = f'{tool}_{repeat}'
                 self.steps.append((prefix + '_start', lambda t=actual_tool, k=initial_kind: self.checks.start_measurement(t, k)))
+                last_target = len(targets) - 1
                 for index, target in enumerate(targets):
                     self.steps.append((prefix + f'_pick{index + 1}',
-                        lambda t=target, queued=(tool == 'face_face' and index == len(targets) - 1): self._pick(t, queued)))
+                        lambda t=target, queued=(tool == 'face_face' and index == last_target): self._pick(t, queued)))
                 self.steps.append((prefix + '_confirm',
                     lambda candidate='axis_axis' if tool == 'smart_axis_axis' else None: self._confirm(candidate)))
         self.steps.append(('identity_audit_after', self._audit_after))

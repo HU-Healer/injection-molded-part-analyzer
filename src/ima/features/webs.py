@@ -211,7 +211,7 @@ def _groups(strips):
         i,j,_,c,n,h,u,t,length,_ = item
         joined = [item]
         for group in groups.copy():
-            for a,b,_,p,m,k,v,width,span,_ in group:
+            for a,b,_,p,m,k,_,width,span,_ in group:
                 if abs(n@m) < .999 or h@k < .999:
                     continue
                 delta = c-p

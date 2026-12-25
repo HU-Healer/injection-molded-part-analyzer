@@ -165,7 +165,7 @@ def inspect_snaps(geometries, cancel=lambda: False, progress=lambda text: None):
                         continue
                     if not all(min(abs(width @ (b-a)),abs(across @ (b-a))) < 1e-5 for _,a,b in seat.edges):
                         continue
-                    def overlap(axis):
+                    def overlap(axis, lock=lock, seat=seat):
                         x, y = lock.points @ axis, seat.points @ axis
                         return min(x.max(), y.max()) - max(x.min(), y.min())
                     # Project onto arm normal, not the sloping contact length.

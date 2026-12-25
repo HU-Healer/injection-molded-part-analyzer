@@ -1,5 +1,5 @@
 """Draggable, screen-space measurement value with a projected CAD leader."""
-from PySide6.QtCore import Qt, QPoint, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QLabel
 from OCP.AIS import AIS_Line
 from OCP.Geom import Geom_CartesianPoint

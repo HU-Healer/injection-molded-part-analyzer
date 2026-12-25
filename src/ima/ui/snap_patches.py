@@ -184,7 +184,7 @@ def shared_back(face, frame, outer, rim):
     for e in sides:
         node = min((TopExp.FirstVertex_s(e,True),TopExp.LastVertex_s(e,True)),
                    key=lambda t:BRep_Tool.Pnt_s(t).Transformed(frame).Y())
-        def distance(t):
+        def distance(t, node=node):
             return BRep_Tool.Pnt_s(t).Distance(BRep_Tool.Pnt_s(node))
         other = min(ends,key=distance)
         corner = min((TopExp.FirstVertex_s(opposite,True), TopExp.LastVertex_s(opposite,True)),

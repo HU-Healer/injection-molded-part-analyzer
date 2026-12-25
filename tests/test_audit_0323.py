@@ -91,6 +91,8 @@ def test_import_job_shutdown_kills_worker(qt_app, tmp_path):
     controller.busy = True
     controller.process.setArguments(['-c', 'import time; time.sleep(30)'])
     controller._launch()
+    controller._starting.result(timeout=10)
+    controller._check_exit()
     handle = _winapi.OpenProcess(0x100000, False, controller._owned.pid)
     try:
         controller.shutdown()

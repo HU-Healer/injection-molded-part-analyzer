@@ -72,8 +72,6 @@ def _shape_snapshot(shape):
             rows = lines[cursor:cursor + 3]
             if len(rows) != 3 or any(len(row.split()) != 4 for row in rows):
                 raise ValueError("位置矩阵序列化不完整")
-            transform = shapes.Locations().Location(index).Transformation()
-            values = _matrix(transform)
             elementary.append(index)
             strict.append(f"<native-matrix-{index}>\n".encode("ascii"))
             cursor += 3

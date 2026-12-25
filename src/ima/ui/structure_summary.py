@@ -28,7 +28,7 @@ def structure_summary(body, expanded='', overview=None):
         ribs += 1
         tr, h = (_positive(d.get(k)) for k in ('thickness_mm', 'height_mm'))
         limit = 3*tr if branch == '3tr' and tr else 3*t if branch == '3T' and t else None
-        def flag(title, suggestion, value, reference=None):
+        def flag(title, suggestion, value, reference=None, *, i=i):
             rows.add(i)
             groups.setdefault((title, suggestion), []).append((i, '筋位', value, reference))
         if tr and t and tr > .6*t+1e-10:
