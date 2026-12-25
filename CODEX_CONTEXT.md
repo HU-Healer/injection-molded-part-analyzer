@@ -8,6 +8,8 @@
 
 [构建与 21 项专项](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51725989259)、[安装版验收](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51727420561)通过。初次脚本把面板颜色计入模型并误选菜单，修正测试取样与菜单定位后，同一安装包通过。告警实体的闭合截面默认填充，可关闭再恢复。10 组合成卡扣均进入剖面并旋转，重复查看第 10 组。退出后保留 50% 透明度与关闭边线的设置。[报告与截图](docs/qa/0.3.28-test-report.md)记录安装包校验值和检查区域。
 
+[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.28-preview)的单个安装程序已通过[发布校验](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51728685591)。另一台云端 Windows [从发行页重新下载并复测](https://github.com/HU-Healer/injection-molded-part-analyzer/actions/runs/51728822186)，文件大小、SHA-256 与候选包一致。原目录覆盖 0.3.27、快捷方式、剖切封口、10 组卡扣旋转和外观恢复均通过。
+
 本轮补验了上一轮待测的完整安装包与安装版视觉。结果限于合成样件，真实装配体的复杂公差和特定显卡画面仍待单独确认。后续沿用云端专项流程，仅在有明确授权及私密环境时使用真实几何。
 
 ## 0.3.27 发布后 · 剖面恢复与缓存收尾
