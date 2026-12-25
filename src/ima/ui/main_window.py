@@ -195,7 +195,6 @@ class MainWindow(QMainWindow):
         self.selection_label = QLabel()
         self.selection_label.setTextFormat(Qt.PlainText)
         self.selection_label.setObjectName("muted")
-        self.selection_label.setTextFormat(Qt.PlainText)
         self.selection_label.setMinimumWidth(0)
         self.selection_label.setSizePolicy(self.selection_label.sizePolicy().Policy.Ignored,
                                            self.selection_label.sizePolicy().Policy.Preferred)
@@ -204,6 +203,7 @@ class MainWindow(QMainWindow):
         self.statusBar().messageChanged.connect(
             lambda message: self.selection_label.setVisible(self.document is not None and not message))
         self.viewport = CadViewport()
+        self.viewport.section_edges.cache_root = self.importer.cache_root
         from ima.ui.feature_overlay import FeatureOverlay
         self.feature_overlay = FeatureOverlay(self.viewport)
         view_layout.addWidget(self.feature_overlay)

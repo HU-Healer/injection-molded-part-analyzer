@@ -157,14 +157,54 @@ def prepare_display_cache(document, directory, *, cancel=lambda: False, progress
     return target
 
 
-def load_display_cache(path, *, cancel=lambda: False, progress=None, preview=False, expected_digest=None):
-    path = Path(path)
-    phase_started = time.perf_counter()
+def _read_manifest(path, expected_digest):
     manifest_bytes = path.read_bytes()
     manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
     if expected_digest is not None and manifest_digest != expected_digest:
         raise ValueError("预览缓存已变化，请重新导入")
     data = json.loads(manifest_bytes.decode('utf-8'))
+    return data, manifest_digest
+
+
+def load_section_shapes(path, digest, ids):
+    """Use the manifest pinned by a successful preview or full import.
+
+    Sectioning needs native roots only, not an incomplete CadDocument. Bind
+    each requested ID to its original slot and only load that file after checking its digest.
+    """
+    path = Path(path)
+    if not digest or not ids or len(set(ids)) != len(ids):
+        raise ValueError("剖切缓存请求无效")
+    data, _ = _read_manifest(path, digest)
+    bodies, items = data["project"]["bodies"], data["items"]
+    if data.get("format") not in (PREVIEW_FORMAT, FULL_FORMAT) or len(items) != len(bodies):
+        raise ValueError("剖切缓存格式或对象数量不匹配")
+    index = {}
+    for i, (body, item) in enumerate(zip(bodies, items)):
+        key = item["body_id"]
+        if key in index or body["id"] != key or item["file"] != f"body-{i:05}.bin":
+            raise ValueError("剖切缓存引用无效")
+        index[key] = (body, item)
+    if not set(ids).issubset(index):
+        raise ValueError("剖切缓存缺少请求的对象")
+    result = {}
+    for key in ids:
+        body, item = index[key]
+        source = path.parent / item["file"]
+        if source.is_symlink() or hashlib.sha256(source.read_bytes()).hexdigest() != item["sha256"]:
+            raise ValueError("剖切显示缓存校验失败")
+        shape = TopoDS_Shape()
+        if (not BinTools.Read_s(shape, str(source)) or shape.IsNull() or shape.ShapeType() != TopAbs_SOLID
+                or body["kind"] != "solid" or len(faces(shape)) != body["face_count"]):
+            raise ValueError("剖切缓存实体或面数不匹配")
+        result[key] = shape
+    return result
+
+
+def load_display_cache(path, *, cancel=lambda: False, progress=None, preview=False, expected_digest=None):
+    path = Path(path)
+    phase_started = time.perf_counter()
+    data, manifest_digest = _read_manifest(path, expected_digest)
     read_timings = {"cache_read_manifest_s": time.perf_counter() - phase_started,
                     "cache_read_hash_s": 0.0, "cache_read_native_decode_s": 0.0,
                     "cache_read_face_enumeration_s": 0.0, "cache_read_face_identity_s": 0.0,
