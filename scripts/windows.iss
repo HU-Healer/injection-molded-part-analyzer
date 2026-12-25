@@ -1,4 +1,4 @@
-#define ReleaseVersion "0.3.32"
+#define ReleaseVersion "0.3.33"
 #define Ver ReleaseVersion + "-preview"
 #define Product "注塑零件分析工具"
 #define Package "..\dist\InjectionPartAnalyzer-" + Ver

@@ -59,6 +59,8 @@ class ReviewTools(QWidget):
         self.items.setMinimumWidth(200)
         self.items.currentIndexChanged.connect(self.focus_item)
         line.addWidget(self.items)
+        self.show_all = button(line, '全部高亮', lambda: self.items.setCurrentIndex(0 if self.screen is not None else -1))
+        self.to_project = button(line, '转入特征确认', self.confirm_screen)
         self.next = button(line, '跳过 · 下一处', self.advance)
         self.manual = button(line, '手动选面', lambda: self.items.setCurrentIndex(0))
         self.hint = QLabel()
@@ -66,7 +68,8 @@ class ReviewTools(QWidget):
         line.addWidget(self.hint, 1)
         button(line, '完成识别', lambda: self.reset())
         line = row(box)
-        line.addWidget(QLabel('将高亮区域标为'))
+        self.assign_label = QLabel('将高亮区域标为')
+        line.addWidget(self.assign_label)
         self.types = {k: button(line, title, lambda checked=False, key=k: self.assign(key))
                       for k, title in NAMES.items()}
         self.reject = button(line, '排除', lambda: self.assign(None))
@@ -171,7 +174,7 @@ class ReviewTools(QWidget):
         w.end_pick()
         w.view_tools.before_engineering_pick()
         if mode == 'review' and not b.features:
-            if not b.valid:
+            if not b.valid or w.document.preview_only:
                 # Keep provisional face IDs off the engineering document.
                 from copy import deepcopy
                 from ima.features.recognizer import recognize
@@ -193,7 +196,14 @@ class ReviewTools(QWidget):
             from ima.ui.analysis_jobs import start_analysis
             start_analysis(w, [b.id], review=True)
             return
-        self.open_mode(mode)
+        self.open_mode(mode, -1 if mode == 'review' else 1)
+
+    def confirm_screen(self):
+        if self.screen is None or not self.w.current_body.valid:
+            return
+        from ima.ui.analysis_jobs import start_analysis
+        self.reset(False)
+        start_analysis(self.w, [self.w.current_body_id], review=True)
 
     def open_mode(self, mode, index=1):
         w = self.w
@@ -215,8 +225,11 @@ class ReviewTools(QWidget):
             w.statusBar().showMessage('实体校验有告警，仅供几何初筛，请复核结果', 9000)
         if mode == 'review':
             features = self.review_features
-            for widget in (self.manual, self.reject, *self.types.values()):
+            for widget in (self.assign_label, self.manual, self.reject, *self.types.values()):
                 widget.setVisible(self.screen is None)
+            self.to_project.setVisible(self.screen is not None and w.current_body.valid)
+            self.show_all.setEnabled(bool(features))
+            self.items.setPlaceholderText('全部候选')
             self.items.blockSignals(True)
             self.items.clear()
             self.items.addItem('全部候选 · 仅初筛' if self.screen is not None else '手动补充 · 直接点模型')
@@ -225,7 +238,7 @@ class ReviewTools(QWidget):
                 if f.kind == 'snap' and f.state == 'confirmed':
                     state = '人工标注'
                 self.items.addItem(f'{i} / {len(features)}    {state} · {NAMES.get(f.kind, f.kind)}')
-            self.items.setCurrentIndex(0 if self.screen is not None else min(index, len(features)))
+            self.items.setCurrentIndex(min(index, len(features)) if self.screen is None and features else 0)
             self.items.blockSignals(False)
             self.focus_item(self.items.currentIndex())
         else:
@@ -319,7 +332,7 @@ class ReviewTools(QWidget):
         return self.screen if self.screen is not None else self.w.current_body.features
 
     def advance(self):
-        self.items.setCurrentIndex(self.items.currentIndex() % (self.items.count()-1) + 1)
+        self.items.setCurrentIndex(max(0, self.items.currentIndex()) % (self.items.count()-1) + 1)
 
     def focus_item(self, index):
         self.faces = []
@@ -327,7 +340,13 @@ class ReviewTools(QWidget):
         self.reject.setEnabled(index > 0)
         for item in self.types.values():
             item.setEnabled(index > 0)
-        if index > 0:
+        if index < 0 or (self.screen is not None and not index):
+            features = [f for f in self.review_features if f.state != 'rejected']
+            ribs = sum(f.kind == 'rib' for f in features)
+            posts = sum(f.kind == 'boss' for f in features)
+            self.w.feature_overlay.display('all', features=features)
+            self.hint.setText(f'蓝色筋位 {ribs} 处　橙色 BOSS 柱 {posts} 处 · 候选待复核')
+        elif index > 0:
             f = self.review_features[index-1]
             self.types['snap'].setEnabled(False)
             self.types['snap'].setToolTip('人工标注请先手动选面。装配体请用上方“卡扣检查”。')
@@ -337,19 +356,11 @@ class ReviewTools(QWidget):
             self.w.viewport.clear_overlays()
             self.hint.setText('点击添加或移除面，再选类型。可补充正、反止口。')
 
-        if not self.w.current_body.valid:
-            if self.screen is not None:
-                if not index:
-                    from ima.ui.feature_overlay import COLORS
-                    groups = {}
-                    for f in self.screen:
-                        groups.setdefault((f.body_id, f.kind), set()).update(f.face_ids)
-                    self.w.feature_overlay.paint(groups, COLORS)
-                self.hint.setText(f'实体校验告警 · 初筛 {len(self.screen)} 处，需复核，未写入工程')
-                if not self.screen:
-                    self.hint.setText('实体校验告警 · 未找到匹配候选，请手动复核')
-            else:
-                self.hint.setText('实体校验告警 · 仅供初筛　' + self.hint.text())
+        if self.screen is not None:
+            status = '只读初筛' if self.w.current_body.valid else '实体校验告警 · 只读初筛'
+            self.hint.setText(status + '　' + (self.hint.text() if not index else '点模型可切换候选'))
+        elif not self.w.current_body.valid:
+            self.hint.setText('实体校验告警 · 仅供初筛　' + self.hint.text())
 
     def pick(self, face):
         if self.mode == 'draft':
