@@ -4,7 +4,7 @@
 
 ## 0.3.36-preview · 实体诊断
 
-用户要求从实体告警直接定位、半透明查看和一键对比，保持原件不变。入口在 main_window、review_tools、snap_results 和 view_tools/controller。ui/diagnosis.py 负责独立可旋转的三维视图，cad/solid_diagnosis.py 在后台使用独立拓扑，检查自交、缝合单个微小双边面并比对识别输出。[本机验收](docs/qa/0.3.36-test-report.md)已通过。多处异常、开放边和不可靠的面映射不提供修复结果。后续保持只读，扩展复杂异常样本。发行状态以 GitHub Releases 为准。
+用户要求从实体告警直接定位、半透明查看和一键对比，保持原件不变。入口在 main_window、review_tools、snap_results 和 view_tools/controller。ui/diagnosis.py 负责独立可旋转的三维视图，cad/solid_diagnosis.py 在后台使用独立拓扑，检查自交、缝合单个微小双边面并比对识别输出。[本机验收](docs/qa/0.3.36-test-report.md)已通过。多处异常、开放边和不可靠的面映射不提供修复结果。后续保持只读，扩展复杂异常样本。[0.3.36 已发布](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/tag/v0.3.36-preview)，本机日常安装保留 0.3.35。
 
 ## 0.3.35-preview · 历史记录
 
