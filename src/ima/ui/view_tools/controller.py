@@ -20,7 +20,10 @@ class ViewToolsController(QObject):
         self._busy_measurement = None
         self.measurement = MeasurementToolController(self)
         self.auxiliary = AuxiliaryViewController(self)
+        from ima.ui.diagnosis import WarningLink
         panel = self.overlay
+        self.warning_link = WarningLink(panel.section_position, window, lambda: {
+            b.id for b in window.document.project.bodies if b.visible})
         panel.tool_requested.connect(self.open_tool)
         panel.closed.connect(self.close_panel)
         panel.property_scope.currentIndexChanged.connect(self.configure_property_selection)

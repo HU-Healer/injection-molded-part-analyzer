@@ -191,6 +191,12 @@ class MainWindow(QMainWindow):
         self.viewer_context_host = QWidget()
         view_layout.addWidget(self.viewer_context_host)
         self.viewer_context_host.hide()
+        from ima.ui.diagnosis import open_diagnosis
+        self.diagnose_button = QPushButton('实体校验告警 · 定位')
+        self.diagnose_button.setStyleSheet('color:#9b4300;background:#fff0d7;padding:2px 9px;border-radius:4px')
+        self.diagnose_button.clicked.connect(lambda: open_diagnosis(self))
+        self.statusBar().addPermanentWidget(self.diagnose_button)
+        self.diagnose_button.hide()
         self.selection_label = QLabel()
         self.selection_label.setTextFormat(Qt.PlainText)
         self.selection_label.setObjectName("muted")
@@ -280,6 +286,8 @@ class MainWindow(QMainWindow):
     def _refresh_preview(self):
         loaded = self.document is not None
         engineering = self.workspace.mode == 'engineering'
+        self.diagnose_button.setVisible(loaded and any(
+            b.kind == 'solid' and not b.valid for b in self.document.project.bodies))
         self.start_page.setVisible(not loaded)
         self.start_page.setEnabled(not self.importer.busy)
         self.project_toolbar.setVisible(loaded)

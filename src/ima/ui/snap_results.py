@@ -69,7 +69,10 @@ class SnapResults(QWidget):
         close = QPushButton('关闭检查')
         close.clicked.connect(lambda: review.reset())
         line.addWidget(close)
+        from ima.ui.diagnosis import WarningLink
         self.hint = QLabel()
+        self.warning_link = WarningLink(self.hint, review.w, lambda: (
+            self.pairs[self.choice.currentIndex()].hook, self.pairs[self.choice.currentIndex()].seat))
         self.hint.setTextFormat(Qt.PlainText)
         self.hint.setWordWrap(True)
         from PySide6.QtWidgets import QSlider
