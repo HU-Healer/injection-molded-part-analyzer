@@ -2,11 +2,11 @@
 
 给结构工程师使用的 Windows 本地工具。打开 STEP，量尺寸、剖切、找加强筋和 BOSS 柱，检查公母扣和拔模方向，再把需复核的位置与依据导出为报告。
 
-**[下载 Windows x64 安装程序 · 0.3.34 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.34-preview/InjectionPartAnalyzer-0.3.34-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
+**[下载 Windows x64 安装程序 · 0.3.35 预览版](https://github.com/HU-Healer/injection-molded-part-analyzer/releases/download/v0.3.35-preview/InjectionPartAnalyzer-0.3.35-preview-x64-Setup.exe)**　·　[使用说明](docs/11-使用说明.md)　·　[历史发行](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)
 
 下载 `Setup.exe`，双击后可选择安装文件夹，并可选择在桌面创建快捷方式。升级时安装程序会沿用上次的目录，无需为版本号新建文件夹。无需解压或另装 Python。
 
-安装包约 63 MB。本机 NTFS 覆盖安装后约占 97 MB，安装时需先展开约 302 MB。不支持透明压缩的卷会保留展开大小。缓存和运行内存另计。
+安装包约 58.69 MB。本机 NTFS 覆盖安装后约占 89.51 MB，安装时需先展开约 288 MB。不支持透明压缩的卷会保留展开大小。缓存和运行内存另计。
 
 适用 Intel / AMD 64 位 Windows 10、11。32 位 Windows 不支持。Windows 11 ARM64 的 x64 模拟运行尚未验证。
 
@@ -14,7 +14,7 @@
 
 **[项目状态与接手步骤](docs/项目状态.md)　·　[历次需求和版本对照](docs/需求与版本.md)　·　[本轮自检与体积](docs/qa/0.3.35-test-report.md)**
 
-0.3.34 是当前已发布版本。0.3.35 为开发构建，已修复串行结构检查和导入响应问题。隔离安装包约 58.68 MB，NTFS 试装约 88.46 MB，尚未达到 50 MB 目标。
+0.3.35 已发布，修复串行结构检查和导入响应问题。本机已验证从 0.3.34 升级、桌面快捷方式、筋柱高亮、卡扣和剖切。
 
 先读 [对话交接](CODEX_CONTEXT.md) 和 [开发约定](AGENTS.md)，再按任务查 [进度与实测](docs/09-开发进度.md)、[恢复版本](docs/10-版本与恢复指南.md) 或 [设计规则依据](docs/02-设计依据与计算规则.md)。
 
