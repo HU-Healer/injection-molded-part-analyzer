@@ -2,7 +2,11 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 0.3.35-preview · 开发构建与交接
+## 0.3.35-preview · 已发布
+
+用户接受现有体积，暂停 50 MB 优化，要求从 0.3.34 原位升级并在桌面快捷方式启动的安装版上复验。已按 b7f8b87 构建和发布，安装包 58.69 MB，本机实占 89.51 MB。实测筋柱初筛、卡扣总览和局部剖面、全局封口与 Esc 返回。保留实体校验告警，未逐面复核全部候选。下一轮从[安装验收](docs/qa/0.3.35-test-report.md)接手，继续按功能专项验证。真实截图和模型仅留本机。
+
+### 以下为发布前开发记录
 
 先看[项目状态和代码入口](docs/项目状态.md)、[历次需求与版本对照表](docs/需求与版本.md)和[本轮验证](docs/qa/0.3.35-test-report.md)。已发布与当前日常安装仍为 0.3.34。该安装版已在本机从桌面入口打开，三片加强筋逐项旋转复核，未见壳壁或隔板被整片高亮，实体告警仍保留。
 
