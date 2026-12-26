@@ -1,0 +1,44 @@
+name: Native size lab
+on:
+  push:
+    branches: [codex/native-size-lab]
+    paths: ['.github/workflows/native-size.yml']
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Compile OCCT 7.8.1 geometry foundation only
+        run: |
+          git clone -q --depth 1 --branch V7_8_1 https://github.com/Open-Cascade-SAS/OCCT.git cad
+          if ((git -C cad rev-parse HEAD) -ne 'bd2a789f15235755ce4d1a3b07379a2e062fdc2e') {throw 'source drift'}
+          cmake -S cad -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_MODULE_Draw=OFF -DBUILD_MODULE_Visualization=OFF -DBUILD_MODULE_ApplicationFramework=OFF -DBUILD_MODULE_DataExchange=OFF -DBUILD_MODULE_ModelingAlgorithms=OFF -DBUILD_MODULE_ModelingData=OFF -DBUILD_ADDITIONAL_TOOLKITS=TKG3d -DUSE_FREETYPE=OFF -DUSE_OPENGL=OFF -DBUILD_LIBRARY_TYPE=Shared
+          if ($LASTEXITCODE) {throw 'configure'}
+          cmake --build build --config Release --target TKG3d --parallel 3 -- /verbosity:quiet
+          if ($LASTEXITCODE) {throw 'compile'}
+          $dlls=Get-ChildItem build -Recurse -Filter *.dll
+          if (!($dlls.Name -contains 'TKG3d.dll')) {throw 'no geometry'}
+          foreach($f in $dlls) { "$($f.Name) $($f.Length)" >> $env:GITHUB_STEP_SUMMARY }
+  svg:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Build only Qt SVG renderer against Qt Base
+        run: |
+          python -m pip install -q aqtinstall==3.2.1
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\qt --archives qtbase
+          if ($LASTEXITCODE) {throw 'qtbase'}
+          git clone -q --depth 1 --branch v6.8.3 https://github.com/qt/qtsvg.git svg
+          if ((git -C svg rev-parse HEAD) -ne 'c75099a75e81df35e7347a65e301bbf1011831a5') {throw 'source drift'}
+          cmake -S svg -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:\qt\6.8.3\msvc2022_64 -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TOOLS=OFF -DQT_BUILD_SUBMODULES=Svg -DCMAKE_CONFIGURATION_TYPES=Release
+          if ($LASTEXITCODE) {throw 'configure'}
+          cmake --build build --config Release --target Svg --parallel 3 -- /verbosity:quiet
+          if ($LASTEXITCODE) {throw 'compile'}
+          $f=Get-ChildItem build -Recurse -Filter Qt6Svg.dll | Select-Object -First 1
+          if (!$f) {throw 'no svg'}
+          "$($f.Name) $($f.Length)" >> $env:GITHUB_STEP_SUMMARY
