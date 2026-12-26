@@ -119,6 +119,8 @@ class ReviewTools(QWidget):
         line.addStretch()
         self.details = QLabel()
         self.details.setTextFormat(Qt.PlainText)
+        from ima.ui.diagnosis import WarningLink
+        self.warning_links = [WarningLink(label, window) for label in (self.hint, self.details)]
         self.details.setWordWrap(True)
         box.addWidget(self.details)
         self.axis.currentIndexChanged.connect(self.axis_changed)

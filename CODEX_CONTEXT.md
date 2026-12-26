@@ -2,7 +2,11 @@
 
 把这份文件发给新聊天即可。接手时先读[主分支最新版](https://github.com/HU-Healer/injection-molded-part-analyzer/blob/main/CODEX_CONTEXT.md)和 [AGENTS.md](AGENTS.md)，检查本机工作区、远程 main 和[发行页](https://github.com/HU-Healer/injection-molded-part-analyzer/releases)。如果拿到的是旧副本，按最新提交和用户新指示校正，不覆盖未提交工作。
 
-## 0.3.35-preview · 已发布
+## 0.3.36-preview · 实体诊断
+
+用户要求从实体告警直接定位、半透明查看和一键对比，保持原件不变。入口在 main_window、review_tools、snap_results 和 view_tools/controller。ui/diagnosis.py 负责独立可旋转的三维视图，cad/solid_diagnosis.py 在后台使用独立拓扑，检查自交、缝合单个微小双边面并比对识别输出。[本机验收](docs/qa/0.3.36-test-report.md)已通过。多处异常、开放边和不可靠的面映射不提供修复结果。后续保持只读，扩展复杂异常样本。发行状态以 GitHub Releases 为准。
+
+## 0.3.35-preview · 历史记录
 
 用户接受现有体积，暂停 50 MB 优化，要求从 0.3.34 原位升级并在桌面快捷方式启动的安装版上复验。已按 b7f8b87 构建和发布，安装包 58.69 MB，本机实占 89.51 MB。实测筋柱初筛、卡扣总览和局部剖面、全局封口与 Esc 返回。保留实体校验告警，未逐面复核全部候选。下一轮从[安装验收](docs/qa/0.3.35-test-report.md)接手，继续按功能专项验证。真实截图和模型仅留本机。
 
