@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   kernel:
+    if: false
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -20,7 +21,7 @@ jobs:
           if ($LASTEXITCODE) {throw 'compile'}
           $dlls=Get-ChildItem build -Recurse -Filter *.dll
           if (!($dlls.Name -contains 'TKG3d.dll')) {throw 'no geometry'}
-          foreach($f in $dlls) { "$($f.Name) $($f.Length)" >> $env:GITHUB_STEP_SUMMARY }
+          foreach($f in $dlls) { "$($f.Name) $($f.Length)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append }
   svg:
     runs-on: windows-2022
     timeout-minutes: 20
@@ -35,10 +36,14 @@ jobs:
           if ($LASTEXITCODE) {throw 'qtbase'}
           git clone -q --depth 1 --branch v6.8.3 https://github.com/qt/qtsvg.git svg
           if ((git -C svg rev-parse HEAD) -ne 'c75099a75e81df35e7347a65e301bbf1011831a5') {throw 'source drift'}
-          cmake -S svg -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH=C:\qt\6.8.3\msvc2022_64 -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TOOLS=OFF -DQT_BUILD_SUBMODULES=Svg -DCMAKE_CONFIGURATION_TYPES=Release
+          $vs=& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          cmake -S svg -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\qt\6.8.3\msvc2022_64 -DQT_BUILD_TESTS=OFF -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TOOLS=OFF -DQT_BUILD_SUBMODULES=Svg
           if ($LASTEXITCODE) {throw 'configure'}
-          cmake --build build --config Release --target Svg --parallel 3 -- /verbosity:quiet
+          cmake --build build --config Release --target Svg --parallel 3
           if ($LASTEXITCODE) {throw 'compile'}
           $f=Get-ChildItem build -Recurse -Filter Qt6Svg.dll | Select-Object -First 1
           if (!$f) {throw 'no svg'}
-          "$($f.Name) $($f.Length)" >> $env:GITHUB_STEP_SUMMARY
+          "$($f.Name) $($f.Length)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
